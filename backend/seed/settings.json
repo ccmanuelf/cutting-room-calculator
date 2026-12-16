@@ -1,0 +1,918 @@
+{
+  "seed_version": 1,
+  "note": "Placeholder defaults for a public example. A configurator replaces them with the site's own values.",
+  "site_profiles": [
+    {
+      "name": "Site A",
+      "settings": {
+        "shift_hours": {
+          "value": 8,
+          "unit": "h",
+          "label": "Shift hours per day",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plan_year": {
+          "value": 2027,
+          "unit": "year",
+          "label": "Plan year",
+          "source": "default",
+          "note": "Sets the legal weekly maximum when hours per week is blank.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "hours_per_week": {
+          "value": null,
+          "unit": "h",
+          "label": "Hours per week",
+          "source": "mapped",
+          "note": "Blank uses the legal maximum for the plan year (Mexico, Ley Federal del Trabajo art. 59): 46 h in 2027, 44 in 2028, 42 in 2029, 40 from 2030. May be lowered to 40 for areas that schedule 5 x 8.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "efficiency_pct": {
+          "value": 80,
+          "unit": "%",
+          "label": "Efficiency",
+          "source": "default",
+          "note": "Applied once, to available crew and plotter hours.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "table_length_yd": {
+          "value": 12,
+          "unit": "yd",
+          "label": "Table length",
+          "source": "default",
+          "note": "Longest lay the table takes.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "tables": {
+          "value": 1,
+          "unit": "count",
+          "label": "Tables",
+          "source": "default",
+          "note": "Table hours are checked only when relaxation is on.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "crew": {
+          "value": 2,
+          "unit": "people",
+          "label": "Crew",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plotters": {
+          "value": 2,
+          "unit": "count",
+          "label": "Plotters",
+          "source": "default",
+          "note": "Two plotters keep six 30 yd tables supplied.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plotter_min_per_yd": {
+          "value": 2.0,
+          "unit": "min/yd",
+          "label": "Plotter speed",
+          "source": "default",
+          "note": "Plotter time, not crew time.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "plotter_handling_min": {
+          "value": 3,
+          "unit": "min/marker job",
+          "label": "Plotter handling",
+          "source": "estimated",
+          "note": "Estimate until timed: selecting and queuing the file, paper in and out, delivery to the table. Charged to the support crew.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "marker_making_min": {
+          "value": null,
+          "unit": "min/new marker",
+          "label": "Marker making (nesting)",
+          "source": "estimated",
+          "note": "Off until a value is set. Counted only for lines marked new marker.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "spread_fixed_min": {
+          "value": 0.3627,
+          "unit": "min/ply",
+          "label": "Spreading, fixed part (a)",
+          "source": "estimated",
+          "note": "Estimate until a short and a long lay are timed.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "spread_per_yd_min": {
+          "value": 0.03,
+          "unit": "min/yd",
+          "label": "Spreading, per yard (b)",
+          "source": "estimated",
+          "note": "Estimate until a short and a long lay are timed.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "roll_loading_min": {
+          "value": 8,
+          "unit": "min/roll",
+          "label": "Roll loading",
+          "source": "default",
+          "note": "Rolls counted per fabric type and color group.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "cut_min_per_in": {
+          "value": 0.04,
+          "unit": "min/in",
+          "label": "Cutting, per inch of perimeter",
+          "source": "default",
+          "note": "Per spread, the same for 10 or 40 plies.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "drill_min_per_hole": {
+          "value": 0.0414,
+          "unit": "min/hole",
+          "label": "Drill hole",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "bundling_min": {
+          "value": 0.25,
+          "unit": "min/stack",
+          "label": "Bundling and sorting",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "numbering_min": {
+          "value": 0.0333,
+          "unit": "min/stack",
+          "label": "Numbering, top and bottom ply",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "ticket_per_piece_min": {
+          "value": 0.014,
+          "unit": "min/piece",
+          "label": "Ticketing per piece",
+          "source": "estimated",
+          "note": "Estimate until timed; added to stack time only when an order picks per-piece ticketing.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "racking_min": {
+          "value": 0.0833,
+          "unit": "min/stack",
+          "label": "Racking",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "overproduction_pct": {
+          "value": 3,
+          "unit": "%",
+          "label": "Overproduction tolerance",
+          "source": "default",
+          "note": "Site default; a fabric type or an item may carry its own.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "rate_spreading": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Spreading and roll loading rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_cutting": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Cutting rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_handling": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Handling and plotter handling rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_marker_making": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Marker making rate",
+          "source": "default",
+          "note": "Flat public placeholder; used only when marker making is on.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "marker_cost_per_yd": {
+          "value": 1.0,
+          "unit": "$/yd",
+          "label": "Marker paper and printing",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own cost.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        }
+      },
+      "fabric_types": [
+        {
+          "name": "Body",
+          "max_plies": {
+            "value": 20,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        },
+        {
+          "name": "Main",
+          "max_plies": {
+            "value": 22,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        },
+        {
+          "name": "Lining",
+          "max_plies": {
+            "value": 25,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Site B",
+      "settings": {
+        "shift_hours": {
+          "value": 8,
+          "unit": "h",
+          "label": "Shift hours per day",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plan_year": {
+          "value": 2027,
+          "unit": "year",
+          "label": "Plan year",
+          "source": "default",
+          "note": "Sets the legal weekly maximum when hours per week is blank.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "hours_per_week": {
+          "value": null,
+          "unit": "h",
+          "label": "Hours per week",
+          "source": "mapped",
+          "note": "Blank uses the legal maximum for the plan year (Mexico, Ley Federal del Trabajo art. 59): 46 h in 2027, 44 in 2028, 42 in 2029, 40 from 2030. May be lowered to 40 for areas that schedule 5 x 8.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "efficiency_pct": {
+          "value": 80,
+          "unit": "%",
+          "label": "Efficiency",
+          "source": "default",
+          "note": "Applied once, to available crew and plotter hours.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "table_length_yd": {
+          "value": 12,
+          "unit": "yd",
+          "label": "Table length",
+          "source": "default",
+          "note": "Longest lay the table takes.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "tables": {
+          "value": 1,
+          "unit": "count",
+          "label": "Tables",
+          "source": "default",
+          "note": "Table hours are checked only when relaxation is on.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "crew": {
+          "value": 2,
+          "unit": "people",
+          "label": "Crew",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plotters": {
+          "value": 2,
+          "unit": "count",
+          "label": "Plotters",
+          "source": "default",
+          "note": "Two plotters keep six 30 yd tables supplied.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "plotter_min_per_yd": {
+          "value": 2.0,
+          "unit": "min/yd",
+          "label": "Plotter speed",
+          "source": "default",
+          "note": "Plotter time, not crew time.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "plotter_handling_min": {
+          "value": 3,
+          "unit": "min/marker job",
+          "label": "Plotter handling",
+          "source": "estimated",
+          "note": "Estimate until timed: selecting and queuing the file, paper in and out, delivery to the table. Charged to the support crew.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "marker_making_min": {
+          "value": null,
+          "unit": "min/new marker",
+          "label": "Marker making (nesting)",
+          "source": "estimated",
+          "note": "Off until a value is set. Counted only for lines marked new marker.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "spread_fixed_min": {
+          "value": 0.3627,
+          "unit": "min/ply",
+          "label": "Spreading, fixed part (a)",
+          "source": "estimated",
+          "note": "Estimate until a short and a long lay are timed.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "spread_per_yd_min": {
+          "value": 0.03,
+          "unit": "min/yd",
+          "label": "Spreading, per yard (b)",
+          "source": "estimated",
+          "note": "Estimate until a short and a long lay are timed.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "roll_loading_min": {
+          "value": 8,
+          "unit": "min/roll",
+          "label": "Roll loading",
+          "source": "default",
+          "note": "Rolls counted per fabric type and color group.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "cut_min_per_in": {
+          "value": 0.04,
+          "unit": "min/in",
+          "label": "Cutting, per inch of perimeter",
+          "source": "default",
+          "note": "Per spread, the same for 10 or 40 plies.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "drill_min_per_hole": {
+          "value": 0.0414,
+          "unit": "min/hole",
+          "label": "Drill hole",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "bundling_min": {
+          "value": 0.25,
+          "unit": "min/stack",
+          "label": "Bundling and sorting",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "numbering_min": {
+          "value": 0.0333,
+          "unit": "min/stack",
+          "label": "Numbering, top and bottom ply",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "ticket_per_piece_min": {
+          "value": 0.014,
+          "unit": "min/piece",
+          "label": "Ticketing per piece",
+          "source": "estimated",
+          "note": "Estimate until timed; added to stack time only when an order picks per-piece ticketing.",
+          "estimate": true,
+          "cost": false,
+          "group": "time"
+        },
+        "racking_min": {
+          "value": 0.0833,
+          "unit": "min/stack",
+          "label": "Racking",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "overproduction_pct": {
+          "value": 3,
+          "unit": "%",
+          "label": "Overproduction tolerance",
+          "source": "default",
+          "note": "Site default; a fabric type or an item may carry its own.",
+          "estimate": false,
+          "cost": false,
+          "group": "time"
+        },
+        "rate_spreading": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Spreading and roll loading rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_cutting": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Cutting rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_handling": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Handling and plotter handling rate",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own rate.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "rate_marker_making": {
+          "value": 12,
+          "unit": "$/h",
+          "label": "Marker making rate",
+          "source": "default",
+          "note": "Flat public placeholder; used only when marker making is on.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        },
+        "marker_cost_per_yd": {
+          "value": 1.0,
+          "unit": "$/yd",
+          "label": "Marker paper and printing",
+          "source": "default",
+          "note": "Flat public placeholder; enter the site's own cost.",
+          "estimate": false,
+          "cost": true,
+          "group": "cost"
+        }
+      },
+      "fabric_types": [
+        {
+          "name": "Body",
+          "max_plies": {
+            "value": 20,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        },
+        {
+          "name": "Main",
+          "max_plies": {
+            "value": 22,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        },
+        {
+          "name": "Lining",
+          "max_plies": {
+            "value": 25,
+            "unit": "count",
+            "label": "Maximum plies",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "roll_length_yd": {
+            "value": 150,
+            "unit": "yd",
+            "label": "Roll length",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "width_in": {
+            "value": 60,
+            "unit": "in",
+            "label": "Cuttable width",
+            "source": "default",
+            "note": "",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "end_allowance_in": {
+            "value": 1,
+            "unit": "in",
+            "label": "End allowance at each end of a ply",
+            "source": "default",
+            "note": "1 in at each end, so 2 in per ply.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "overproduction_pct": {
+            "value": null,
+            "unit": "%",
+            "label": "Overproduction tolerance",
+            "source": "default",
+            "note": "Blank uses the site's.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          },
+          "relaxation_h": {
+            "value": 0,
+            "unit": "h/spread",
+            "label": "Relaxation time",
+            "source": "default",
+            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+            "estimate": false,
+            "cost": false,
+            "group": "site"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,1 +1,113 @@
 # Cutting room calculator
+
+Turns a cutting order into a lay plan and then into the time, materials and capacity of a cutting room: spreads and
+plies per lay, fabric and marker yards, rolls, minutes by activity, days of cutting, pieces and plies per week and per
+hour, and, for the people allowed to see them, cost per order and per piece. It is for BOM usage and capacity planning,
+with good default values that the people who set them can change.
+
+- **The spec** is `SPEC.md`, with the known answers the tests check.
+- **Who sees what.** Run alone, there is no sign-in and the one person is Admin. In team mode the roles are Reader,
+  Creator, PowerUser and Admin; only PowerUser and Admin see or change rates and costs, and everyday roles run plans with
+  them as hidden defaults. Each settings change is a new version with who and when, and every run is kept.
+- **Defaults** ship as placeholders in `backend/seed/settings.json`. Weekly hours default to the Mexico legal maximum
+  for the plan year (46 in 2027, 44 in 2028, 42 in 2029, 40 from 2030), and a PowerUser can lower them.
+- **Exports**: CSV, XLSX and PDF of a result, and the JSON hand-off file another app can read. `examples/handoff.json`
+  is one, made by running the guide's worked example; it never carries a rate or a cost.
+- **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The
+  backend listens on 127.0.0.1 only, and the data stays in one SQLite file, `backend/data/` by default or the path in
+  `CRC_DB_PATH`.
+
+## Install
+
+You need Node.js, at a version `frontend/package.json` allows, and uv 0.13.5.
+
+```sh
+cd backend
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+
+cd ../frontend
+npm ci
+npm run test:browser-install
+```
+
+`uv venv` uses the Python version in `backend/.python-version`, and downloads it if needed. The browser for the tests
+goes inside `frontend/node_modules`. To run the app without its tests, `backend/requirements.txt` is enough.
+
+## Run
+
+The built page and the API together, on 127.0.0.1 at the backend's port (see *Ports*):
+
+```sh
+cd frontend
+npm run build
+npm run backend
+```
+
+The backend serves the built page, so it stops at startup if `frontend/dist` isn't there.
+
+While working on the page, keep that backend running and start the page in a second terminal, then open the address it
+prints. Requests to `/api` go to the backend.
+
+```sh
+cd frontend
+npm run dev
+```
+
+## Ports
+
+The backend listens on 8713 and the page on 5713. The backend and the page each use a port, `BACKEND_PORT` and `FRONTEND_PORT`, with their defaults in `.env.example`.
+To change them on your machine, copy `.env.example` to `.env` here, at the repository's root (not in `frontend/` or
+`backend/`), and edit it. `.env` is not committed. A variable set in your shell wins over `.env`, for one run:
+`BACKEND_PORT=8811 npm run test:e2e`.
+
+`frontend/ports.js` reads them, and the backend (`npm run backend`), the page (`npm run dev`) and the browser tests take
+them from there. `npm run dev` stops if its port is taken, instead of moving to another one.
+
+## Test
+
+```sh
+cd backend
+.venv/bin/python -m pytest
+
+cd ../frontend
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+`npm run typecheck` checks the types of the page, its tests and its configs, `.vue` files included; the build and the
+tests don't.
+
+The backend tests include the spec's known answers (`backend/tests/known_answers.py`) and the guide's examples
+(`backend/tests/test_guide_examples.py`), which run the same inputs the page's Guide shows.
+
+`npm run test:e2e` builds the page, starts the real backend with `npm run backend` and drives the page in a browser. It
+needs `backend/.venv` from the install step, and the backend's port free: if anything is listening there, the run stops
+instead of testing an old build. Stop your own backend first. The browser tests use a database file in the system's temporary folder, so they never
+touch your saved results.
+
+## Adding or changing a dependency
+
+`DOCS-SOURCES.md` lists every direct dependency with the version it was checked at and its official docs, and says how
+to check an API against what is installed. A change that adds a dependency, removes one or moves one to a new major
+version (a new minor one, for 0.x) updates its row in the same change: `npm test` fails until it does
+(`frontend/tests/unit/docs-sources.test.ts`).
+
+## Updating the Python pins
+
+`backend/requirements.txt` and `backend/requirements-dev.txt` are generated from the two `.in` files, and pin every
+package in the tree. They were generated with uv 0.13.5. The cutoff makes the tool enforce the two-week rule: it can't
+see a release younger than two weeks.
+
+```sh
+cd backend
+# On Linux: CUTOFF="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+CUTOFF="$(date -u -v-14d +%Y-%m-%dT%H:%M:%SZ)"
+uv pip compile requirements.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements.txt
+uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements-dev.txt
+```
+
+A rerun keeps the current pins and updates the cutoff in the file's header. Add `--upgrade` to both commands to move to
+the newest allowed releases. If a version named in an `.in` file is too new, the command stops with an error: that is
+the rule working.

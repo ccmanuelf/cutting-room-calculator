@@ -1,0 +1,28 @@
+{
+  "worked": {
+    "inputs": {
+      "name": "Worked example",
+      "lines": [
+        {"item": "Product 1", "size": "M", "color": "Navy", "fabric_type": "Body", "quantity": 4800,
+         "pieces_per_marker": 60, "marker_length_yd": 8.0, "perimeter_in": 72, "panels": 1, "drill_holes": 0,
+         "new_marker": false, "allow_grouping": true}
+      ],
+      "choices": {"overproduction_allowed": false, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_days": 1}
+    },
+    "one_run": {"fabric_types": {"Body": {"max_plies": 40}}},
+    "expect": {"spreads": 2, "plies": 80, "fabric_yd": 644.4, "rolls": 5, "crew_min": 483.94, "days": 0.63,
+               "pieces_per_week": 43800, "plies_per_week": 730, "total_cost": 112.79, "cost_per_piece": 0.0235}
+  },
+  "estimate": {
+    "inputs": {
+      "name": "Estimate example",
+      "lines": [
+        {"item": "Product 2", "size": "", "color": "Navy", "fabric_type": "Body", "quantity": 220,
+         "yd_per_piece": 0.45, "perimeter_in": 60, "panels": 1, "drill_holes": 0, "new_marker": false,
+         "allow_grouping": true}
+      ],
+      "choices": {"overproduction_allowed": false, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_days": 1}
+    },
+    "expect": {"spreads": 1, "plies": 20, "pieces_per_ply": 11, "pieces_cut": 220}
+  }
+}

@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import type { FabricType, Profile, SettingEntry, SettingsView, Version } from '@/api'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
+import Field from '@/components/shared/Field.vue'
+import { api } from '@/api'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { number, when } from '@/lib/format'
+import { parseNumber } from '@/lib/lines'
+import { fromShown, shownUnit, toShown, units } from '@/lib/units'
+
+const { t } = useI18n()
+const profiles = ref<Profile[]>([])
+const profileId = ref<number | null>(null)
+const view = ref<SettingsView | null>(null)
+const versions = ref<Version[]>([])
+const site = ref<Record<string, number | null>>({})
+const fabrics = ref<Record<string, Record<string, number | null>>>({})
+const removed = ref<string[]>([])
+const newFabric = ref('')
+const added = ref<string[]>([])
+const newProfile = ref('')
+const error = ref('')
+
+const editable = computed(() => !!view.value?.editable)
+
+async function load() {
+  error.value = ''
+  site.value = {}
+  fabrics.value = {}
+  removed.value = []
+  added.value = []
+  if (!profileId.value)
+    return
+  view.value = await api.settings(profileId.value)
+  versions.value = await api.versions(profileId.value)
+}
+
+onMounted(async () => {
+  profiles.value = await api.profiles()
+  profileId.value = profiles.value[0]?.id ?? null
+})
+watch(profileId, load)
+
+function groups(entries: Record<string, SettingEntry>) {
+  const out: Record<string, [string, SettingEntry][]> = {}
+  for (const [key, entry] of Object.entries(entries))
+    (out[entry.group ?? 'other'] ??= []).push([key, entry])
+  return out
+}
+
+function fabricEntries(fabric: FabricType): [string, SettingEntry][] {
+  return Object.entries(fabric).filter(([key]) => key !== 'name') as [string, SettingEntry][]
+}
+
+function shown(value: number | null | undefined, unit: string) {
+  const v = toShown(value ?? null, unit, units.value)
+  return v === null ? '' : Number(v.toFixed(6))
+}
+
+function sourceLabel(source: string) {
+  return t(`source.${source}`, source)
+}
+
+async function save() {
+  if (!profileId.value)
+    return
+  error.value = ''
+  const body: Record<string, unknown> = {}
+  if (Object.keys(site.value).length)
+    body.settings = site.value
+  const fabricChanges = Object.fromEntries(Object.entries(fabrics.value).filter(([name]) => !added.value.includes(name)))
+  if (Object.keys(fabricChanges).length)
+    body.fabric_types = fabricChanges
+  if (added.value.length)
+    body.add_fabric_types = added.value.map(name => ({ name, ...(fabrics.value[name] ?? {}) }))
+  if (removed.value.length)
+    body.remove_fabric_types = removed.value
+  try {
+    const saved = await api.saveSettings(profileId.value, body)
+    toast.success(t('settings.saved', { version: saved.version }))
+    await load()
+  }
+  catch (err) {
+    error.value = err instanceof Error ? err.message : String(err)
+  }
+}
+
+function addFabric() {
+  const name = newFabric.value.trim()
+  if (!name)
+    return
+  added.value.push(name)
+  fabrics.value[name] = {}
+  newFabric.value = ''
+}
+
+async function addProfile() {
+  if (!profileId.value || !newProfile.value.trim())
+    return
+  try {
+    const row = await api.addProfile(newProfile.value.trim(), profileId.value)
+    profiles.value = await api.profiles()
+    profileId.value = row.id
+    newProfile.value = ''
+    toast.success(t('settings.profileAdded', { name: row.name }))
+  }
+  catch (err) {
+    error.value = err instanceof Error ? err.message : String(err)
+  }
+}
+
+const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
+</script>
+
+<template>
+  <div class="flex flex-col gap-4">
+    <Card>
+      <CardContent class="flex flex-wrap items-end gap-4">
+        <Field v-slot="{ id }" :label="t('plan.profile')">
+          <select :id="id" v-model="profileId" :class="selectClass">
+            <option v-for="p in profiles" :key="p.id" :value="p.id">
+              {{ p.name }}
+            </option>
+          </select>
+        </Field>
+        <p v-if="view" class="text-body text-muted-foreground" data-testid="settings-version">
+          {{ t('settings.version', { version: view.version, by: view.created_by, at: when(view.created_at) }) }}
+        </p>
+        <p v-if="view && !editable" class="text-body text-muted-foreground" data-testid="read-only">
+          {{ t('settings.readOnly') }}
+        </p>
+      </CardContent>
+    </Card>
+
+    <template v-if="view">
+      <Card v-for="(rows, group) in groups(view.settings)" :key="group">
+        <CardHeader>
+          <CardTitle>{{ t(`settings.groups.${group}`, String(group)) }}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <table class="w-full text-body">
+            <tbody>
+              <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top">
+                <th scope="row" class="py-2 pr-4 text-left font-normal">
+                  <div>{{ entry.label }}</div>
+                  <div v-if="entry.note" class="text-muted-foreground">
+                    {{ entry.note }}
+                  </div>
+                </th>
+                <td class="w-48 py-2">
+                  <Input
+                    v-if="editable"
+                    :model-value="shown(key in site ? site[key] : entry.value, entry.unit)"
+                    inputmode="decimal"
+                    :placeholder="t('settings.notSet')"
+                    :aria-label="entry.label"
+                    @update:model-value="v => site[key] = fromShown(parseNumber(v), entry.unit, units)"
+                  />
+                  <span v-else class="tabular-nums">{{ entry.value === null ? t('settings.notSet') : number(Number(shown(entry.value, entry.unit)), 2) }}</span>
+                </td>
+                <td class="py-2 pl-2 text-muted-foreground">
+                  {{ shownUnit(entry.unit) }}
+                </td>
+                <td class="py-2 pl-2">
+                  <div class="flex flex-wrap gap-1">
+                    <Badge variant="outline">
+                      {{ sourceLabel(entry.source) }}
+                    </Badge>
+                    <Badge v-if="entry.estimate" variant="outline">
+                      {{ t('settings.estimate') }}
+                    </Badge>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{{ t('settings.fabricTypes') }}</CardTitle>
+        </CardHeader>
+        <CardContent class="flex flex-col gap-4">
+          <section v-for="fabric in view.fabric_types" :key="fabric.name" :data-testid="`fabric-${fabric.name}`">
+            <div class="flex items-center gap-2 pb-2">
+              <h3 class="text-heading-compact" :class="{ 'line-through': removed.includes(fabric.name) }">
+                {{ fabric.name }}
+              </h3>
+              <Button v-if="editable && !removed.includes(fabric.name)" variant="ghost" size="sm" @click="removed.push(fabric.name)">
+                {{ t('settings.removeFabric') }}
+              </Button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Field v-for="[key, entry] in fabricEntries(fabric)" :key="key" v-slot="{ id }" :label="`${entry.label} (${shownUnit(entry.unit)})`">
+                <Input
+                  v-if="editable"
+                  :id="id"
+                  :model-value="shown(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] : entry.value, entry.unit)"
+                  inputmode="decimal"
+                  :placeholder="t('settings.notSet')"
+                  @update:model-value="v => (fabrics[fabric.name] ??= {})[key] = fromShown(parseNumber(v), entry.unit, units)"
+                />
+                <span v-else :id="id" class="tabular-nums">{{ entry.value === null ? t('settings.notSet') : shown(entry.value, entry.unit) }}</span>
+              </Field>
+            </div>
+          </section>
+          <p v-for="name in added" :key="name" class="text-body">
+            {{ t('settings.fabricAdded', { name }) }}
+          </p>
+          <div v-if="editable" class="flex items-end gap-2">
+            <Field v-slot="{ id }" :label="t('settings.newFabric')">
+              <Input :id="id" v-model="newFabric" />
+            </Field>
+            <Button @click="addFabric">
+              {{ t('settings.addFabric') }}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <p v-if="error" role="alert" class="text-body text-destructive" data-testid="settings-error">
+        {{ error }}
+      </p>
+      <div v-if="editable">
+        <Button variant="primary" @click="save">
+          {{ t('settings.save') }}
+        </Button>
+      </div>
+
+      <Card v-if="editable">
+        <CardHeader>
+          <CardTitle>{{ t('settings.newProfile') }}</CardTitle>
+        </CardHeader>
+        <CardContent class="flex items-end gap-2">
+          <Field v-slot="{ id }" :label="t('settings.profileName')">
+            <Input :id="id" v-model="newProfile" />
+          </Field>
+          <Button @click="addProfile">
+            {{ t('settings.copyProfile', { name: view.profile.name }) }}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{{ t('settings.history') }}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul class="flex flex-col gap-1 text-body" data-testid="versions">
+            <li v-for="v in versions" :key="v.number">
+              {{ t('settings.versionLine', { version: v.number, by: v.created_by, at: when(v.created_at), note: v.note }) }}
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+    </template>
+  </div>
+</template>
