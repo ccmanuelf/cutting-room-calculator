@@ -111,3 +111,7 @@ uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOF
 A rerun keeps the current pins and updates the cutoff in the file's header. Add `--upgrade` to both commands to move to
 the newest allowed releases. If a version named in an `.in` file is too new, the command stops with an error: that is
 the rule working.
+
+## Licence
+
+MIT, copyright Manuel Campos. See `LICENSE`.

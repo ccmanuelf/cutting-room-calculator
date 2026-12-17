@@ -145,7 +145,8 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           </Field>
         </div>
 
-        <div class="overflow-x-auto">
+        <!-- relative: the hidden column label is positioned, and without it escapes the scroll box and widens the page. -->
+        <div class="relative overflow-x-auto">
           <table class="w-full border-collapse text-body" data-testid="order-lines">
             <caption class="pb-2 text-left text-heading-compact">
               {{ t('plan.lines') }}
