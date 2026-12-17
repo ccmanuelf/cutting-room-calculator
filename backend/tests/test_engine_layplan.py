@@ -1,6 +1,6 @@
 """Lay plan checks: the SPEC's stated answers, exactness and no mixing (checks run on every build).
 
-Logic document samples are tested only where the SPEC gives the inputs or they work back exactly from its stated
+Lay plan notes samples are tested only where the SPEC gives the inputs or they work back exactly from its stated
 answers. Inputs that do not work back (sample 2; sample 3 Items 1, 4, 5 and 6) are left out, never invented.
 """
 
@@ -30,7 +30,7 @@ def run(lines, choices=EXACT, table=12.0, max_plies=None, end_in=None, **site):
 
 
 def test_100_pieces_at_two_per_marker_cut_exactly_100():
-    # SPEC: "100 pieces at 2 per marker came out as 102" under the 2024 draft; the search finds an exact plan.
+    # SPEC: "100 pieces at 2 per marker came out as 102" under the earlier rule; the search finds an exact plan.
     r = run([line("Product 2", 100, 0.75 / 2)])
     assert r["order"]["pieces_cut"] == 100
     assert r["counts"]["spreads"] == 1
@@ -62,7 +62,7 @@ def test_sample_3_item_2_alone():
     assert s[0]["lay_length_yd"] == pytest.approx(4.5)
 
 
-# A made-up group (not a logic document sample) that exercises the group rules: overproduction tolerance applies to
+# A made-up group (not a lay plan notes sample) that exercises the group rules: overproduction tolerance applies to
 # the group's total, and lines on the same ply count share a spread when the table allows.
 MADE_UP = [line("Product A", 400, 0.30), line("Product B", 200, 0.40), line("Product C", 150, 0.40)]
 

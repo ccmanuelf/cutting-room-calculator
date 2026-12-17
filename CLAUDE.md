@@ -397,7 +397,7 @@ features), and a Vue 3 page built with Vite from the personal-project web starte
 `backend/app/engine/` (lay plan, minutes, capacity, cost); the routes are `backend/app/api.py`; the page's calls are
 `frontend/src/api.ts`, and `frontend/src/api-routes.json` lists the routes both sides must agree on.
 
-Private check: the real values for the check against the owner's 2023 sheet live in an unshared folder in the owner's
+Private check: the real values for the check against the owner's private reference order live in an unshared folder in the owner's
 personal Google Drive, never in this repository. `scripts/private_check.py` reads them by path from outside the repo
 (the folder is its one argument), and `scripts/prepush_scan.py` scans what would be pushed against a private word list kept in
 the same folder; it fails when the list is missing and never prints the matched words.

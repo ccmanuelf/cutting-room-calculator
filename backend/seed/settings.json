@@ -80,7 +80,7 @@
           "unit": "count",
           "label": "Plotters",
           "source": "default",
-          "note": "Two plotters keep six 30 yd tables supplied.",
+          "note": "Owner's estimate: two plotters per six 30 yd tables.",
           "estimate": false,
           "cost": false,
           "group": "capacity"
@@ -536,7 +536,7 @@
           "unit": "count",
           "label": "Plotters",
           "source": "default",
-          "note": "Two plotters keep six 30 yd tables supplied.",
+          "note": "Owner's estimate: two plotters per six 30 yd tables.",
           "estimate": false,
           "cost": false,
           "group": "capacity"

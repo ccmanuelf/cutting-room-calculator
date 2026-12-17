@@ -2,7 +2,8 @@
 
 **Status:** approved (2026-12-16: the owner settled the last open questions that day and approved the build). This
 file is the public copy of the approved spec, revision 31, in the app template's format. The calculation sections
-below are word for word.
+below are word for word, except that mentions of the owner's private source documents were reworded for the public
+repo (decided by Manuel, 2026-12-17); every value and formula is unchanged.
 
 Provenance: 【M】 the owner said it · 【C】 an agent's inference, removable while a draft. In the word-for-word sections,
 the owner's decisions are marked "decided by Manuel" or "Manuel, date" in place of 【M】.
@@ -109,7 +110,7 @@ $1.00 a yard) that a configurator replaces.
 | ID | Criterion (observable) | Verified by |
 |---|---|---|
 | AC1 | The worked example's made-up order gives 644.4 yd, 5 rolls, 483.94 crew min, 0.63 of a day, 43,800 pieces or 730 plies per week at 46 h (38,087 or 635 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide_examples.py`, `frontend/tests/e2e/calculator.spec.ts` |
-| AC2 | The private 2023 check, at the sheet's 40 h week as a one-run setting with end allowance and plotter handling at 0, matches every time and cost line to the cent | `scripts/private_check.py`, run against the private folder (never committed) |
+| AC2 | The private check, on a real order kept outside the repo, at a 40 h week as a one-run setting with end allowance and plotter handling at 0, matches every time and cost line to the cent | `scripts/private_check.py`, run against the private folder (never committed) |
 | AC3 | With overproduction off, every line's pieces cut equal its quantity, or the result says no exact plan fits | `test_engine_layplan.py::test_every_line_cuts_exactly_without_overproduction` |
 | AC4 | No spread holds two colors or two fabric types; a line that does not allow grouping gets its own spreads | `test_no_spread_mixes_colors_or_fabric_types`, `test_a_line_that_does_not_allow_grouping_gets_its_own_spreads` |
 | AC5 | No spread is above the fabric's maximum plies or longer than the table | `test_engine_layplan.py` (every test asserts the plan), `test_a_piece_longer_than_the_table_is_named` |
@@ -133,12 +134,12 @@ Capacity shows in the result's headline, its capacity table, the PDF and the han
 |---|---|---|---|
 | Worked example, made-up order (4,800 pieces, 60 per marker, 8.00 yd, 40 plies max, 72 in perimeter, crew 2, 2 plotters at 80%, flat $12/h and $1/yd) | 80 repeats, 2 spreads, 40 plies; 644.4 yd; 5 rolls; 483.94 crew min; 0.63 day; 43,800 pieces and 730 plies per week at 46 h; 38,087 and 635 at 40 h; $112.79; $0.0235 a piece | exact, at the shown decimals | approved spec, *Time, cost and capacity formulas* |
 | 100 pieces at 2 per marker (0.375 yd a piece) | 100 pieces cut in one spread | exact | approved spec, *Lay plan logic* |
-| Logic document sample 1: 220 pieces at 0.45 yd, 9 yd table, no end allowance | 11 plies × 20 pieces on a 9.0 yd lay, 220 cut | exact | approved spec; inputs worked back from its stated answer |
+| Lay plan notes, sample 1: 220 pieces at 0.45 yd, 9 yd table, no end allowance | 11 plies × 20 pieces on a 9.0 yd lay, 220 cut | exact | approved spec; inputs worked back from its stated answer |
 | Sample 3, Item 3 alone: 150 pieces at 0.40 yd, 20 yd table, 20 plies max | 15 plies × 10 pieces on 4.0 yd | exact | approved spec; inputs worked back |
 | Sample 3, Item 2 alone: 200 pieces at 0.45 yd | 20 plies × 10 pieces on 4.5 yd | exact | approved spec; inputs worked back |
-| Logic document sample 2 (1,500 pieces in 3 spreads of 20 plies) | left out: the spec gives no inputs, and none work back exactly | — | 【M】 2026-12-16: "Use what is available" |
+| Lay plan notes, sample 2 (1,500 pieces in 3 spreads of 20 plies) | left out: the spec gives no inputs, and none work back exactly | — | 【M】 2026-12-16: "Use what is available" |
 | Sample 3, Items 1, 4, 5 and 6 | left out: their inputs do not work back exactly from the stated plans | — | as above |
-| Private 2023 order | every time and cost line of the 2023 sheet | exact, to the cent | private folder, outside the repo |
+| Private reference order | every time and cost line of its reference | exact, to the cent | private folder, outside the repo |
 
 ## Where data goes
 
@@ -186,22 +187,22 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Table length | yd | 12 | Configurator | Site setting [1] | longest lay the table takes |
 | Tables | count | 1 | Configurator | Site setting [1] | table hours are checked only when relaxation is on |
 | Crew (lumped) | people | 2 | Configurator | Site setting [1] | optional split: spreaders, cutters, handlers |
-| Plotters | count | 2 | Configurator | Manuel, 2026-12-15: two plotters keep six 30 yd tables supplied | plotter hours = plotters × shift hours × efficiency |
+| Plotters | count | 2 | Configurator | Manuel, 2026-12-15: owner's estimate, two plotters per six 30 yd tables | plotter hours = plotters × shift hours × efficiency |
 | Spreading, cutting, handling rates | $/h | 12 (flat public placeholder) | Configurator only, hidden from everyday users | Manuel, 2026-12-16: the public version uses flat round rates; real rates stay private |  |
 | Marker making rate | $/h | 12 (flat public placeholder) | Configurator only, hidden | Manuel, 2026-12-16: flat round rate | used only when marker making is on |
 | Marker paper and printing cost | $/yd | 1.00 (flat public placeholder) | Configurator only, hidden | Manuel, 2026-12-16: flat round value; the real cost stays private |  |
 | Marker making (nesting) | min per new marker | off; no value until set | Configurator | Manuel, 2026-12-16 (definition); no value yet, flagged | arranging existing pattern pieces into a marker, by software or by hand, through to the plotter queue. Counted only for lines marked new marker; a fixed marker file only opened and printed counts 0 (plotter handling covers it) |
-| Plotter speed | min/yd | 2.0 | Configurator | Plant-derived [1]. Differs: a current plotter is rated 70 to 100 m²/h [9], about 0.8 to 1.2 min/yd at 60 in | plotter time, not crew time (decided 2026-12-15) |
+| Plotter speed | min/yd | 2.0 | Configurator | Owner's estimate [1]. Differs: a current plotter is rated 70 to 100 m²/h [9], about 0.8 to 1.2 min/yd at 60 in | plotter time, not crew time (decided 2026-12-15) |
 | Plotter handling | min per marker job | 3 | Configurator | Manuel, 2026-12-15; estimate, flagged until timed | selecting and queuing the file, paper in and out, delivery to the table; charged to the support crew at the handling rate |
-| Spreading, fixed part (a) | min/ply | 0.3627 | Configurator | Manuel, 2026-12-15 (0.36 + 0.03 split); estimate, flagged until a short and a long lay are timed. Published: 1.2 min/ply [8] and 1.8 min/ply [7]; [4] grows with lay length | a + b × L gives the sheets’ 0.651 min/ply on their usual lay length |
+| Spreading, fixed part (a) | min/ply | 0.3627 | Configurator | Manuel, 2026-12-15 (0.36 + 0.03 split); estimate, flagged until a short and a long lay are timed. Published: 1.2 min/ply [8] and 1.8 min/ply [7]; [4] grows with lay length | a + b × L gives 0.651 min/ply, the owner's earlier per-ply estimate, on a lay of about 9.6 yd |
 | Spreading, per yard (b) | min/yd | 0.03 | Configurator | Same as (a) | about 33 yd/min along the table |
-| Roll loading | min/roll | 8 | Configurator | Plant-derived [1]. Differs: one timed case puts a roll on the stand in 1.35 min [8]; another spreads a whole roll in 3 to 5 min [10] | rolls counted per fabric type and color group (decided 2026-12-15) |
-| Cutting | min/in of perimeter | 0.04 | Configurator | Plant-derived [1]. No published value per inch found; [7] gives 45 min for a 100-ply lay; [3] and [4] confirm it is per spread | per spread, same for 10 or 40 plies |
-| Drill hole | min/hole | 0.0414 | Configurator | Plant-derived [1]; nothing published found |  |
-| Bundling and sorting | min/stack | 0.25 | Configurator | Plant-derived [1]; [3] counts it per marker, with no value |  |
-| Numbering, top and bottom ply | min/stack | 0.0333 | Configurator | Plant-derived [1] | default ticketing is per stack (decided 2026-12-15) |
+| Roll loading | min/roll | 8 | Configurator | Owner's estimate [1]. Differs: one timed case puts a roll on the stand in 1.35 min [8]; another spreads a whole roll in 3 to 5 min [10] | rolls counted per fabric type and color group (decided 2026-12-15) |
+| Cutting | min/in of perimeter | 0.04 | Configurator | Owner's estimate [1]. No published value per inch found; [7] gives 45 min for a 100-ply lay; [3] and [4] confirm it is per spread | per spread, same for 10 or 40 plies |
+| Drill hole | min/hole | 0.0414 | Configurator | Owner's estimate [1]; nothing published found |  |
+| Bundling and sorting | min/stack | 0.25 | Configurator | Owner's estimate [1]; [3] counts it per marker, with no value |  |
+| Numbering, top and bottom ply | min/stack | 0.0333 | Configurator | Owner's estimate [1] | default ticketing is per stack (decided 2026-12-15) |
 | Ticketing per piece | min/piece | 0.014 | Configurator | From [7], 70 parts per minute; flagged until timed (Manuel, 2026-12-15) | added to stack time only when an order picks per-piece ticketing |
-| Racking | min/stack | 0.0833 | Configurator | Plant-derived [1]; nothing published found |  |
+| Racking | min/stack | 0.0833 | Configurator | Owner's estimate [1]; nothing published found |  |
 | Overproduction tolerance | % | 3 | Configurator | Manuel, 2026-12-15; agrees with [5] (3, 5 or 7%) | site default; a fabric type or an item may carry its own |
 
 #### 2. Fabric types (a short list per site)
@@ -209,10 +210,10 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Setting | Unit | Starting default | Who sets it |
 |---|---|---|---|
 | Name | text | Body, Main, Lining | Configurator |
-| Maximum plies | count | 20, 22, 25 (2024 draft; the 2023 sheet ran 40) | Configurator |
+| Maximum plies | count | 20, 22, 25 (owner's estimates; the worked example uses 40) | Configurator |
 | Roll length | yd | 150 | Configurator |
 | Cuttable width | in | 60 | Configurator |
-| End allowance | in at each end of a ply | 1, so 2 in per ply (plant practice, Manuel 2026-12-15; [6] gives up to 2 cm at each end) | Configurator |
+| End allowance | in at each end of a ply | 1, so 2 in per ply (owner's estimate, Manuel 2026-12-15; [6] gives up to 2 cm at each end) | Configurator |
 | Overproduction tolerance | % | the site's 3 unless set (Manuel 2026-12-15: it varies by product and material) | Configurator |
 | Relaxation time | h per spread | 0, which means off (Manuel 2026-12-16: on only where a fabric needs it; no value yet) | Configurator |
 
@@ -242,7 +243,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 Two tiers are enough for this calculator. Account administration is the only further level, and it belongs to the app's Admin role, not to the calculator's variables.
 ### Lay plan logic and grouping
 
-**Two input modes****, both from the start** (decided 2026-12-16). Known markers: the user gives pieces per marker and marker length, as in the 2023 sheet. Estimate: for quotes where no marker exists yet, the user gives yards per piece and the app works out how many pieces fit on a lay (the 2024 draft and the logic document). Both modes end in the same list of spreads, so the time and cost formulas below do not care which mode was used.
+**Two input modes****, both from the start** (decided 2026-12-16). Known markers: the user gives pieces per marker and marker length. Estimate: for quotes where no marker exists yet, the user gives yards per piece and the app works out how many pieces fit on a lay (as in the owner's lay plan notes). Both modes end in the same list of spreads, so the time and cost formulas below do not care which mode was used.
 
 **Grouping rule.** Order lines are grouped by fabric type and color. Colors and fabric types are never mixed in one spread. Inside a group, lines marked "allow grouping" may share a spread; a line marked "no" gets spreads of its own.
 
@@ -263,9 +264,9 @@ where Q is quantity, s is pieces per marker and P_max is the maximum plies of th
 - Candidates are ranked: fewest spreads first, then least overproduction, then the chosen priority (more plies, or shorter lay).
 - Lines of the same group that land on the same ply count are packed into shared spreads, longest first, until the table is full (first fit, decreasing).
 
-This replaces the 2024 draft's rule of filling the table first, which missed exact answers: 100 pieces at 2 per marker came out as 102, while 5 bites × 10 plies gives exactly 100.
+This replaces an earlier rule of filling the table first, which missed exact answers: 100 pieces at 2 per marker came out as 102, while 5 bites × 10 plies gives exactly 100.
 
-**Worked example** (logic document's sample 3, generic names; table 20 yd, max 20 plies).
+**Worked example** (sample 3 of the owner's lay plan notes, generic names; table 20 yd, max 20 plies).
 
 | Group | Overproduction | Spreads |
 |---|---|---|
@@ -273,9 +274,9 @@ This replaces the 2024 draft's rule of filling the table first, which missed exa
 | Black | not allowed | 2 spreads: 20 plies, 13.75 yd (Items 1 and 5); 15 plies, 4.0 yd (Item 3, 10 per ply) |
 | Blue | not allowed | 2 spreads, both exact: 20 plies, 19.65 yd (Items 6 and 4); 20 plies, 4.5 yd (Item 2) |
 
-The original document's answer for this sample had a 25-ply black spread above the 20-ply maximum, and a blue lay of 16.2 yd whose parts add to 16.5 yd. The proposed blue plan uses 483 yd of fabric against 487.5 yd in the document.
+The notes' original answer for this sample had a 25-ply black spread above the 20-ply maximum, and a blue lay of 16.2 yd whose parts add to 16.5 yd. The proposed blue plan uses 483 yd of fabric against 487.5 yd in the notes.
 
-Sample 1 of the logic document (220 pieces) solves exactly as 11 plies × 20 pieces per ply on a 9 yd lay; with overproduction and maximum plies it gives 15 × 15 = 225 (+2.3%), which matches the document.
+Sample 1 of the lay plan notes (220 pieces) solves exactly as 11 plies × 20 pieces per ply on a 9 yd lay; with overproduction and maximum plies it gives 15 × 15 = 225 (+2.3%), which matches the notes.
 ### Time, cost and capacity formulas
 
 For each spread i: plies p_i, lay length L_i (yd), pieces per ply s_i, panels per piece k, perimeter per piece c (in), holes per piece h. Totals sum over spreads.
@@ -337,10 +338,10 @@ N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12
 | Crew needed, 1-day horizon | 2 |
 | Cost per piece (flat $12/h, $1/yd) | 0.0235 (labor 96.79 + marker 16.00 = 112.79 over 4,800) |
 
-The order above is made up for the public spec. The pass bar is a private check: Manuel’s 2023 order, run with end allowance and plotter handling at 0, reproduces every time and cost line of his 2023 sheet to the cent; that order, its rates and its results live only in an unshared folder in Manuel’s personal Google Drive. The one designed difference from the sheet is days of cutting, because printing now sits on the plotter. Three findings:
+The order above is made up for the public spec. The pass bar is a private check: a real order, run with end allowance and plotter handling at 0, reproduces every time and cost line of its reference to the cent; that order, its rates and its results live only in an unshared folder in Manuel’s personal Google Drive. The one designed difference from the reference is days of cutting, because printing now sits on the plotter. Three findings:
 
-- The sheets use 0.651 min per ply for every marker length, short or long. Split as 0.3627 per ply plus 0.03 per yard, it keeps the sheets’ value on their usual lay length and grows to about 1.0 min on a 21 yd lay.
-- The agreed fixed part was 0.363, rounded. Stored that way it puts the private cost check against the 2023 rates one cent off, so the spec keeps 0.3627, the same split unrounded.
+- The reference uses 0.651 min per ply for every marker length, short or long. Split as 0.3627 per ply plus 0.03 per yard, it keeps that value on its usual lay length and grows to about 1.0 min on a 21 yd lay.
+- The agreed fixed part was 0.363, rounded. Stored that way it puts the private cost check one cent off, so the spec keeps 0.3627, the same split unrounded.
 - Rolls are counted per fabric type and color group, so an order with pocketing, contrast and fusible beside the main body loads rolls for each.
 ### Outputs and how it plugs in
 
@@ -351,7 +352,7 @@ The order above is made up for the public spec. The pass bar is a private check:
 - **For capacity planning:** capacity in output units, pieces and plies per week and per shift hour for the order’s mix; as the working detail, crew hours by activity (spreading, loading, cutting, handling, plotter handling), plotter hours for printing, marker making hours when on, and table hours when relaxation is on, per spread and in total; days of cutting, set by whichever of crew, plotters or tables runs out first; crew needed to finish within the chosen horizon; share of one day, one week and the horizon (1 to 5 days, as in the 2023 sheet).
 - **Cost (PowerUser and Admin only):** labor by activity, marker, total and per piece.
 - **Assumptions:** the site profile, the settings version, each value that differs from the default, and any one-run change by a PowerUser or Admin, marked.
-- **Export:** CSV, XLSX and PDF for people, plus the JSON hand-off file, all copies of a saved result (conventions note, section 6). The cut plan keeps the Vue shell’s data shape (color, grouping, spreads with plies, length and products). A Creator's or Reader's export carries no rate or cost columns, in any format; the hand-off file carries none, whoever exports it.
+- **Export:** CSV, XLSX and PDF for people, plus the JSON hand-off file, all copies of a saved result (conventions note, section 6). The cut plan keeps an earlier prototype's data shape (color, grouping, spreads with plies, length and products). A Creator's or Reader's export carries no rate or cost columns, in any format; the hand-off file carries none, whoever exports it.
 
 **How it plugs into the sequence**
 
@@ -366,27 +367,27 @@ The calculator is one block among four. Each block takes order lines and returns
 
 The shared contract is the conventions note’s JSON hand-off file, written from a saved result: work lines for capacity planning (area, step, resource, driver such as plies, spreads, rolls or stacks, count, minutes per unit, minutes, source tag) and material lines for the BOM (fabric yards per fabric and color, marker paper yards). It carries minutes and quantities only, never rates or cost per piece, whoever exports it; a later sequence view or core app applies its own rates. The cutting room writes one work line per activity, not one for the room, because that is the point of this calculator: cutting is not a single step.
 
-Optional: table load per week. With several orders, each spread can be placed on a table by day, like the weekly table sheet does, to show the hours used against tables × hours available. This is a second phase, not part of the first build.
+Optional: table load per week. With several orders, each spread can be placed on a table by day, to show the hours used against tables × hours available. This is a second phase, not part of the first build.
 ### Decisions and sources
 
 **Manuel’s decisions** (all settled by 2026-12-16)
 
-- Spreading time: settled 2026-12-15. 0.36 min per ply plus 0.03 min per yard, stored as 0.3627 so the private check against the 2023 sheet holds; flagged until a short and a long lay are timed.
-- 2023 values in a public repo: settled 2026-12-16, correcting the 2026-12-15 reading. The logic and reasoning are public. Rates are placeholders (flat $12 an hour) that each user replaces, since every prospect or project is costed on its own criteria. Time standards (minutes) stay public under generic names. Sample orders in the public spec are made up; Manuel’s real 2023 order and rates stay private, used only as the check that the formulas reproduce his sheets.
-- Overproduction tolerance: settled 2026-12-15. 3%, configurable per product and material. Raised with it: end allowance 1 in at each end of a ply, plant practice, configurable per fabric type.
+- Spreading time: settled 2026-12-15. 0.36 min per ply plus 0.03 min per yard, stored as 0.3627 so the private check holds; flagged until a short and a long lay are timed.
+- Real values in a public repo: settled 2026-12-16, correcting the 2026-12-15 reading. The logic and reasoning are public. Rates are placeholders (flat $12 an hour) that each user replaces, since every prospect or project is costed on its own criteria. Time standards (minutes) stay public under generic names. Sample orders in the public spec are made up; real orders and rates stay private, used only as the check that the formulas reproduce them. Public wording: settled 2026-12-17. No mention of the private source documents; their values are labelled the owner's estimates.
+- Overproduction tolerance: settled 2026-12-15. 3%, configurable per product and material. Raised with it: end allowance 1 in at each end of a ply, owner's estimate, configurable per fabric type.
 - Roll loading: settled 2026-12-15. Rolls per fabric type and color group.
 - Plotter: settled 2026-12-15. Its own resource at 2.0 min/yd, plus 3 min of handling per marker job by the support crew (flagged); the number of plotters is a site setting.
 - Handling: settled 2026-12-15. Per stack by default; per piece as an order choice, adding 0.014 min per piece (flagged).
-- "Parity" grouping in the Vue shell: dropped 2026-12-15. Grouping is by fabric type and color, with Allow grouping per item.
+- "Parity" grouping in an earlier prototype: dropped 2026-12-15. Grouping is by fabric type and color, with Allow grouping per item.
 - Input modes: settled 2026-12-16. Both from the start: known markers (length and pieces per marker) and an estimate mode for quotes where no marker exists yet.
 - Optional fields: settled 2026-12-16. Both, off by default. Marker making is the nesting step: arranging existing pattern pieces into a new marker, by software or by hand, through to the plotter queue; a fixed marker file only opened and printed counts 0. Relaxation is there to size cutting table capacity, not labor; fabric relaxes spread on the cutting table, so its hours come out of table hours.
 - Settings for everyday users: settled 2026-12-16. Creators and Readers cannot change any setting, crew and shift hours included; only PowerUser and Admin change them, the same rule as the other calculators.
 - Cost visibility: settled 2026-12-14. Only PowerUser and Admin see and change rates and cost; other users run on them as defaults.
-- Weekly hours: settled 2026-12-16, same as harness. The default is Mexico’s legal maximum for the plan year, one named setting that a PowerUser or Admin can lower to 40. The private check against the 2023 sheet runs at that sheet’s 40 h (8 × 5) as a one-run setting.
+- Weekly hours: settled 2026-12-16, same as harness. The default is Mexico’s legal maximum for the plan year, one named setting that a PowerUser or Admin can lower to 40. The private check runs at a 40 h week (8 × 5) as a one-run setting.
 
 **Sources** (free; retrieved 2026-12-14)
 
-1. Manuel's own sheets (2023 time and cost sheet, project version, weekly table sheet, 2024 draft, logic document, Vue shell): the source of every default; "plant-derived" in the table means this.
+1. The owner's own estimates, earlier tools and lay plan notes: the source of every default marked "Owner's estimate" or "Site setting".
 2. Textile Apex, cutting lay and spread planning calculator: plies, lays, end allowance, plies per roll. https://textileapex.com/cutting-lay-spread-planning-calculator/ (gives no default values or sources)
 3. Online Clothing Study, how to calculate cutting SAM: spreading per layer, straight knife time the same for 10 or 100 plies, bundling per marker. https://onlineclothingstudy.com/2012/08/how-to-calculate-cutting-sam.html (method only, no values)
 4. Upendra, Kaluarrachchi, Weerasekara and Ratnayake (2013), Developing a System to Calculate Cutting Process Time of Garments, University of Moratuwa: lay time and cutting time each linear in length. https://uom.lk/sites/default/files/eru/files/eru201305.pdf (units of its constants not stated; not verified against our values)
@@ -398,12 +399,12 @@ Optional: table load per week. With several orders, each spread can be placed on
 10. UNI Nicaragua thesis (in Spanish): "El tendido de un rollo puede demorar de tres a cinco minutos". https://ribuni.uni.edu.ni/3360/1/94033.pdf (one line, no study behind it)
 11. Mexico, Ley Federal del Trabajo, art. 59 and the second transitory of the 2026 reform: the weekly maximum falls from 48 h to 46 h in 2027, 44 h in 2028, 42 h in 2029 and 40 h in 2030, each from 1 January. https://www.diputados.gob.mx/LeyesBiblio/ref/lft/LFT_ref52_01may26.pdf (official text, retrieved 2026-12-16)
 
-Nothing public was found for drilling, racking, bundling per stack, or cutting time per inch of perimeter; those stay plant-derived.
+Nothing public was found for drilling, racking, bundling per stack, or cutting time per inch of perimeter; those stay the owner's estimates.
 
 ## Open questions
 
 - [ ] D1 — Sample 1 with overproduction on: the ranking this spec sets (fewest spreads, then least overproduction)
-  gives the exact 11 × 20 = 220, while the sample's text says 15 × 15 = 225 matches the logic document · options:
+  gives the exact 11 × 20 = 220, while the sample's text says 15 × 15 = 225 matches the notes · options:
   A) keep the ranking, 220 (built) B) with overproduction on, rank more plies before least overproduction, 225 ·
   recommended: A, because the ranking is this spec's rule and 220 cuts no extra pieces · waits on it: nothing built.
 - [ ] D2 — Table hours need roll loading per spread, but rolls are counted per fabric and color group · options:
@@ -415,7 +416,7 @@ Nothing public was found for drilling, racking, bundling per stack, or cutting t
 - [ ] D4 — Run flags and warnings, and the seeded settings' labels and notes, come from the backend in English only;
   the page's own text is English and Spanish · options: A) send message keys and translate them on the page, in a
   later pull request B) leave them in English · recommended: A · waits on it: a Spanish reader of flags and settings.
-- [ ] D5 — research: the logic document's inputs for sample 2 and for sample 3 Items 1, 4, 5 and 6, so those checks
+- [ ] D5 — research: the lay plan notes' inputs for sample 2 and for sample 3 Items 1, 4, 5 and 6, so those checks
   can join the build · waits on it: the full sample 3 known-answer check.
 
 ## Approval
