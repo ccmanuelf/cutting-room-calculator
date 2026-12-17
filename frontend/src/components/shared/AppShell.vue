@@ -24,19 +24,20 @@ watchEffect(() => {
 
 <template>
   <div class="flex min-h-dvh flex-col">
-    <header class="flex h-12 items-center gap-4 border-b border-border bg-card px-4">
-      <h1 class="text-heading-compact">{{ t('app.title') }}</h1>
-      <div class="ml-auto flex items-center gap-2">
-        <!-- Always present, so a screen reader announces the words when they arrive: a live region that appears
-             already filled is often skipped. -->
-        <div role="status" class="flex">
-          <StatusChip
-            v-if="health !== 'checking'"
-            data-testid="api-status"
-            :tone="health === 'connected' ? 'success' : 'danger'"
-            :label="t(health === 'connected' ? 'shell.apiConnected' : 'shell.apiUnreachable')"
-          />
-        </div>
+    <!-- At phone width the title and the status share the first row and the controls take a row of their own. -->
+    <header class="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2">
+      <h1 class="min-w-0 flex-1 text-heading-compact">{{ t('app.title') }}</h1>
+      <!-- Always present, so a screen reader announces the words when they arrive: a live region that appears
+           already filled is often skipped. -->
+      <div role="status" class="flex">
+        <StatusChip
+          v-if="health !== 'checking'"
+          data-testid="api-status"
+          :tone="health === 'connected' ? 'success' : 'danger'"
+          :label="t(health === 'connected' ? 'shell.apiConnected' : 'shell.apiUnreachable')"
+        />
+      </div>
+      <div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
         <span v-if="session?.mode === 'team' && session.signed_in" class="text-body text-muted-foreground" data-testid="signed-in-as">
           {{ t('shell.signedInAs', { name: session.username, role: t(`roles.${session.role}`) }) }}
         </span>

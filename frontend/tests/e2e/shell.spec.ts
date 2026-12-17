@@ -316,7 +316,22 @@ test.describe('at phone width', () => {
     await page.goto('/')
     await expect(apiStatus(page)).toHaveText('API no disponible')
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // On failure the message names each outermost element that runs past the screen and is not inside a scroll box.
+    const { overflow, offenders } = await page.evaluate(() => {
+      const width = window.innerWidth
+      const clipped = (el: Element) => {
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX !== 'visible') return true
+        }
+        return false
+      }
+      const offenders = [...document.body.querySelectorAll('*')]
+        .filter(el => el.getBoundingClientRect().right > width + 0.5 && !clipped(el))
+        .filter(el => !el.parentElement || el.parentElement.getBoundingClientRect().right <= width + 0.5)
+        .map(el => `${el.tagName.toLowerCase()}.${String(el.getAttribute('class') ?? '').slice(0, 60)} right=${Math.round(el.getBoundingClientRect().right)}`)
+      return { overflow: document.documentElement.scrollWidth - width, offenders }
+    })
+    expect(overflow, offenders.join('\n')).toBeLessThanOrEqual(0)
     const title = (await page.locator('h1').boundingBox())!
     const status = (await apiStatus(page).boundingBox())!
     const header = (await page.locator('header').boundingBox())!

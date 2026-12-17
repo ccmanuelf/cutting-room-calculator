@@ -43,7 +43,8 @@ function openPlan(inputs: Fill) {
     </p>
     <SignInScreen v-else-if="needsSignIn" />
     <Tabs v-else-if="session" v-model="tab" class="flex flex-col gap-4">
-      <TabsList>
+      <!-- Wraps at phone width rather than widening the page. -->
+      <TabsList class="max-w-full flex-wrap group-data-horizontal/tabs:h-auto">
         <TabsTrigger value="plan">
           {{ t('tabs.plan') }}
         </TabsTrigger>

@@ -265,7 +265,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           </Button>
         </div>
 
-        <fieldset class="flex flex-wrap items-end gap-4">
+        <fieldset class="flex min-w-0 flex-wrap items-end gap-4">
           <legend class="pb-2 text-heading-compact">
             {{ t('plan.choices') }}
           </legend>

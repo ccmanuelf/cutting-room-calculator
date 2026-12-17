@@ -14,7 +14,7 @@ test('the worked example from the Guide gives the spec\'s answers', async ({ pag
 
   const result = page.getByTestId('result')
   await expect(result.getByTestId('headline')).toContainText('43,800')
-  await expect(result.getByTestId('section-summary')).toContainText('644.4')
+  await expect(result.getByTestId('section-bom')).toContainText('644.4')
   await expect(result.getByTestId('section-capacity')).toContainText('730')
   await expect(result.getByTestId('section-cost')).toContainText('112.79')
   await expect(result.getByTestId('assumptions')).toContainText('This run only')

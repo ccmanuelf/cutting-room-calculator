@@ -101,7 +101,7 @@ const headline = computed(() => withUnit(props.result.output.capacity.pieces_per
         {{ t('result.headline', { value: headline }) }}
       </p>
 
-      <div class="grid gap-6 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section v-for="s in sections" :key="s.key" :data-testid="`section-${s.key}`">
           <h3 class="pb-2 text-heading-compact">
             {{ t(`result.sections.${s.key}`) }}
