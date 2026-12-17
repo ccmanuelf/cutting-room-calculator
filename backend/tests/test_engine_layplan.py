@@ -114,6 +114,19 @@ def test_shortest_lay_priority_picks_a_shorter_lay():
     assert shortest["spreads"][0]["lay_length_yd"] <= fewest["spreads"][0]["lay_length_yd"]
 
 
+@pytest.mark.parametrize("optimize", ["fewest_spreads", "shortest_lay"])
+def test_both_tie_breaks_find_the_fewest_spreads(optimize):
+    # A published five-size order (Fibres & Textiles in Eastern Europe 28(1), 2020, https://doi.org/10.5604/01.3001.0013.5851,
+    # retrieved 2026-12-17): 1 m per piece, a 20 m table, at most 45 plies, no end allowance. A plan of 3 spreads cuts
+    # it exactly; the search once stopped at 4 under one tie-break. Both choices rank spreads first, so both find 3.
+    sizes = [("S", 130), ("M", 348), ("L", 444), ("XL", 304), ("XXL", 152)]
+    lines = [line("Sweatshirt", qty, 1 / 0.9144, size=size) for size, qty in sizes]
+    r = run(lines, choices=EXACT | {"optimize": optimize}, table=20 / 0.9144, max_plies=45, end_in=0)
+    assert r["counts"]["spreads"] == 3
+    assert r["order"]["pieces_cut"] == 1378
+    assert r["bom"]["fabric_yd"] == pytest.approx(1378 / 0.9144, abs=1e-6)
+
+
 def test_a_missing_required_input_stops_the_run_and_names_it():
     with pytest.raises(InputError, match="Row 1: quantity is missing"):
         run([line("P", None, 0.3)])

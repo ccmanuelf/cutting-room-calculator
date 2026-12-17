@@ -95,9 +95,11 @@
     "ticketing": "Ticketing",
     "perStack": "Per stack",
     "perPiece": "Per piece",
-    "optimize": "Plan for",
-    "fewestSpreads": "Fewest spreads",
-    "shortestLay": "Shortest lays",
+    "optimize": "When plans tie on spreads, prefer",
+    "fewestSpreads": "More plies per spread",
+    "shortestLay": "Shorter lays",
+    "fewestSpreadsHelp": "Uses the fewest spreads it finds, then fills each spread with as many plies as it can.",
+    "shortestLayHelp": "Uses the fewest spreads it finds, then keeps the longest lay as short as it can.",
     "horizon": "Days to finish"
   },
   "result": {

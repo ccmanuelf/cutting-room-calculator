@@ -231,7 +231,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Allow grouping with other items | yes/no | default yes | Everyday user |
 | Overproduction tolerance for this item | % | optional; blank uses the fabric type's | Configurator |
 
-**Run choices (everyday user):** site profile, overproduction allowed (default no), ticketing per stack (default) or per piece for new products and high-mix, low-volume orders, optimize for fewest spreads at maximum plies (default) or shortest lay that fits the table, and the planning horizon in days.
+**Run choices (everyday user):** site profile, overproduction allowed (default no), ticketing per stack (default) or per piece for new products and high-mix, low-volume orders, the tie-break among plans with the fewest spreads and extra pieces ("More plies per spread", the default, or "Shorter lays"), and the planning horizon in days.
 
 **Rules for the two tiers**
 
@@ -263,6 +263,7 @@ where Q is quantity, s is pieces per marker and P_max is the maximum plies of th
 - With overproduction on, a combination may exceed the quantity by up to the tolerance.
 - Candidates are ranked: fewest spreads first, then least overproduction, then the chosen priority (more plies, or shorter lay).
 - Lines of the same group that land on the same ply count are packed into shared spreads, longest first, until the table is full (first fit, decreasing).
+- The group's search starts from more than one plan (each tie-break's own best per line, and where the other tie-break's search settles) and keeps the best by this ranking, so either tie-break finds the fewest spreads the other one finds (owner's decision, Dec 17, 2026).
 
 This replaces an earlier rule of filling the table first, which missed exact answers: 100 pieces at 2 per marker came out as 102, while 5 bites × 10 plies gives exactly 100.
 

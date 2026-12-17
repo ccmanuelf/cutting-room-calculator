@@ -69,6 +69,10 @@ class PlanError(ValueError):
     """A line or group that no plan fits; the message names the row and the reason."""
 
 
+def _plan_key(plan: LinePlan) -> tuple:
+    return (plan.plies, plan.bites, plan.n_main, plan.rem_plies, plan.rem_bites)
+
+
 def known_marker_spreads(q: int, s: int, p_max: int) -> tuple[int, int, int]:
     """Repeats, spreads and plies per spread for one known-marker line."""
     repeats = math.ceil(q / s)
@@ -187,12 +191,15 @@ def plan_estimate_group(
     """Plan one shareable group (same fabric type and color, grouping allowed).
 
     Ranked over the whole group: fewest spreads, then least overproduction (within the group's tolerance), then the
-    chosen priority. A local search swaps one line's plan at a time while the group's rank improves.
+    chosen tie-break. A local search swaps one line's plan at a time while the group's rank improves, from more than one
+    starting plan.
     Returns the packed spreads, the group's overproduction in pieces, and whether the search stopped at its work limit
     before it ran out of improvements.
     """
     capacity = table_yd - end_allowance_yd
+    other = "fewest_spreads" if optimize == "shortest_lay" else "shortest_lay"
     cands: dict[int, list[LinePlan]] = {}
+    starts: dict[str, dict[int, LinePlan]] = {optimize: {}, other: {}}
     for i in indexes:
         line = lines[i]
         ypp = line["yd_per_piece"]
@@ -201,16 +208,28 @@ def plan_estimate_group(
             raise PlanError(f"Row {i + 1}: one piece ({ypp:g} yd) is longer than the table allows")
         # More bites than pieces never helps: such a plan only adds overproduction to a shape with fewer bites.
         max_bites = min(max_bites, line["quantity"])
-        plans = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, optimize, set(range(1, p_max + 1)))
-        if not plans:
+        targets = set(range(1, p_max + 1))
+        own = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, optimize, targets)
+        if not own:
             raise PlanError(f"Row {i + 1}: no exact plan fits {line['quantity']} pieces")
+        # Both choices search the same plans: the other choice's own best few are added, so the choice only breaks
+        # ties and never limits which plans are tried.
+        seen = {_plan_key(plan) for plan in own}
+        plans = list(own)
+        alt = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, other, targets)
+        for plan in alt:
+            if _plan_key(plan) not in seen:
+                seen.add(_plan_key(plan))
+                plans.append(plan)
         for plan in plans:
             plan.line = i
         cands[i] = plans
+        starts[optimize][i] = own[0]
+        starts[other][i] = next(plan for plan in plans if _plan_key(plan) == _plan_key(alt[0]))
 
     work = {"done": 0}
 
-    def score(choice: dict[int, LinePlan]):
+    def score(choice: dict[int, LinePlan], rank_by: str):
         items = [seg for i, plan in choice.items() for seg in _segments_for(plan, lines[i]["yd_per_piece"])]
         packed = pack_segments(items, capacity)
         work["done"] += len(items) * len(packed)
@@ -219,36 +238,57 @@ def plan_estimate_group(
             return None, packed, over
         lengths = [sum(s.length_yd for s in segs) for _, segs in packed]
         plies = [p for p, _ in packed]
-        if optimize == "shortest_lay":
+        if rank_by == "shortest_lay":
             tail = (round(max(lengths), 9), -min(plies))
         else:
             tail = (-min(plies), round(max(lengths), 9))
         return (len(packed), over, *tail), packed, over
 
-    choice = {i: cands[i][0] for i in indexes}
-    best, packed, over = score(choice)
-    if best is None:
-        # Each line's own best may be within its share but not the group's; fall back to exact plans first.
-        choice = {i: next((p for p in cands[i] if p.pieces == lines[i]["quantity"]), cands[i][0]) for i in indexes}
-        best, packed, over = score(choice)
+    def climb(choice: dict[int, LinePlan], rank_by: str):
+        """Swap one line's plan at a time while the group's rank improves; returns the plan it settles on."""
+        best, packed, over = score(choice, rank_by)
         if best is None:
-            raise PlanError("Rows " + ", ".join(str(i + 1) for i in indexes) + ": no plan fits within the tolerance")
-    improved = True
+            # Each line's own best may be within its share but not the group's; fall back to exact plans first.
+            choice = {i: next((p for p in cands[i] if p.pieces == lines[i]["quantity"]), choice[i]) for i in indexes}
+            best, packed, over = score(choice, rank_by)
+            if best is None:
+                return None
+        improved = True
+        while improved:
+            improved = False
+            for i in indexes:
+                for alt in cands[i]:
+                    if alt is choice[i]:
+                        continue
+                    if work["done"] > SEARCH_WORK_LIMIT:
+                        return choice, best, packed, over, True
+                    trial = {**choice, i: alt}
+                    rank, tpacked, tover = score(trial, rank_by)
+                    if rank is not None and rank < best:
+                        choice, best, packed, over = trial, rank, tpacked, tover
+                        improved = True
+        return choice, best, packed, over, False
+
+    # One climb can settle on a plan that its own ranking puts below another (a local best), so the search climbs
+    # from both choices' starting plans, and from where the other choice's climb settles, and keeps the best plan by
+    # this run's ranking: fewest spreads, then least overproduction, then the chosen tie-break.
+    results = []
     stopped = False
-    while improved and not stopped:
-        improved = False
-        for i in indexes:
-            for alt in cands[i]:
-                if alt is choice[i]:
-                    continue
-                if work["done"] > SEARCH_WORK_LIMIT:
-                    stopped = True
-                    break
-                trial = {**choice, i: alt}
-                rank, tpacked, tover = score(trial)
-                if rank is not None and rank < best:
-                    choice, best, packed, over = trial, rank, tpacked, tover
-                    improved = True
-            if stopped:
+    for start, path in ((starts[optimize], (optimize,)), (starts[other], (optimize,)), (starts[other], (other, optimize))):
+        found = None
+        choice = start
+        for rank_by in path:
+            found = climb(choice, rank_by)
+            if found is None:
                 break
+            choice = found[0]
+            stopped = stopped or found[4]
+        if found is not None:
+            results.append(found)
+        if stopped:
+            break
+    if not results:
+        raise PlanError("Rows " + ", ".join(str(i + 1) for i in indexes) + ": no plan fits within the tolerance")
+    best_found = min(results, key=lambda r: score(r[0], optimize)[0])
+    _, packed, over = score(best_found[0], optimize)
     return packed, over, stopped

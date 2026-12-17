@@ -293,6 +293,9 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                 {{ t('choice.shortestLay') }}
               </option>
             </select>
+            <p class="text-body text-muted-foreground" data-testid="optimize-help">
+              {{ t(choices.optimize === 'shortest_lay' ? 'choice.shortestLayHelp' : 'choice.fewestSpreadsHelp') }}
+            </p>
           </Field>
           <Field v-slot="{ id }" :label="t('choice.horizon')">
             <Input :id="id" :model-value="choices.horizon_days" inputmode="numeric" class="w-20" @update:model-value="v => choices.horizon_days = parseNumber(v) ?? 1" />

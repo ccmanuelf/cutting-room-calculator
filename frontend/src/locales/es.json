@@ -95,9 +95,11 @@
     "ticketing": "Etiquetado",
     "perStack": "Por bulto",
     "perPiece": "Por pieza",
-    "optimize": "Planear para",
-    "fewestSpreads": "Menos tendidos",
+    "optimize": "Si dos planes empatan en tendidos, preferir",
+    "fewestSpreads": "Más capas por tendido",
     "shortestLay": "Tendidos más cortos",
+    "fewestSpreadsHelp": "Usa los menos tendidos que encuentra y luego llena cada tendido con tantas capas como puede.",
+    "shortestLayHelp": "Usa los menos tendidos que encuentra y luego mantiene el tendido más largo lo más corto posible.",
     "horizon": "Días para terminar"
   },
   "result": {
