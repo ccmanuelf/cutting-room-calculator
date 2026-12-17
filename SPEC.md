@@ -403,23 +403,23 @@ Nothing public was found for drilling, racking, bundling per stack, or cutting t
 
 ## Open questions
 
-- [ ] D1 — Sample 1 with overproduction on: the ranking this spec sets (fewest spreads, then least overproduction)
+- [x] D1 — Sample 1 with overproduction on: the ranking this spec sets (fewest spreads, then least overproduction)
   gives the exact 11 × 20 = 220, while the sample's text says 15 × 15 = 225 matches the notes · options:
   A) keep the ranking, 220 (built) B) with overproduction on, rank more plies before least overproduction, 225 ·
-  recommended: A, because the ranking is this spec's rule and 220 cuts no extra pieces · waits on it: nothing built.
-- [ ] D2 — Table hours need roll loading per spread, but rolls are counted per fabric and color group · options:
+  recommended: A, because the ranking is this spec's rule and 220 cuts no extra pieces · waits on it: nothing built. · **answered 2026-12-17 by the owner: A, keep 220.** "I think in real life both scenarios are correct and acceptable, usually driven by the marker configuration. Keep 220 as that rule is the one most repeated verbally in the floor."
+- [x] D2 — Table hours need roll loading per spread, but rolls are counted per fabric and color group · options:
   A) share the group's loading minutes among its spreads by their fabric yards (built) B) share them by plies ·
-  recommended: A · waits on it: table hours, which count only when relaxation is on.
-- [ ] D3 — Estimate mode places single pieces along a ply; the 100-piece example speaks of 2-piece bites (5 bites × 10
+  recommended: A · waits on it: table hours, which count only when relaxation is on. · **answered 2026-12-17 by the owner: A.** "Split by yards"
+- [x] D3 — Estimate mode places single pieces along a ply; the 100-piece example speaks of 2-piece bites (5 bites × 10
   plies) · options: A) single pieces (built; that order still cuts exactly 100 in one spread) B) add an optional
-  pieces-per-bite field · recommended: A · waits on it: nothing.
-- [ ] D4 — Run flags and warnings, and the seeded settings' labels and notes, come from the backend in English only;
+  pieces-per-bite field · recommended: A · waits on it: nothing. · **answered 2026-12-17 by the owner: A.** "Single pieces"
+- [x] D4 — Run flags and warnings, and the seeded settings' labels and notes, come from the backend in English only;
   the page's own text is English and Spanish · options: A) send message keys and translate them on the page, in a
-  later pull request B) leave them in English · recommended: A · waits on it: a Spanish reader of flags and settings.
-- [ ] D5 — research: the lay plan notes' inputs for sample 2 and for sample 3 Items 1, 4, 5 and 6, so those checks
-  can join the build · waits on it: the full sample 3 known-answer check.
+  later pull request B) leave them in English · recommended: A · waits on it: a Spanish reader of flags and settings. · **answered 2026-12-17 by the owner: A, in a later pull request; this build keeps English.** "Translate later"
+- [x] D5 — research: the lay plan notes' inputs for sample 2 and for sample 3 Items 1, 4, 5 and 6, so those checks
+  can join the build · waits on it: the full sample 3 known-answer check. · **answered 2026-12-17 by the owner: leave them out; the checks cover the complete samples only.** "Yes, leave them out"
 
 ## Approval
 
 Approved on 2026-12-16 by the owner's recorded approval of the build. Changes after approval: none to the calculation;
-D1 to D5 above are this build's questions for the owner.
+D1 to D5 above were this build's questions for the owner, all answered on 2026-12-17.
