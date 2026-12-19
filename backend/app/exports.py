@@ -47,6 +47,7 @@ W = {
         "no_defaults": "Every order field was entered.",
         "standalone": "Each section stands alone: it repeats the conditions it depends on.",
         "meta": "{result} · run by {by} on {at} · {profile}, settings version {version} · {units}",
+        "meta_solo": "{result} · run on this computer on {at} · {profile}, settings version {version} · {units}",
         "units_us": "US units (yd, in)", "units_metric": "metric units (m, cm)",
         "preview": "not saved",
         # sections
@@ -59,7 +60,8 @@ W = {
                        "need?",
         "q_cost": "What does cutting this order cost, by activity, and per piece?",
         "hours_label": "Cutting hours for this order", "h": "h",
-        "hours_line": "{shifts} shifts of {shift} h with a crew of {crew}, set by the {by}.",
+        "hours_line": "{shifts} {shift_word} of {shift} h with a crew of {crew}, set by the {by}.",
+        "shift_one": "shift", "shift_many": "shifts",
         "by_crew": "crew", "by_plotters": "plotters", "by_tables": "tables",
         "fits": "Fits your {hz}-shift horizon ({hours} h).",
         "over": "Needs {extra} more cutting hours than your {hz}-shift horizon, about {n} extra shift{s}, with the "
@@ -72,12 +74,13 @@ W = {
             "Where the crew's {total} minutes go. Printing runs on the plotters, apart from the crew.",
         "spreading": "Spreading", "roll_loading": "Roll loading", "cutting": "Cutting", "handling": "Handling",
         "plotter_handling": "Plotter handling", "marker_making": "Marker making", "printing": "Printing",
-        "layplan_label": "Spreads", "spreads_unit": "spreads",
+        "layplan_label": "Spreads", "spreads_unit": "spreads", "spread_unit": "spread",
         "layplan_line": "{plies} plies in all · {pieces} pieces cut for {ordered} ordered ({over} over).",
         "markers_line": "{markers} marker{s} to draw.",
         "marker_list": "Marker request list",
-        "chart_lays": "Lay lengths", "chart_lays_caption": "Each marker's lay length against the table's {table} yd.",
-        "yd": "yd", "materials_label": "Fabric", "materials_line": "{ypp} yd per piece · {rolls} rolls.",
+        "chart_lays": "Lay lengths", "chart_lays_caption": "Each marker's lay length against the table's {table} {u}.",
+        "yd": "yd", "materials_label": "Fabric", "materials_line": "{ypp} {u} per piece · {rolls} roll{s}.",
+        "roll_n": "{n} roll{s}",
         "tile_fabric": "Fabric", "tile_rolls": "Rolls", "tile_group": "{group}",
         "groups": "{n} fabric and color group{s}",
         "cost_label": "Cost per piece", "cost_line": "Labor {labor} + marker {marker} = {total} for the order.",
@@ -86,7 +89,7 @@ W = {
         "pcs": "pieces", "pcs_week": "pieces a week", "per_piece": "per piece",
         # conditions
         "c_order": "Order", "c_lines": "{lines} line{s}, {pieces} pieces",
-        "c_crew": "Crew (fixed)", "c_people": "{n} people", "c_plotters": "Plotters", "c_tables": "Tables",
+        "c_crew": "Crew (fixed)", "c_people": "{n} {people}", "person_one": "person", "person_many": "people", "c_plotters": "Plotters", "c_tables": "Tables",
         "legal": "legal maximum for {year}",
         "c_shift": "Shift", "c_eff": "Efficiency", "c_week": "Hours per week", "c_horizon": "Horizon",
         "c_shifts": "{n} shift{s}", "c_ticketing": "Ticketing", "per_stack": "per stack", "per_piece_t": "per piece",
@@ -128,7 +131,8 @@ W = {
         "defaults_lead": "Estos campos de la orden quedaron vacíos y tomaron un valor por defecto.",
         "no_defaults": "Todos los campos de la orden se capturaron.",
         "standalone": "Cada sección se sostiene sola: repite las condiciones de las que depende.",
-        "meta": "{result} · corrido por {by} el {at} · {profile}, versión de ajustes {version} · {units}",
+        "meta": "{result} · calculado por {by} el {at} · {profile}, versión de configuración {version} · {units}",
+        "meta_solo": "{result} · calculado en esta computadora el {at} · {profile}, versión de configuración {version} · {units}",
         "units_us": "unidades de EE. UU. (yd, in)", "units_metric": "unidades métricas (m, cm)",
         "preview": "sin guardar",
         "hours": "Horas de corte y capacidad", "layplan": "Plan de tendidos y lista de trazos",
@@ -139,10 +143,11 @@ W = {
         "q_materials": "¿Cuánta tela usa la orden, y cuántos rollos necesita cada grupo de tela y color?",
         "q_cost": "¿Cuánto cuesta cortar esta orden, por actividad y por pieza?",
         "hours_label": "Horas de corte de esta orden", "h": "h",
-        "hours_line": "{shifts} turnos de {shift} h con una cuadrilla de {crew}, marcados por {by}.",
+        "hours_line": "{shifts} {shift_word} de {shift} h con una cuadrilla de {crew}, marcados por {by}.",
+        "shift_one": "turno", "shift_many": "turnos",
         "by_crew": "la cuadrilla", "by_plotters": "los plotters", "by_tables": "las mesas",
-        "fits": "Cabe en tu horizonte de {hz} turnos ({hours} h).",
-        "over": "Necesita {extra} horas de corte más que tu horizonte de {hz} turnos, unos {n} turnos extra, con "
+        "fits": "Cabe en su horizonte de {hz} turno{hs} ({hours} h).",
+        "over": "Necesita {extra} horas de corte más que su horizonte de {hz} turno{hs}, unos {n} turno{s} extra, con "
                 "la cuadrilla de {crew}.",
         "capacity_line": "{pw} piezas por semana con esta mezcla · {plw} capas por semana · {ph} piezas por hora "
                          "de turno.",
@@ -153,13 +158,14 @@ W = {
             "En qué se van los {total} minutos de la cuadrilla. La impresión corre en los plotters, aparte.",
         "spreading": "Tendido", "roll_loading": "Carga de rollo", "cutting": "Corte", "handling": "Manejo",
         "plotter_handling": "Manejo del plotter", "marker_making": "Trazado", "printing": "Impresión",
-        "layplan_label": "Tendidos", "spreads_unit": "tendidos",
+        "layplan_label": "Tendidos", "spreads_unit": "tendidos", "spread_unit": "tendido",
         "layplan_line": "{plies} capas en total · {pieces} piezas cortadas para {ordered} pedidas ({over} de más).",
         "markers_line": "{markers} trazo{s} por dibujar.",
         "marker_list": "Lista de trazos",
         "chart_lays": "Largos de tendido", "chart_lays_caption":
-            "El largo de tendido de cada trazo contra los {table} yd de la mesa.",
-        "yd": "yd", "materials_label": "Tela", "materials_line": "{ypp} yd por pieza · {rolls} rollos.",
+            "El largo de tendido de cada trazo contra los {table} {u} de la mesa.",
+        "yd": "yd", "materials_label": "Tela", "materials_line": "{ypp} {u} por pieza · {rolls} rollo{s}.",
+        "roll_n": "{n} rollo{s}",
         "tile_fabric": "Tela", "tile_rolls": "Rollos", "tile_group": "{group}",
         "groups": "{n} grupo{s} de tela y color",
         "cost_label": "Costo por pieza", "cost_line": "Mano de obra {labor} + trazo {marker} = {total} por la orden.",
@@ -167,7 +173,7 @@ W = {
         "marker_paper": "Papel de trazo",
         "pcs": "piezas", "pcs_week": "piezas por semana", "per_piece": "por pieza",
         "c_order": "Orden", "c_lines": "{lines} línea{s}, {pieces} piezas",
-        "c_crew": "Cuadrilla (fija)", "c_people": "{n} personas", "c_plotters": "Plotters", "c_tables": "Mesas",
+        "c_crew": "Cuadrilla (fija)", "c_people": "{n} {people}", "person_one": "persona", "person_many": "personas", "c_plotters": "Plotters", "c_tables": "Mesas",
         "legal": "máximo legal de {year}",
         "c_shift": "Turno", "c_eff": "Eficiencia", "c_week": "Horas por semana", "c_horizon": "Horizonte",
         "c_shifts": "{n} turno{s}", "c_ticketing": "Etiquetado", "per_stack": "por bulto", "per_piece_t": "por pieza",
@@ -225,15 +231,28 @@ def _tags(row: dict, w: dict) -> list[str]:
     return tags
 
 
-def _value_text(row: dict, w: dict) -> str:
-    v = row["value"]
+# A stored unit's factor and name in metric, as the page shows them (frontend/src/lib/units.ts).
+METRIC_UNITS = {"yd": (YD_TO_M, "m"), "in": (2.54, "cm"), "yd/piece": (YD_TO_M, "m/piece"),
+                "min/yd": (1 / YD_TO_M, "min/m"), "min/in": (1 / 2.54, "min/cm"), "$/yd": (1 / YD_TO_M, "$/m")}
+
+
+def _shown_setting(row: dict, metric: bool) -> tuple:
+    """A setting's value and unit as the page shows them: converted in metric, and no unit for a count or a switch."""
+    v, unit = row["value"], row.get("unit") or ""
+    if unit in ("count", "on/off"):
+        unit = ""
+    if metric and unit in METRIC_UNITS and isinstance(v, (int, float)) and not isinstance(v, bool):
+        factor, unit = METRIC_UNITS[unit]
+        v = float(f"{v * factor:.6g}")
+    return v, unit
+
+
+def _value_text(row: dict, w: dict, metric: bool = False) -> str:
+    v, unit = _shown_setting(row, metric)
     if isinstance(v, bool):
         return w["on"] if v else w["off"]
     if v is None or v == "":
         return "—"
-    unit = row.get("unit") or ""
-    if unit in ("count", "on/off"):
-        unit = ""
     return f"{v:g} {unit}".strip() if isinstance(v, (int, float)) else str(v)
 
 
@@ -295,13 +314,12 @@ def tables(view: dict, lang: str = "en", units: str = "us") -> dict[str, list[li
             [w["per_piece"], round(cost["per_piece"], 4), "$"]]
     settings = [[w["setting"], w["value"], w["unit"], w["source"], w["marks"]]]
     for row in view["settings_used"]:
-        value = row["value"]
+        value, unit = _shown_setting(row, metric)
         if isinstance(value, bool):
             value = w["on"] if value else w["off"]
         elif value is None or value == "":
             value = "—"
-        settings.append([row["label"], value,
-                         row["unit"], row["source"], ", ".join(_tags(row, w))])
+        settings.append([row["label"], value, unit, row["source"], ", ".join(_tags(row, w))])
     result[w["t_settings"]] = settings
     notes = [[w["kind"], w["message"]]] + [[w["flag"], f] for f in out.get("flags", [])] + [
         [w["warning"], x] for x in out["warnings"]]
@@ -368,7 +386,8 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
         row = st.get((scope, name))
         if row is None:
             return K.Condition(label or name, "—")
-        return K.Condition(label or row["label"], _value_text(row, w), _tags(row, w), warn=bool(row.get("estimate")))
+        return K.Condition(label or row["label"], _value_text(row, w, metric), _tags(row, w),
+                           warn=bool(row.get("estimate")))
 
     order_q = out["order"]["quantity"]
     n_lines = out["order"]["lines"]
@@ -381,12 +400,13 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
 
     # 1. Cutting hours and capacity
     if c["past_horizon_hours"] > 0:
-        fit = w["over"].format(extra=_num(c["past_horizon_hours"], 1), hz=hz, n=c["extra_shifts"],
+        fit = w["over"].format(extra=_num(c["past_horizon_hours"], 1), hz=hz, hs=_plural(hz), n=c["extra_shifts"],
                                s=_plural(c["extra_shifts"]), crew=crew)
     else:
-        fit = w["fits"].format(hz=hz, hours=_num(c["horizon_hours"], 0))
+        fit = w["fits"].format(hz=hz, hs=_plural(hz), hours=_num(c["horizon_hours"], 0))
     hour_conditions = [order_cond,
-                       K.Condition(w["c_crew"], w["c_people"].format(n=crew)),
+                       K.Condition(w["c_crew"], w["c_people"].format(
+                           n=crew, people=w["person_one"] if crew == 1 else w["person_many"])),
                        setting("site", "plotters", w["c_plotters"]), setting("site", "tables", w["c_tables"]),
                        setting("site", "shift_hours", w["c_shift"]), setting("site", "efficiency_pct", w["c_eff"]),
                        K.Condition(w["c_week"], f'{c["hours_per_week"]:g} h',
@@ -415,6 +435,7 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
         "hours", "clock", w["hours"], w["q_hours"].format(crew=crew), hour_conditions,
         answer=K.Answer(w["hours_label"], _num(c["cutting_hours"], 1), w["h"],
                         [w["hours_line"].format(shifts=_num(c["shifts"], 2), shift=f'{c["shift_hours"]:g}', crew=crew,
+                                           shift_word=w["shift_one"] if c["shifts"] == 1 else w["shift_many"],
                                                 by=by), fit,
                          w["capacity_line"].format(pw=_int(c["pieces_per_week"]), plw=_int(c["plies_per_week"]),
                                                    ph=_int(c["pieces_per_hour"]))],
@@ -443,13 +464,17 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
     marker_rows = tables(view, lang, units)[w["t_markers"]]
     layplan = K.Section(
         "layplan", "table", w["layplan"], w["q_layplan"], lay_conditions,
-        answer=K.Answer(w["layplan_label"], _int(out["counts"]["spreads"]), w["spreads_unit"],
+        answer=K.Answer(w["layplan_label"], _int(out["counts"]["spreads"]),
+                        w["spread_unit"] if out["counts"]["spreads"] == 1 else w["spreads_unit"],
                         [w["layplan_line"].format(plies=_int(out["counts"]["plies"]),
                                                   pieces=_int(out["order"]["pieces_cut"]), ordered=_int(order_q),
                                                   over=_int(out["order"]["over"])),
                          w["markers_line"].format(markers=n_markers, s=_plural(n_markers))]),
-        visuals=[K.BarChart(w["chart_lays"], w["chart_lays_caption"].format(table=f"{table_len:g}"),
-                            [str(m["number"]) for m in out["markers"]], [m["lay_length_yd"] for m in out["markers"]],
+        visuals=[K.BarChart(w["chart_lays"],
+                            w["chart_lays_caption"].format(table=f"{(table_len * YD_TO_M if metric else table_len):.4g}",
+                                                           u=lu),
+                            [str(m["number"]) for m in out["markers"]],
+                            [m["lay_length_yd"] * (YD_TO_M if metric else 1) for m in out["markers"]],
                             [L(m["lay_length_yd"], 2) for m in out["markers"]], None, w["marker"], lu)]
         if n_markers > 1 else [],
     )
@@ -468,22 +493,25 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
              K.Tile("package", w["tile_rolls"], _int(bom["rolls"]),
                     w["groups"].format(n=len(groups), s=_plural(len(groups))))]
     for g in groups:
-        tiles.append(K.Tile("package", g["group"], f'{_int(g["rolls"])} {w["rolls"].lower()}',
+        tiles.append(K.Tile("package", g["group"], w["roll_n"].format(n=_int(g["rolls"]), s=_plural(g["rolls"])),
                             f'{L(g["fabric_yd"])} {lu}'))
     materials = K.Section(
         "materials", "stack", w["materials"], w["q_materials"], mat_conditions,
         answer=K.Answer(w["materials_label"], L(bom["fabric_yd"]), lu,
-                        [w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), rolls=_int(bom["rolls"]))]),
+                        [w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), u=lu, rolls=_int(bom["rolls"]),
+                                                   s=_plural(bom["rolls"]))]),
         tiles=tiles,
     )
 
     sections = [hours, layplan, materials]
     cover = [
         K.CoverLine("clock", w["hours"], _num(c["cutting_hours"], 1), w["h"], fit, "hours"),
-        K.CoverLine("table", w["layplan"], _int(out["counts"]["spreads"]), w["spreads_unit"],
+        K.CoverLine("table", w["layplan"], _int(out["counts"]["spreads"]),
+                    w["spread_unit"] if out["counts"]["spreads"] == 1 else w["spreads_unit"],
                     w["markers_line"].format(markers=n_markers, s=_plural(n_markers)), "layplan"),
         K.CoverLine("stack", w["materials"], L(bom["fabric_yd"]), lu,
-                    w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), rolls=_int(bom["rolls"])),
+                    w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), u=lu, rolls=_int(bom["rolls"]),
+                                                   s=_plural(bom["rolls"])),
                     "materials"),
     ]
     if costs:
@@ -517,7 +545,8 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
                 by_key[key].math.append(K.MathStep(step["title"], step["result"], parts))
 
     run_at = str(view.get("created_at") or "")[:16].replace("T", " ") or w["preview"]
-    meta = w["meta"].format(result=view["name"], by=view.get("created_by") or "—", at=run_at,
+    # Solo mode has no accounts: the run was made by whoever uses this computer, as embroidery says it.
+    meta = (w["meta_solo"] if view.get("created_by") == "solo" else w["meta"]).format(result=view["name"], by=view.get("created_by") or "—", at=run_at,
                             profile=view.get("profile", ""), version=view.get("settings_version", ""),
                             units=w["units_metric"] if metric else w["units_us"])
     words = K.Words(report=w["report"], answers=w["answers"], section_of=w["section_of"], go_to=w["go_to"],

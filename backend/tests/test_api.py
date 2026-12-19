@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 
 import pytest
 from openpyxl import load_workbook
@@ -161,6 +162,22 @@ def test_pdf_export_is_the_report(server, saved) -> None:
     assert headers["content-type"] == "application/pdf"
     text = pdf_text(raw)
     assert "Horas de corte y capacidad" in text and "Anexo: tablas completas" in text
+
+
+@pytest.mark.parametrize("lang, here, per_piece, one_shift", [
+    ("en", "run on this computer", "m per piece", "Fits your 1-shift horizon"),
+    ("es", "calculado en esta computadora", "m por pieza", "Cabe en su horizonte de 1 turno ("),
+])
+def test_a_metric_report_says_meters_one_shift_and_this_computer(server, saved, lang, here, per_piece, one_shift) -> None:
+    """The coordinator's review of the samples, Dec 19: solo mode named its run "by solo", a metric report labelled its
+    fabric per piece in yards, and Spanish said "1 turnos"."""
+    text = pdf_text(call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?lang={lang}&units=metric")[2])
+    flat = " ".join(text.split())
+    assert here in flat and "by solo" not in flat and "por solo" not in flat
+    assert per_piece in flat and " yd per piece" not in flat and " yd por pieza" not in flat
+    assert one_shift in flat and not re.search(r"(?<![\d.,])1 (turnos|shifts|rollos|rolls|tendidos|spreads)\b", flat)
+    # Settings in the conditions show in metric too: the table's 12 yd is 10.9728 m
+    assert "10.9728 m" in flat
 
 
 def test_a_run_and_a_preview_carry_the_math(server) -> None:

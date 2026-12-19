@@ -52,7 +52,7 @@ const why = computed(() => {
   const avail = c.bottleneck === 'crew' ? c.crew_hours_per_shift : c.bottleneck === 'plotters' ? c.plotter_hours_per_shift : c.table_hours_per_shift
   return { by: byWhom.value, used: number(used, 2), avail: number(avail, 1) }
 })
-const horizonText = computed(() => t('cut.horizon.adj', { n: cap.value?.horizon_shifts ?? 1 }))
+const horizonText = computed(() => t('cut.horizon.adj', { n: cap.value?.horizon_shifts ?? 1 }, cap.value?.horizon_shifts ?? 1))
 const tableYd = computed(() => (props.view ? number(tableLength(props.view), 0) : ''))
 const chip = computed(() => {
   if (long.value.length)

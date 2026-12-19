@@ -617,11 +617,15 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         tot_f += [*cost, labor, mk, oc, cpp]
 
     n = out["counts"]
-    b.step("order", order_f, f'{out["order"]["quantity"]:,} pcs')
-    b.step("layplan", plan_f, f'{n["spreads"]} · {n["plies"]:,} · {out["bom"]["fabric_yd"]:,.1f} yd · {out["bom"]["rolls"]}')
+    pcs, pc = ("pzas", "pza") if lang == "es" else ("pcs", "pc")
+    b.step("order", order_f, f'{out["order"]["quantity"]:,} {pcs}')
+    # The step's summary follows the page's units, as its numbers do there.
+    k, lu = (0.9144, "m") if units == "metric" else (1.0, "yd")
+    b.step("layplan", plan_f,
+           f'{n["spreads"]} · {n["plies"]:,} · {out["bom"]["fabric_yd"] * k:,.1f} {lu} · {out["bom"]["rolls"]}')
     b.step("minutes", min_f, f'{m_out["crew"] + m_out["marker_making"]:,.2f} · {m_out["printing"]:,.2f}')
     b.step("hours", hours_f, f'{cap["cutting_hours"]:,.2f} h')
-    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} pcs · {out["bom"]["fabric_yd_per_piece"]:.4f} yd/pc')
+    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {out["bom"]["fabric_yd_per_piece"] * k:.4f} {lu}/{pc}')
     return b
 
 

@@ -25,10 +25,10 @@ function chip(g: Group) {
     return { ok: true, text: t('cut.lay.exact', { cut: number(g.cut - g.splice, 0), ordered: number(g.ordered, 0) }) }
   // With overproduction off, extra pieces come from the marker's own sizes, not from an allowance (review finding).
   if (!props.view.inputs.choices.overproduction_allowed)
-    return { ok: true, text: t('cut.lay.markerOver', { n: number(over, 0), pct: number(pct, 1) }) }
+    return { ok: true, text: t('cut.lay.markerOver', { n: number(over, 0), pct: number(pct, 1) }, over) }
   if (over <= g.tolerance + 1e-9)
-    return { ok: true, text: t('cut.lay.inside', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }) }
-  return { ok: false, text: t('cut.lay.past', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }) }
+    return { ok: true, text: t('cut.lay.inside', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }, over) }
+  return { ok: false, text: t('cut.lay.past', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }, over) }
 }
 
 function drawing(g: Group) {
@@ -63,7 +63,7 @@ const items = (s: Group['spreads'][number]) => s.items.map(i => [i.item, i.size]
         <span class="chip" :class="chip(g).ok ? 'okc' : 'wc'">
           <IconCircleCheck v-if="chip(g).ok" class="ic" aria-hidden="true" /><IconAlertTriangle v-else class="ic" aria-hidden="true" />{{ chip(g).text }}
         </span>
-        <span v-if="g.splice" class="chip nc">{{ t('cut.lay.splice', { n: number(g.splice, 0) }) }}</span>
+        <span v-if="g.splice" class="chip nc">{{ t('cut.lay.splice', { n: number(g.splice, 0) }, g.splice) }}</span>
         <span v-if="g.spreads.some(s => s.lay > table)" class="chip wc"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('cut.lay.longCount', { n: g.spreads.filter(s => s.lay > table).length, table: L(table, 0), u: lu }, g.spreads.filter(s => s.lay > table).length) }}</span>
         <span class="muted small" style="margin-left:auto">{{ L(g.fabric_yd, 1) }} {{ lu }} · {{ t('cut.lay.rolls', { n: g.rolls }, g.rolls) }}</span>
       </div>
@@ -77,7 +77,7 @@ const items = (s: Group['spreads'][number]) => s.items.map(i => [i.item, i.size]
           </div>
           <div class="tb" :class="{ short: drawing(g).short(s.lay) }" :style="{ 'width': drawing(g).width(s.lay), '--c': 'var(--chart-1)', '--t': 'var(--primary-foreground)' }">
             <span v-if="s.lay > table" class="past-zone" :style="{ width: `${(((s.lay - table) / s.lay) * 100).toFixed(2)}%` }" />
-            <span class="cnt" :class="{ out: drawing(g).short(s.lay) }">{{ t('cut.lay.plies', { n: s.plies }) }}</span>
+            <span class="cnt" :class="{ out: drawing(g).short(s.lay) }">{{ t('cut.lay.plies', { n: s.plies }, s.plies) }}</span>
           </div>
         </div>
       </div>

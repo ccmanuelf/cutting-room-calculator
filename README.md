@@ -89,7 +89,8 @@ The backend tests include the spec's known answers (`backend/tests/known_answers
 (`backend/tests/test_guide.py`), which read each example's inputs and numbers from the guide's own text, in English and
 Spanish, and run them through the app.
 
-`npm run test:e2e` builds the page, starts the real backend with `npm run backend` and drives the page in a browser. It
+`npm run test:e2e` first installs the test browser into `frontend/node_modules` if it is not there yet (the same step as
+`npm run test:browser-install`), then builds the page, starts the real backend with `npm run backend` and drives the page in a browser. It
 needs `backend/.venv` from the install step, and the backend's port free: if anything is listening there, the run stops
 instead of testing an old build. Stop your own backend first. The browser tests use a database file in the system's temporary folder, so they never
 touch your saved results.

@@ -38,7 +38,7 @@ watch([() => props.id, locale, units], async () => {
       </p>
       <ExportLinks v-if="view.id !== null && !view.older" :id="view.id" />
     </div>
-    <p v-if="view.older" class="older" data-testid="older-result">{{ t('cut.older', { n: number(view.output.order.quantity, 0) }) }}</p>
+    <p v-if="view.older" class="older" data-testid="older-result">{{ t('cut.older', { n: number(view.output.order.quantity, 0) }, view.output.order.quantity) }}</p>
     <template v-else>
     <div class="top">
       <div style="grid-area:ans"><PlanAnswer :view="view" :partial-lines="[]" :empty="''" math-id="saved-math" /></div>

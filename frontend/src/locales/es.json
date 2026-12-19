@@ -202,7 +202,7 @@
       "why": "Lo marca {by}: {used} h de trabajo contra {avail} h por turno"
     },
     "horizon": {
-      "adj": "un horizonte de {n} turnos",
+      "adj": "un horizonte de {n} turno | un horizonte de {n} turnos",
       "count": "{n} turno | {n} turnos"
     },
     "pace": {
@@ -246,10 +246,10 @@
       "step": "Paso {n}",
       "order": "Orden",
       "pieces": "{n} piezas",
-      "orderSub": "{lines} líneas · {groups} grupos de tela y color",
+      "orderSub": "{lines} · {groups}",
       "layplan": "Plan de tendido",
-      "spreads": "{n} tendidos · {plies} capas",
-      "layplanSub": "{yd} {u} de tela · {rolls} rollos · {cut} piezas cortadas",
+      "spreads": "{spreads} · {plies}",
+      "layplanSub": "{yd} {u} de tela · {rolls} · {cut} piezas cortadas",
       "minutes": "Minutos",
       "crewMin": "{n} min de cuadrilla",
       "plotterMin": "{n} min en los plotters",
@@ -257,15 +257,15 @@
       "hoursN": "{n} h",
       "hoursIfFit": "{n} h, si los tendidos largos caben",
       "hoursSub": "{shifts} · lo marca {by}",
-      "story": "{pieces} piezas en {lines} líneas dan {spreads} tendidos y {plies} capas, con {yd} {u} de tela en {rolls} rollos. Son {crew} minutos de cuadrilla y {plotter} minutos de plotter, así que {hours} horas de corte; lo marca {by}."
+      "story": "{pieces} piezas en {lines} dan {spreads} y {plies}, con {yd} {u} de tela en {rolls}. Son {crew} minutos de cuadrilla y {plotter} minutos de plotter, así que {hours} horas de corte; lo marca {by}."
     },
     "lay": {
       "title": "Plan de tendido",
       "lead": "agrupado por tipo de tela y color; un tendido nunca los mezcla",
       "exact": "{cut} piezas cortadas para {ordered} pedidas",
-      "inside": "{n} piezas de más ({pct}%), dentro del {tol}% permitido",
-      "past": "{n} piezas de más ({pct}%), más allá del {tol}% permitido",
-      "splice": "{n} piezas para empalmes",
+      "inside": "{n} pieza de más ({pct}%), dentro del {tol}% permitido | {n} piezas de más ({pct}%), dentro del {tol}% permitido",
+      "past": "{n} pieza de más ({pct}%), más allá del {tol}% permitido | {n} piezas de más ({pct}%), más allá del {tol}% permitido",
+      "splice": "{n} pieza para empalmes | {n} piezas para empalmes",
       "rolls": "{n} rollo | {n} rollos",
       "longCount": "{n} tendido más largo que la mesa de {table} {u} | {n} tendidos más largos que la mesa de {table} {u}",
       "drawAria": "{n} tendido en una mesa de {table} {u} | {n} tendidos en una mesa de {table} {u}",
@@ -275,12 +275,12 @@
       "pliesCol": "Capas",
       "pcsPly": "Piezas por capa",
       "pieces": "Piezas",
-      "plies": "{n} capas",
+      "plies": "{n} capa | {n} capas",
       "spreadLine": "Tendido {n}, largo {lay} {u}",
       "pastTable": "{by} {u} más que la mesa de {table} {u}",
       "longerSr": "más largo que la mesa",
       "foot": "El largo del tendido incluye {end} en cada extremo; como máximo {plies} capas por tendido.",
-      "markerOver": "{n} piezas de más ({pct}%), por el trazo; la sobreproducción está apagada"
+      "markerOver": "{n} pieza de más ({pct}%), por el trazo; la sobreproducción está apagada | {n} piezas de más ({pct}%), por el trazo; la sobreproducción está apagada"
     },
     "markers": {
       "title": "Lista de trazos",
@@ -432,7 +432,14 @@
       "maxPlies": "Capas máximas para esta corrida",
       "everyday": "Este ejemplo usa sus propias capas máximas, que solo un PowerUser o Admin puede fijar para un cálculo. Su resultado sigue el valor del sitio."
     },
-    "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual."
+    "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} pieza. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual. | Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual.",
+    "count": {
+      "lines": "{n} línea | {n} líneas",
+      "groups": "{n} grupo de tela y color | {n} grupos de tela y color",
+      "spreads": "{n} tendido | {n} tendidos",
+      "plies": "{n} capa | {n} capas",
+      "rolls": "{n} rollo | {n} rollos"
+    }
   },
   "calc": {
     "atLeast": "Al menos",
