@@ -178,6 +178,31 @@ def test_the_sample_order_is_served(server) -> None:
     assert sample["lines"][0]["quantity"] == 1378
 
 
+def test_the_unchanged_sample_plans_at_its_own_40_plies_for_that_run_only(server) -> None:
+    """Review finding, Dec 19: the gate behind the sample's 40 plies had no test of its own."""
+    pid = profile_id(server)
+    sample = ok(server, "GET", "/api/sample")
+    version = ok(server, "GET", f"/api/profiles/{pid}/settings")["version"]
+    view = ok(server, "POST", "/api/preview", {"profile_id": pid, **sample})
+    assert [s["plies"] for s in view["output"]["spreads"]] == [35] * 5
+    assert {(c["scope"], c["name"], c["to"]) for c in view["one_run_changes"]} == {("sample", "max_plies", 40)}
+    own = ok(server, "POST", "/api/preview", {"profile_id": pid, **sample, "choices": sample["choices"] | {"sample": False}})
+    assert max(s["plies"] for s in own["output"]["spreads"]) <= 32
+    # A length typed in meters comes back in yards with floating-point noise: still the sample
+    metric = [dict(sample["lines"][0], marker_length_yd=8 / 0.9144 * 0.9144 * 8.749 / 8)]
+    assert ok(server, "POST", "/api/preview", {"profile_id": pid, **sample, "lines": metric})["one_run_changes"]
+    assert ok(server, "GET", f"/api/profiles/{pid}/settings")["version"] == version
+
+
+@pytest.mark.parametrize("change", [{"quantity": 2000}, {"marker": "M1"}, {"color": "Navy"}])
+def test_an_edited_sample_is_refused_the_sample_choice(server, change) -> None:
+    pid = profile_id(server)
+    sample = ok(server, "GET", "/api/sample")
+    lines = [dict(sample["lines"][0], **change)]
+    code, _, data = call(server, "POST", "/api/preview", {"profile_id": pid, **sample, "lines": lines})
+    assert (code, data["detail"]) == (422, "The order is no longer the sample: send it without the sample choice")
+
+
 def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(server, saved) -> None:
     code, _, data = call(server, "GET", f"/api/runs/{saved['id']}/export/json")
     assert code == 200
@@ -238,3 +263,58 @@ def test_the_settings_a_run_used_are_exact_not_rounded(server) -> None:
                 status=201)
     used = {(s["scope"], s["name"]): s["value"] for s in result["settings_used"]}
     assert used[("site", "spread_fixed_min")] == 0.3627
+
+
+def test_a_result_saved_before_the_rebuild_opens_named_and_runs_again(server, site) -> None:
+    """Results saved before Dec 19 have no marker list or cutting hours. They open with their numbers as saved and a
+    flag the page names, never a server error; their exports say why they wait; Run again with their inputs works."""
+    from app.store import Result, make_sessionmaker
+    pid = profile_id(server)
+    new = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")]},
+             status=201)
+    Session = make_sessionmaker(site.parent / "calculator.sqlite")
+    with Session() as db:
+        row = db.get(Result, new["id"])
+        output = dict(row.output)
+        output.pop("markers")
+        output["capacity"] = {k: v for k, v in output["capacity"].items() if k != "cutting_hours"}
+        inputs = dict(row.inputs, choices={k: v for k, v in row.inputs["choices"].items() if k != "horizon_shifts"}
+                      | {"horizon_days": 1})
+        old = Result(name="Saved before the rebuild", profile_id=row.profile_id,
+                     settings_version_id=row.settings_version_id, inputs=inputs, one_run_changes=[],
+                     differs_from_default=[], output=output, created_by="solo")
+        db.add(old)
+        db.commit()
+        old_id = old.id
+    view = ok(server, "GET", f"/api/runs/{old_id}")
+    assert view["older"] is True
+    assert view["math"] == []
+    assert view["output"]["order"]["quantity"] == 4800
+    code, _, data = call(server, "GET", f"/api/runs/{old_id}/export/pdf")
+    assert code == 409
+    assert data["detail"].startswith("This result was saved by an earlier version")
+    # The page used to send the old key after the stepper's own, as Object.assign keeps it
+    choices = {k: v for k, v in view["inputs"]["choices"].items() if k != "horizon_days"}
+    again = ok(server, "POST", "/api/runs", view["inputs"] | {"choices": choices | {"horizon_shifts": 3, "horizon_days": 1}},
+               status=201)
+    assert again["older"] is False
+    # The old horizon_days does not override the stepper's horizon_shifts (review finding 2)
+    assert again["output"]["capacity"]["horizon_shifts"] == 3
+
+
+def test_rows_are_named_by_the_page_line_number_it_sends(server) -> None:
+    """Review finding, Dec 19: the page sends only its complete lines; each carries its own line number, so a message,
+    a line row and the math name the line the person sees, not its place among the lines sent."""
+    pid = profile_id(server)
+    line = dict(WORKED_LINE, fabric_type="Body", line_no=3)
+    view = ok(server, "POST", "/api/preview", {"profile_id": pid, "lines": [line]})
+    assert view["output"]["lines"][0]["row"] == 3
+    assert any(f["formula"][0]["text"].endswith("line 3") for s in view["math"] for f in s["formulas"])
+    bad = dict(line, perimeter_in=None)
+    code, _, data = call(server, "POST", "/api/preview", {"profile_id": pid, "lines": [bad]})
+    assert (code, data["detail"]) == (422, "Row 3: perimeter per piece is missing")
+    a = dict(WORKED_LINE, fabric_type="Body", marker="M1", line_no=2)
+    b = dict(WORKED_LINE, fabric_type="Body", marker="M1", line_no=4, marker_length_yd=None)
+    code, _, data = call(server, "POST", "/api/preview", {"profile_id": pid, "lines": [dict(b)]})
+    assert (code, data["detail"]) == (422, "Row 4: marker length is missing")
+    assert ok(server, "POST", "/api/preview", {"profile_id": pid, "lines": [a, b]})["output"]["lines"][1]["row"] == 4

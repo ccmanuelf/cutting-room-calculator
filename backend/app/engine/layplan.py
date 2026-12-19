@@ -186,7 +186,18 @@ def pack_segments(items: list[tuple[int, Segment]], capacity_yd: float, style_of
                 break
         else:
             bins.append((plies, [seg], seg.length_yd))
-    return [(plies, segs) for plies, segs, _ in bins]
+    return [(plies, _merged(segs)) for plies, segs, _ in bins]
+
+
+def _merged(segs: list[Segment]) -> list[Segment]:
+    """One segment per line in a spread: two pieces of one line packed side by side are one wider bite run, so every
+    row of the result, the marker list and the math names a line once (review finding, Dec 19)."""
+    by_line: dict[int, Segment] = {}
+    for seg in segs:
+        old = by_line.get(seg.line)
+        by_line[seg.line] = seg if old is None else Segment(seg.line, old.pieces_per_ply + seg.pieces_per_ply,
+                                                              old.length_yd + seg.length_yd)
+    return list(by_line.values())
 
 
 def _segments_for(plan: LinePlan, ypp: float) -> list[tuple[int, Segment]]:
@@ -231,13 +242,13 @@ def plan_estimate_group(
         ypp = line["yd_per_piece"]
         max_bites = math.floor(capacity / ypp + EPS)
         if max_bites < 1:
-            raise PlanError(f"Row {i + 1}: one piece ({ypp:g} yd) is longer than the table allows")
+            raise PlanError(f"Row {line.get('no', i + 1)}: one piece ({ypp:g} yd) is longer than the table allows")
         # More bites than pieces never helps: such a plan only adds overproduction to a shape with fewer bites.
         max_bites = min(max_bites, line["quantity"])
         targets = set(range(1, p_max + 1))
         own = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, optimize, targets, floor)
         if not own:
-            raise PlanError(f"Row {i + 1}: no exact plan fits {line['quantity']} pieces")
+            raise PlanError(f"Row {line.get('no', i + 1)}: no exact plan fits {line['quantity']} pieces")
         # Both choices search the same plans: the other choice's own best few are added, so the choice only breaks
         # ties and never limits which plans are tried.
         seen = {_plan_key(plan) for plan in own}
@@ -316,7 +327,7 @@ def plan_estimate_group(
         if stopped:
             break
     if not results:
-        raise PlanError("Rows " + ", ".join(str(i + 1) for i in indexes) + ": no plan fits within the tolerance")
+        raise PlanError("Rows " + ", ".join(str(lines[i].get("no", i + 1)) for i in indexes) + ": no plan fits within the tolerance")
     best_found = min(results, key=lambda r: score(r[0], optimize)[0])
     _, packed, over = score(best_found[0], optimize)
     return packed, over, stopped

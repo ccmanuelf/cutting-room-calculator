@@ -18,3 +18,14 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     now with its test: `test_api.py` for the first three on the backend, `units-format.test.ts` for the exact value on
     the page, and `test_guide.py`, which reads every number in the guide from its own text and checks it against the
     app).
+
+- **2026-12-19 — Eight fixes from the separate review of the rebuild** (pull request 1)
+  - Produced: the rebuilt page and engine, with CI green.
+  - Wrong: results saved before the rebuild failed to open; an old horizon key outranked the stepper; rows were
+    numbered among the lines sent, not as the page numbers them, and a shared-marker line could reach the backend
+    without its length; in metric the math showed lengths in yards beside a page in meters; the page worked out the
+    hours past the horizon apart from the exports; splice rolls were counted on the marker length while the rolls
+    shown count the lay length; the sample's 40-ply gate had no test; and the new tests were not shown failing first.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
+    old code, and the checks rerun.

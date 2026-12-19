@@ -104,6 +104,8 @@ export interface Version { number: number, created_by: string, created_at: strin
 export interface User { id: number, username: string, role: Role, active: boolean, created_at?: string }
 
 export interface OrderLine {
+  /** The page's own number for the line, so rows and messages name the line the person sees. */
+  line_no?: number
   item: string
   size: string
   /** A marker name shared by lines of one fabric type and color: their sizes are cut from one marker. */
@@ -187,6 +189,8 @@ export interface Result {
   differs_from_default: Differs[]
   shows_cost: boolean
   output: any
+  /** Saved before the Dec 19 rebuild: its numbers stay as saved, with no marker list, math or exports. */
+  older: boolean
 }
 
 export interface SavedRow {

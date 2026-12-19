@@ -18,7 +18,7 @@ from .store import LastInputs, Profile, Result, SettingsVersion, current_version
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
 CHOICE_DEFAULTS = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads",
                    "horizon_shifts": 1, "keep_styles_together": True, "sample": False}
-LINE_FIELDS = {"item", "size", "color", "fabric_type", "quantity", "pieces_per_marker", "marker_length_yd",
+LINE_FIELDS = {"line_no", "item", "size", "color", "fabric_type", "quantity", "pieces_per_marker", "marker_length_yd",
                "yd_per_piece", "new_marker", "panels", "perimeter_in", "drill_holes", "allow_grouping",
                "overproduction_pct", "marker"}
 MAX_PLIES_LIMIT = 500
@@ -95,10 +95,17 @@ def data_for(version: SettingsVersion, changes: list[dict]) -> dict:
         elif c["scope"].startswith("fabric:") and c["scope"][7:] in fabrics:
             fabrics[c["scope"][7:]][c["name"]].update(value=c["to"], source="entered")
         elif c["scope"] == "sample":
-            fabric = c["label"].split(":")[0]
+            # The change names its fabric; runs saved before it did carry the fabric only in the label
+            fabric = c.get("fabric") or c["label"].split(":")[0]
             if fabric in fabrics:
                 fabrics[fabric][c["name"]].update(value=c["to"], source="sample")
     return data
+
+
+def is_current(output: dict) -> bool:
+    """A result saved by this calculator's layout. Results saved before the Dec 19 rebuild keep their numbers as saved,
+    but have no marker list or cutting hours, so the page names them and offers Run again instead of a full view."""
+    return "markers" in output and "cutting_hours" in output.get("capacity", {})
 
 
 def result_view(row: Result, person: Who, profile_name: str, version_number: int, data: dict) -> dict:
@@ -113,7 +120,7 @@ def result_view(row: Result, person: Who, profile_name: str, version_number: int
             "profile": profile_name, "settings_version": version_number, "inputs": row.inputs,
             "one_run_changes": changes, "differs_from_default": differs, "output": output,
             "settings_used": settings_used(data, row.one_run_changes, person.configurator),
-            "shows_cost": person.configurator}
+            "shows_cost": person.configurator, "older": not is_current(row.output)}
 
 
 # ----- runs ----------------------------------------------------------------------------------------------------------
@@ -238,8 +245,11 @@ def plan(db: Session, person: Who, body: dict) -> dict:
         if body.get(key) is not None and not isinstance(body[key], kind):
             raise HTTPException(422, f"{key} is not readable")
     choices = dict(CHOICE_DEFAULTS)
-    for key, value in (body.get("choices") or {}).items():
+    given = body.get("choices") or {}
+    for key, value in given.items():
         if key == "horizon_days":  # the name saved runs used before the horizon was counted in shifts
+            if "horizon_shifts" in given:
+                continue
             key = "horizon_shifts"
         if key not in RUN_CHOICES:
             raise HTTPException(422, f"Unknown run choice: {key}")

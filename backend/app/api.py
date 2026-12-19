@@ -199,7 +199,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         """The view plus the math behind every number, in the page's language and units (mathview)."""
         if lang not in ("en", "es") or units not in ("us", "metric"):
             raise HTTPException(422, "lang is en or es; units is us or metric")
-        return {**view, "math": mathview.steps(view, lang, units)}
+        return {**view, "math": [] if view["older"] else mathview.steps(view, lang, units)}
 
     @router.post("/preview")
     def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
@@ -241,6 +241,9 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
             raise HTTPException(404, "No such saved result")
         media, make = exports.EXPORTS[kind]
         view = service.view_result(session, me, row)
+        if view["older"]:
+            raise HTTPException(409, "This result was saved by an earlier version of the calculator: run it again to "
+                                     "export it")
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
         suffix = "handoff.json" if kind == "json" else kind
         return Response(make(view, lang, units), media_type=media,

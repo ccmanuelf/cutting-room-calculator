@@ -6,7 +6,7 @@ Los métodos siguen la práctica publicada de salas de corte y se compararon con
 
 ## Empiece con la orden de muestra
 
-La primera visita abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; Deshacer sigue a cada borrado durante cinco segundos.
+La primera visita abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; borrar su propia orden, o quitar una línea, muestra Deshacer durante cinco segundos.
 
 ## Capture una orden
 
@@ -45,7 +45,7 @@ Capas máximas para esta corrida: 40
 
 Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. La lista de trazos muestra cada trazo con sus tallas, juegos, copias, color y capas.
 
-Con el margen de empalme encendido para una tela, cada unión de rollos cuesta las piezas de un trazo, así que el plan las agrega: uniones de rollo = (rollos que pide el trazo antes del margen) − (1).
+Con el margen de empalme encendido para una tela, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
 
 ```example
 Línea 1, Artículo: Product 3

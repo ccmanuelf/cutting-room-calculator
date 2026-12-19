@@ -68,7 +68,8 @@ owner's settled list, updated Dec 19, 2026.
     the plan allows it.
 31. Maximum plies are set per fabric type: 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500.
     Estimate mode prefers 16 plies or more where the spreads allow it (a soft floor, a site setting).
-32. A splice allowance per fabric is optional and off by default; when on, each roll joint costs one marker's pieces.
+32. A splice allowance per fabric is optional and off by default; when on, each roll joint on a known marker costs one
+    marker's pieces, with the rolls counted on the lay length, as the fabric rolls are (Dec 19 review).
 33. The published sample keeps its own 40 plies while it is unchanged; any edit makes the order the person's own.
 34. Step 2, a joint solver that picks the size ratios itself, is not part of this step.
 

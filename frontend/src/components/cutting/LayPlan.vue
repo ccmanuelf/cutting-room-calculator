@@ -23,6 +23,9 @@ function chip(g: Group) {
   const tol = g.ordered ? (g.tolerance / g.ordered) * 100 : 0
   if (over === 0)
     return { ok: true, text: t('cut.lay.exact', { cut: number(g.cut - g.splice, 0), ordered: number(g.ordered, 0) }) }
+  // With overproduction off, extra pieces come from the marker's own sizes, not from an allowance (review finding).
+  if (!props.view.inputs.choices.overproduction_allowed)
+    return { ok: true, text: t('cut.lay.markerOver', { n: number(over, 0), pct: number(pct, 1) }) }
   if (over <= g.tolerance + 1e-9)
     return { ok: true, text: t('cut.lay.inside', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }) }
   return { ok: false, text: t('cut.lay.past', { n: number(over, 0), pct: number(pct, 1), tol: number(tol, 1) }) }

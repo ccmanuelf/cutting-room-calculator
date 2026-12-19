@@ -12,7 +12,7 @@ import PlanAnswer from '@/components/cutting/PlanAnswer.vue'
 import SettingsUsed from '@/components/cutting/SettingsUsed.vue'
 import Tiles from '@/components/cutting/Tiles.vue'
 import { api } from '@/api'
-import { when } from '@/lib/format'
+import { number, when } from '@/lib/format'
 import { units } from '@/lib/units'
 
 // A saved result, as the plan screen showed it when it was saved: the same answer, tiles, lay plan, marker list,
@@ -36,8 +36,10 @@ watch([() => props.id, locale, units], async () => {
       <p v-if="view.one_run_changes.length" class="chip-line" data-testid="one-run-changes">
         {{ t('cut.oneRun.used', { list: view.one_run_changes.map(c => `${c.label}: ${c.to}`).join(', ') }) }}
       </p>
-      <ExportLinks v-if="view.id !== null" :id="view.id" />
+      <ExportLinks v-if="view.id !== null && !view.older" :id="view.id" />
     </div>
+    <p v-if="view.older" class="older" data-testid="older-result">{{ t('cut.older', { n: number(view.output.order.quantity, 0) }) }}</p>
+    <template v-else>
     <div class="top">
       <div style="grid-area:ans"><PlanAnswer :view="view" :partial-lines="[]" :empty="''" math-id="saved-math" /></div>
       <div style="grid-area:order"><Tiles :view="view" /></div>
@@ -50,6 +52,7 @@ watch([() => props.id, locale, units], async () => {
     <Minutes :view="view" />
     <MathView id="saved-math" :steps="view.math" />
     <SettingsUsed :view="view" :guide="false" />
+    </template>
   </div>
 </template>
 
@@ -58,5 +61,6 @@ watch([() => props.id, locale, units], async () => {
 .name { font-size: 22px; font-weight: 700; }
 .muted { color: var(--muted-foreground); }
 .small { font-size: 14px; margin: 0; }
+.older { max-width: 60ch; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
 .chip-line { margin: 0; font-size: 14px; color: var(--muted-foreground); border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 12px; align-self: flex-start; }
 </style>

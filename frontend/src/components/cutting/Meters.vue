@@ -25,8 +25,8 @@ const meters = computed<Meter[]>(() => {
   return list
 })
 const horizon = computed(() => c.value.horizon_shifts as number)
-const past = computed(() => Math.max(0, c.value.cutting_hours - c.value.horizon_hours))
-const extra = computed(() => Math.ceil(past.value / c.value.shift_hours - 1e-9))
+const past = computed<number>(() => c.value.past_horizon_hours)
+const extra = computed<number>(() => c.value.extra_shifts)
 const ifFit = computed(() => longSpreads(props.view).length > 0)
 const fill = (m: Meter) => Math.min(100, (m.shifts / horizon.value) * 100)
 </script>

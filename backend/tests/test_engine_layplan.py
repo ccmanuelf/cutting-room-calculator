@@ -176,3 +176,11 @@ def test_a_missing_required_input_stops_the_run_and_names_it():
 def test_a_piece_longer_than_the_table_is_named():
     with pytest.raises(InputError, match="Row 1: one piece"):
         run([line("P", 10, 30.0)])
+
+
+def test_two_pieces_of_one_line_in_a_spread_are_one_row():
+    """Review finding, Dec 19: a line's main and remainder runs at the same ply count can share a spread; the result
+    names that line once, with its bites added, so the marker list and the math key it once."""
+    from app.engine.layplan import Segment, pack_segments
+    packed = pack_segments([(10, Segment(0, 4, 1.8)), (10, Segment(0, 3, 1.35)), (10, Segment(1, 2, 0.9))], 9.0)
+    assert packed == [(10, [Segment(0, 7, 1.8 + 1.35), Segment(1, 2, 0.9)])]

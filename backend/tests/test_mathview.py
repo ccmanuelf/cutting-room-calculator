@@ -126,3 +126,18 @@ def test_the_spanish_names_are_spanish(db):
 def test_every_name_has_both_languages():
     for key, (en, es) in mathview.N.items():
         assert en and es, key
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_in_metric_every_length_the_page_shows_has_its_meters_line(db, case):
+    """Review finding, Dec 19: in metric the page shows lay and marker lengths, fabric and fabric per piece in meters,
+    so the math shows each of those in meters too, landing on the page's number."""
+    view = view_for(db, case)
+    out = view["output"]
+    steps = mathview.build(view, "en", "metric").steps
+    shown = {f.label: f.value for s in steps for f in s["formulas"]}
+    for m in out["markers"]:
+        lay = [v for k, v in shown.items() if k.startswith("Lay length, m") and k.endswith(f"marker {m['number']}")]
+        assert lay and abs(lay[0] - round(m["lay_length_yd"] * 0.9144, 6)) <= 1e-6, m["number"]
+    per_piece = shown["Fabric per piece, m"]
+    assert abs(per_piece - round(out["bom"]["fabric_yd_per_piece"] * 0.9144, 4)) <= 1e-4

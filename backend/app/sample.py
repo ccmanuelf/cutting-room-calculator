@@ -45,7 +45,7 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
     if fabric is None:
         raise HTTPException(422, f"Unknown fabric type: {SAMPLE_LINES[0]['fabric_type']}")
     entry = fabric["max_plies"]
-    change = {"scope": "sample", "name": "max_plies", "label": f"{fabric['name']}: {entry['label']}",
+    change = {"scope": "sample", "fabric": fabric["name"], "name": "max_plies", "label": f"{fabric['name']}: {entry['label']}",
               "unit": entry["unit"], "from": entry["value"], "to": SAMPLE_MAX_PLIES, "cost": False}
     entry["value"] = SAMPLE_MAX_PLIES
     entry["source"] = "sample"

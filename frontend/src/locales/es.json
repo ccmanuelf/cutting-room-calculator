@@ -279,7 +279,8 @@
       "spreadLine": "Tendido {n}, largo {lay} {u}",
       "pastTable": "{by} {u} más que la mesa de {table} {u}",
       "longerSr": "más largo que la mesa",
-      "foot": "El largo del tendido incluye {end} en cada extremo; como máximo {plies} capas por tendido."
+      "foot": "El largo del tendido incluye {end} en cada extremo; como máximo {plies} capas por tendido.",
+      "markerOver": "{n} piezas de más ({pct}%), por el trazo; la sobreproducción está apagada"
     },
     "markers": {
       "title": "Lista de trazos",
@@ -430,7 +431,8 @@
       "line": "Línea",
       "maxPlies": "Capas máximas para esta corrida",
       "everyday": "Este ejemplo usa sus propias capas máximas, que solo un PowerUser o Admin puede fijar para un cálculo. Su resultado sigue el valor del sitio."
-    }
+    },
+    "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual."
   },
   "calc": {
     "atLeast": "Al menos",

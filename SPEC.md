@@ -92,6 +92,7 @@ parentheses around every group and a line with this order's numbers in it, and e
 - A wrong password is refused; a deactivated person is signed out; the last Admin cannot be removed.
 - Five wrong passwords for one user name in 15 minutes make that name wait the rest of the 15 minutes.
 - A value that is not a number, or text over 120 characters, is named by row and field; it never stops the server.
+- A shared marker's name is at most 40 characters, so it fits the marker list (added with ratio markers, Dec 19).
 - One run has limits so it can't hold the machine for long: at most 200 order lines, 1,000,000 pieces a line, 20,000
   spreads, and a bounded number of lay shapes to search. Past one, the run stops with a message to split the order. On
   a very large shareable group the search stops at its work limit and the result says so (the plan still cuts the order).
@@ -258,7 +259,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Allow grouping with other items | yes/no | default yes | Everyday user |
 | Overproduction tolerance for this item | % | optional; blank uses the fabric type's | Configurator |
 
-**Run choices (everyday user):** site profile, overproduction allowed (default no), ticketing per stack (default) or per piece for new products and high-mix, low-volume orders, the tie-break among plans with the fewest spreads and extra pieces ("More plies per spread", the default, or "Shorter lays"), and the planning horizon in days.
+**Run choices (everyday user):** site profile, overproduction allowed (default no), ticketing per stack (default) or per piece for new products and high-mix, low-volume orders, the tie-break among plans with the fewest spreads and extra pieces ("More plies per spread", the default, or "Shorter lays"), and the planning horizon in days. *(Dec 19 update: the horizon is counted in shifts, 1 to 5, and in estimate mode the run also chooses to keep a style family together, on by default; `docs/SETTLED.md` 30 and 45.)*
 
 **Rules for the two tiers**
 
@@ -345,7 +346,7 @@ Cutting and handling are per spread, not per ply: a knife follows the same perim
 \end{aligned}
 ```
 
-N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12-15): its minutes are checked against plotter hours, not added to crew hours, and not labor-costed, because the marker $/yd covers the machine. The people around the plotter are counted in plotter handling, charged to the support crew. Days of cutting is set by whichever of crew, plotters or tables (when relaxation is on) runs out first. Capacity per week and per hour is stated in output units, pieces and plies, for the order’s own mix; hours stay visible as the working detail, and efficiency is the one named reduction, applied once (conventions note, section 4).
+N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12-15): its minutes are checked against plotter hours, not added to crew hours, and not labor-costed, because the marker $/yd covers the machine. The people around the plotter are counted in plotter handling, charged to the support crew. Days of cutting is set by whichever of crew, plotters or tables (when relaxation is on) runs out first. Capacity per week and per hour is stated in output units, pieces and plies, for the order’s own mix; hours stay visible as the working detail, and efficiency is the one named reduction, applied once (conventions note, section 4). *(Dec 19 update: the page and the exports show cutting hours = (the larger of the crew, plotter and table shifts) × (shift hours) in place of days of cutting, and no crew needed: the crew is fixed, and past the horizon the result says how many hours and extra shifts the order takes; `docs/SETTLED.md` 36 and 45. Pieces per week = (pieces cut) × ((hours per week) ÷ (shift hours)) ÷ (shifts needed), which gives the same figures as above.)*
 
 **Worked example, made-up order** (4,800 pieces, 60 per marker, 8.00 yd marker, 40 plies maximum, 72 in perimeter per piece, one fabric and color group, crew of 2 and 2 plotters at 80%; today’s defaults: 1 in at each end of a ply, 3 min of plotter handling per marker, ticketing per stack, marker making and relaxation off; flat $12/h and $1/yd):
 
@@ -363,7 +364,7 @@ N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12
 | Available per day | crew 8 × 2 × 0.8 = 12.8 h; plotters 8 × 2 × 0.8 = 12.8 h |
 | Days of cutting | 0.63 of one day, set by the crew (plotters 0.04) |
 | Capacity for this mix (2027 plan year, 46 h week) | 4,800 × 5.75 / 0.6301 = 43,800 pieces or 730 plies per week; 952 pieces or 15.9 plies per shift hour. At 40 h (5 × 8): 38,087 pieces or 635 plies per week. |
-| Crew needed, 1-day horizon | 2 |
+| Crew needed, 1-day horizon | 2 *(no longer shown since Dec 19: the crew is fixed)* |
 | Cost per piece (flat $12/h, $1/yd) | 0.0235 (labor 96.79 + marker 16.00 = 112.79 over 4,800) |
 
 The order above is made up for the public spec. The pass bar is a private check: a real order, run with end allowance and plotter handling at 0, reproduces every time and cost line of its reference to the cent; that order, its rates and its results live only in an unshared folder in Manuel’s personal Google Drive. The one designed difference from the reference is days of cutting, because printing now sits on the plotter. Three findings:
@@ -377,7 +378,7 @@ The order above is made up for the public spec. The pass bar is a private check:
 
 - **Cut plan, grouped by fabric and color:** each spread with plies, lay length, items and pieces per ply, pieces cut, pieces over the order. Exact matches are marked; overproduction is shown per line and in total.
 - **For the BOM:** fabric yards per piece and per order, marker yards per piece, rolls per fabric and color.
-- **For capacity planning:** capacity in output units, pieces and plies per week and per shift hour for the order’s mix; as the working detail, crew hours by activity (spreading, loading, cutting, handling, plotter handling), plotter hours for printing, marker making hours when on, and table hours when relaxation is on, per spread and in total; days of cutting, set by whichever of crew, plotters or tables runs out first; crew needed to finish within the chosen horizon; share of one day, one week and the horizon (1 to 5 days, as in the 2023 sheet).
+- **For capacity planning:** capacity in output units, pieces and plies per week and per shift hour for the order’s mix; as the working detail, crew hours by activity (spreading, loading, cutting, handling, plotter handling), plotter hours for printing, marker making hours when on, and table hours when relaxation is on, per spread and in total; days of cutting, set by whichever of crew, plotters or tables runs out first; crew needed to finish within the chosen horizon; share of one day, one week and the horizon (1 to 5 days, as in the 2023 sheet). *(Dec 19 update: cutting hours and shifts in place of days, no crew needed, a horizon of 1 to 5 shifts; `docs/SETTLED.md` 36 and 45.)*
 - **Cost (PowerUser and Admin only):** labor by activity, marker, total and per piece.
 - **Assumptions:** the site profile, the settings version, each value that differs from the default, and any one-run change by a PowerUser or Admin, marked.
 - **Export:** CSV, XLSX and PDF for people, plus the JSON hand-off file, all copies of a saved result (conventions note, section 6). The cut plan keeps an earlier prototype's data shape (color, grouping, spreads with plies, length and products). A Creator's or Reader's export carries no rate or cost columns, in any format; the hand-off file carries none, whoever exports it.

@@ -6,7 +6,7 @@ The methods follow published cutting room practice and were checked against publ
 
 ## Start from the sample order
 
-A first visit opens a sample order, a sweatshirt from a published case study, with the step-by-step guide on. While the sample is unchanged it keeps its published setting of 40 maximum plies; change any value and the order is yours, and your site's settings apply. Load sample order brings it back; Undo follows every clear for five seconds.
+A first visit opens a sample order, a sweatshirt from a published case study, with the step-by-step guide on. While the sample is unchanged it keeps its published setting of 40 maximum plies; change any value and the order is yours, and your site's settings apply. Load sample order brings it back; clearing your own order, or removing a line, shows Undo for five seconds.
 
 ## Enter an order
 
@@ -45,7 +45,7 @@ Maximum plies for this run: 40
 
 Lines of one fabric and color that name the same shared marker are cut from one marker, each size with its own pieces per marker. Give the marker length on one of them. The marker is repeated as often as its most demanding size needs: marker repeats = larger of (each line's marker repeats); the other sizes come out with a few extra pieces. The marker request list shows each marker with its sizes, sets, copies, color and plies.
 
-With the splice allowance on for a fabric, each roll join costs one marker's pieces, so the plan adds them: roll joins = (rolls this marker needs before the allowance) − (1).
+With the splice allowance on for a fabric, each roll join on a known marker costs one marker's pieces, so the plan adds them: rolls before the allowance = round up of (((marker repeats before the allowance) × (lay length)) ÷ (roll length)), and roll joins = (rolls before the allowance) − (1). Estimated markers get no splice allowance.
 
 ```example
 Line 1, Item: Product 3

@@ -22,7 +22,7 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
-import { blankLine, checkLine, copyLine, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
+import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { session } from '@/lib/session'
 import { fromShown, toShown, units } from '@/lib/units'
 
@@ -82,8 +82,10 @@ function apply(fill: Partial<Fill>, isSample = false) {
   const saved = fill.lines ?? []
   mode.value = modeOf(saved)
   lines.value = saved.length ? saved.map(l => fromSaved(l, toShownUnit)) : [blankLine()]
-  const c = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
-  Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? c.horizon_days ?? 1 })
+  // A run saved before the horizon was counted in shifts names it horizon_days; it is read once and never sent again,
+  // so the stepper's own value is the one the run uses (review finding, Dec 19).
+  const { horizon_days: oldHorizon, ...c } = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
+  Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? oldHorizon ?? 1 })
   sample.value = isSample || !!c.sample
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
   for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
@@ -138,12 +140,18 @@ watch(units, (now, before) => {
 })
 
 // ------------------------------------------------------------------ checking the order
-const problems = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
+const checked = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
   lines.value.map(l => [l.id, checkLine(l, mode.value, lines.value, fabrics.value, configurator.value)]),
 ))
-const complete = (l: Line) => Object.keys(problems.value[l.id] ?? {}).length === 0
-const counted = computed(() => lines.value.filter(l => !isBlank(l) && complete(l)))
-const partialLines = computed(() => lines.value.map((l, i) => (!isBlank(l) && !complete(l) ? i + 1 : 0)).filter(Boolean))
+const complete = (l: Line) => Object.keys(checked.value[l.id] ?? {}).length === 0
+const counted = computed(() => countedLines(lines.value, complete))
+// A line whose shared marker's length sits on a line not complete yet waits too, and its length field says so.
+const problems = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
+  lines.value.map(l => [l.id, !isBlank(l) && complete(l) && !counted.value.includes(l)
+    ? { ...checked.value[l.id], marker_length_yd: 'needed' as Problem }
+    : checked.value[l.id]]),
+))
+const partialLines = computed(() => lines.value.map((l, i) => (!isBlank(l) && !counted.value.includes(l) ? i + 1 : 0)).filter(Boolean))
 const allBlank = computed(() => lines.value.every(isBlank))
 
 function oneRun(): OneRun | undefined {
@@ -165,7 +173,8 @@ function body(only: Line[]): RunBody {
   return {
     profile_id: profileId.value!,
     name: name.value,
-    lines: only.map(l => toSend(l, mode.value, toStored, configurator.value)),
+    // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
+    lines: only.map(l => ({ ...toSend(l, mode.value, toStored, configurator.value), line_no: lines.value.indexOf(l) + 1 })),
     choices: { ...choices, sample: sample.value },
     one_run: oneRun(),
   }

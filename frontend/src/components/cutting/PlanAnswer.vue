@@ -26,9 +26,10 @@ const partial = computed(() => props.partialLines.length > 0)
 const long = computed(() => (props.view ? longSpreads(props.view) : []))
 const hours = computed(() => cap.value?.cutting_hours ?? 0)
 const horizonHours = computed(() => cap.value?.horizon_hours ?? 0)
-const over = computed(() => !!cap.value && hours.value > horizonHours.value + 1e-9)
-const pastHours = computed(() => Math.max(0, hours.value - horizonHours.value))
-const extraShifts = computed(() => Math.ceil(pastHours.value / (cap.value?.shift_hours || 1) - 1e-9))
+// Past the horizon: the engine's own figures, the ones the exports show (one calculation, review finding Dec 19).
+const pastHours = computed<number>(() => cap.value?.past_horizon_hours ?? 0)
+const extraShifts = computed<number>(() => cap.value?.extra_shifts ?? 0)
+const over = computed(() => pastHours.value > 0)
 const linesText = computed(() => props.partialLines.length === 1
   ? t('cut.answer.lineNotCounted', { n: props.partialLines[0] })
   : t('cut.answer.linesNotCounted', { n: props.partialLines.join(', ') }))

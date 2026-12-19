@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
 import { exactNumber, withUnit } from '@/lib/format'
-import { blankLine, checkLine, parseNumber, toSend } from '@/lib/order'
+import { blankLine, checkLine, countedLines, parseNumber, toSend } from '@/lib/order'
 import { fromShown, shownUnit, toShown } from '@/lib/units'
 
 afterEach(() => {
@@ -82,5 +82,16 @@ describe('read-only settings', () => {
   it('show the exact value, never rounded (the Dec 17 review found 0.3627 shown as 0.36)', () => {
     expect(exactNumber(0.3627)).toBe('0.3627')
     expect(exactNumber(2)).toBe('2')
+  })
+})
+
+describe('the lines a run takes', () => {
+  const ok = () => true
+  it('take a line on a shared marker only while the line giving its length is taken too', () => {
+    const giver = blankLine({ item: 'A', size: 'S', color: 'Navy', fabric_type: 'Body', quantity: '100', pieces_per_marker: '2', marker_length_yd: '6', perimeter_in: '60', marker: 'M1' })
+    const taker = blankLine({ item: 'A', size: 'M', color: 'Navy', fabric_type: 'Body', quantity: '50', pieces_per_marker: '1', perimeter_in: '60', marker: 'M1' })
+    expect(countedLines([giver, taker], ok)).toEqual([giver, taker])
+    // The giver is not complete yet: the taker waits with it, instead of reaching the backend without a length
+    expect(countedLines([giver, taker], l => l !== giver)).toEqual([])
   })
 })

@@ -122,7 +122,7 @@ export function readNumber(text: string): number | null {
 
 export type Problem = 'needed' | 'notNumber' | 'negative' | 'whole' | 'aboveZero' | 'atLeastOne' | 'notInList' | 'pasted'
 
-const sameMarker = (a: Line, b: Line) => a.values.marker.trim() !== ''
+export const sameMarker = (a: Line, b: Line) => a.values.marker.trim() !== ''
   && a.values.marker.trim().toLowerCase() === b.values.marker.trim().toLowerCase()
   && a.values.fabric_type === b.values.fabric_type && a.values.color.trim() === b.values.color.trim()
 
@@ -211,3 +211,11 @@ export function parseNumber(text: string | number): number | null {
 }
 
 export type { OneRun }
+
+/** The lines the run takes: complete ones, and a line that leaves its marker length to a shared marker only while a
+ * line giving that length is taken too (review finding, Dec 19: otherwise the backend named the wrong row). */
+export function countedLines(lines: Line[], complete: (line: Line) => boolean): Line[] {
+  const done = lines.filter(l => !isBlank(l) && complete(l))
+  const gives = (l: Line) => l.values.marker_length_yd.trim() !== ''
+  return done.filter(l => gives(l) || l.values.yd_per_piece.trim() !== '' || done.some(o => o !== l && gives(o) && sameMarker(o, l)))
+}

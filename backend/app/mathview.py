@@ -271,6 +271,10 @@ N = {
     "pieces_all": ("Pieces cut", "Piezas cortadas"),
     "fabric_all": ("Fabric, yd", "Tela, yd"),
     "fabric_m": ("Fabric, m", "Tela, m"),
+    "marker_len_m": ("Marker length, m", "Largo del trazo, m"),
+    "lay_m": ("Lay length, m", "Largo del tendido, m"),
+    "fabric_marker_m": ("Fabric, m", "Tela, m"),
+    "fabric_piece_m": ("Fabric per piece, m", "Tela por pieza, m"),
     "m_per_yd": ("0.9144 m per yd", "0.9144 m por yd"),
     "fabric_piece": ("Fabric per piece, yd", "Tela por pieza, yd"),
     "pieces_week": ("Pieces per week", "Piezas por semana"),
@@ -356,6 +360,12 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     multi_marker = len(out["markers"]) > 1
     C = lambda key, v: b.q(key, v, constant=True)  # noqa: E731
 
+    def in_m(f: Formula, key: str, decimals: int, suffix: str = "", code: str = "") -> list[Formula]:
+        """In metric the page shows a length in meters, so the math shows that line too (review finding, Dec 19)."""
+        if units != "metric":
+            return []
+        return [b.f(key, mul(f.result, C("m_per_yd", 0.9144)), decimals, f.exact * 0.9144, suffix, code)]
+
     # Settings every marker uses.
     a = b.q("a", site("spread_fixed_min"), src="setting:site:spread_fixed_min")
     bb = b.q("b", site("spread_per_yd_min"), src="setting:site:spread_per_yd_min")
@@ -407,7 +417,10 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
                                         for r in rows]
                         before = b.f("repeats_before", larger(*before_parts) if len(before_parts) > 1
                                      else before_parts[0], 0, spl["repeats_before"], ms, mc)
-                        rolls = b.f("splice_rolls", round_up(div(mul(before.result, ml0), rl)), 0, spl["rolls"], ms, mc)
+                        end0 = b.q("end", fab(fabric, "end_allowance_in"), None, fabric, "_" + _code(fabric),
+                                   src=f"setting:fabric:{fabric}:end_allowance_in")
+                        lay0 = add(ml0, div(mul(TWO, end0), IPY))
+                        rolls = b.f("splice_rolls", round_up(div(mul(before.result, lay0), rl)), 0, spl["rolls"], ms, mc)
                         joins = b.f("joins", sub(rolls.result, C("one", 1)), 0, spl["joins"], ms, mc)
                         order_f += [before, rolls, joins]
                     sp_pcs = b.f("splice_pieces", mul(joins.result, sets[row]), 0, lines[row]["splice_pieces"],
@@ -436,7 +449,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
             plies = b.q("plan_plies", m["plies"], 0, ms, mc, src="plan")
             ypp = {row: line_q(row, "ypp", lines[row]["yd_per_piece"], None, "yd_per_piece") for row in rows}
             ml = b.f("marker_len", total(*[mul(sets[r], ypp[r]) for r in rows]), DL, m["marker_length_yd"], ms, mc)
-            plan_f.append(ml)
+            plan_f += [ml, *in_m(ml, "marker_len_m", DL, ms, mc)]
             marker_len = ml.result
         plies_all = b.f("plies_all", mul(plies, spreads), 0, m["plies_in_all"], ms, mc)
         plan_f.append(plies_all)
@@ -450,7 +463,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
                   src=f"setting:fabric:{fabric}:end_allowance_in")
         lay = b.f("lay", add(marker_len, div(mul(TWO, end), IPY)), DL, m["lay_length_yd"], ms, mc)
         fabric_m = b.f("fabric_marker", mul(plies_all.result, lay.result), DF, m["fabric_yd"], ms, mc)
-        plan_f += [lay, fabric_m]
+        plan_f += [lay, *in_m(lay, "lay_m", DL, ms, mc), fabric_m, *in_m(fabric_m, "fabric_marker_m", DF, ms, mc)]
 
         # Minutes for this marker's spreads.
         spreading = b.f("spreading", mul(plies_all.result, add(a, mul(bb, lay.result))), DM,
@@ -570,7 +583,8 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     else:
         pieces = cut_parts[0]
     fabric_all = summed_into(tot_f, b, "fabric_all", group_fabric, out["bom"]["fabric_yd"], DF)
-    tot_f.append(b.f("fabric_piece", div(fabric_all, pieces), 4, out["bom"]["fabric_yd_per_piece"]))
+    per_piece = b.f("fabric_piece", div(fabric_all, pieces), 4, out["bom"]["fabric_yd_per_piece"])
+    tot_f += [per_piece, *in_m(per_piece, "fabric_piece_m", 4)]
     if units == "metric":
         tot_f.append(b.f("fabric_m", mul(fabric_all, C("m_per_yd", 0.9144)), 2, out["bom"]["fabric_yd"] * 0.9144))
     week = b.q("week", cap["hours_per_week"], src="setting:site:hours_per_week")

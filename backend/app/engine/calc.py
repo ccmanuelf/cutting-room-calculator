@@ -77,6 +77,17 @@ def normalize_lines(lines: list[dict], fabric_types: dict[str, dict]) -> list[di
         if not isinstance(raw, dict):
             raise InputError(f"Row {row}: the line is not readable")
         line = dict(raw)
+        # The page sends only its complete lines, each with its own line number, so messages and rows name the
+        # line the person sees (review finding, Dec 19). Without one, a line is numbered by its place.
+        given_no = line.pop("line_no", None)
+        if given_no not in (None, ""):
+            if isinstance(given_no, bool) or not isinstance(given_no, int | float) or given_no != int(given_no) \
+                    or not 1 <= given_no <= MAX_LINES * 10:
+                raise InputError(f"Row {row}: the line number is not readable")
+            row = int(given_no)
+            if any(o["no"] == row for o in out):
+                raise InputError(f"Row {row}: two lines have the same line number")
+        line["no"] = row
         for name, label in (("item", "item"), ("color", "color"), ("fabric_type", "fabric type")):
             if not str(line.get(name) or "").strip():
                 raise InputError(f"Row {row}: {label} is missing")
@@ -147,14 +158,14 @@ def _resolve_shared_markers(lines: list[dict]) -> None:
             shared.setdefault(marker_key(line, i), []).append(i)
     for rows in shared.values():
         given = {lines[i]["marker_length_yd"] for i in rows if lines[i]["marker_length_yd"] is not None}
-        names = ", ".join(str(i + 1) for i in rows)
+        names = ", ".join(str(lines[i]["no"]) for i in rows)
         if not given:
-            raise InputError(f"Row {rows[0] + 1}: marker length is missing")
+            raise InputError(f"Row {lines[rows[0]]['no']}: marker length is missing")
         if len(given) > 1:
             raise InputError(f"Rows {names} share marker {lines[rows[0]]['marker']} but give different marker lengths")
         length = given.pop()
         if length <= 0:
-            raise InputError(f"Row {rows[0] + 1}: marker length must be above zero")
+            raise InputError(f"Row {lines[rows[0]]['no']}: marker length must be above zero")
         for i in rows:
             lines[i]["marker_length_yd"] = length
 
@@ -200,9 +211,11 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             splice = None
             if splice_on:
                 # The owner's workbook: one marker copy is lost at each roll join, so the plan adds that many sets.
-                # rolls = round up of ((repeats before the allowance × marker length) ÷ roll length); joins = rolls − 1.
+                # rolls = round up of ((repeats before the allowance × lay length) ÷ roll length); joins = rolls − 1.
+                # The lay length (marker plus end allowance) is the fabric the BOM counts rolls on, so the two agree
+                # (review finding, Dec 19; the workbook's end allowance was 0, where the two lengths are the same).
                 _, before, _, _ = mixed_marker_spreads(quantities, sets, p_max)
-                rolls = math.ceil(before * m / roll_len - 1e-9)
+                rolls = math.ceil(before * (m + e_yd) / roll_len - 1e-9)
                 joins = max(0, rolls - 1)
                 splice = {"repeats_before": before, "rolls": rolls, "joins": joins}
                 for i, s_ in zip(rows, sets, strict=True):
@@ -212,7 +225,8 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             if len(spreads) + n > MAX_SPREADS:
                 raise InputError(f"This order needs more than {MAX_SPREADS:,} spreads; split it into more than one order")
             if m + e_yd > table + 1e-9:
-                who = f"Row {rows[0] + 1}" if len(rows) == 1 else "Rows " + ", ".join(str(i + 1) for i in rows)
+                who = f"Row {lines[rows[0]]['no']}" if len(rows) == 1 else \
+                    "Rows " + ", ".join(str(lines[i]["no"]) for i in rows)
                 warnings.append(f"{who}: the lay ({m + e_yd:.2f} yd) is longer than the table ({table:g} yd)")
             new_rows = [i for i in rows if lines[i]["new_marker"]]
             plan = {"rows": rows, "sets": sets, "planned": quantities, "repeats_each": each, "repeats": repeats,
@@ -237,7 +251,7 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             for r in rows:
                 shapes = min(math.floor((table - e_yd) / lines[r]["yd_per_piece"]), lines[r]["quantity"]) * p_max
                 if shapes > MAX_LAY_SHAPES:
-                    raise InputError(f"Row {r + 1}: pieces this short ({lines[r]['yd_per_piece']:g} yd) give too many "
+                    raise InputError(f"Row {lines[r]['no']}: pieces this short ({lines[r]['yd_per_piece']:g} yd) give too many "
                                      "lay shapes to search; check the yards per piece, or give a known marker")
                 shapes_total += max(shapes, 0)
             if shapes_total > MAX_ORDER_LAY_SHAPES:
@@ -268,7 +282,8 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
 
 def group_totals(lines: list[dict], pieces_cut: list[int], group: dict, site: dict, fabric: dict) -> dict:
     """A fabric and color group's order, cut, extra pieces and the tolerance they are judged against."""
-    rows = sorted({item["row"] - 1 for r in group["rows"] for item in r["items"]})
+    index = {line["no"]: i for i, line in enumerate(lines)}
+    rows = sorted({index[item["row"]] for r in group["rows"] for item in r["items"]})
     ordered = sum(lines[i]["quantity"] for i in rows)
     splice = sum(int(lines[i].get("splice_pieces", 0)) for i in rows)
     tolerance = 0.0
@@ -298,7 +313,7 @@ def marker_list(spreads: list[Spread], sp_rows: list[dict], lines: list[dict]) -
                 "known": sp.known_marker, "plies": sp.plies, "copies": 0,
                 "marker_length_yd": sp.marker_length_yd, "lay_length_yd": sp.lay_length_yd,
                 "end_allowance_yd": sp.end_allowance_yd,
-                "items": [{"row": s.line + 1, "style": lines[s.line]["item"], "size": lines[s.line]["size"],
+                "items": [{"row": lines[s.line]["no"], "style": lines[s.line]["item"], "size": lines[s.line]["size"],
                            "sets": s.pieces_per_ply, "perimeter_in": lines[s.line]["perimeter_in"],
                            "drill_holes": lines[s.line]["drill_holes"], "panels": lines[s.line]["panels"]}
                           for s in sp.segments],
@@ -372,7 +387,7 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
             "fabric_yd": sp.plies * lay,
             "known_marker": sp.known_marker,
             "items": [{
-                "row": seg.line + 1,
+                "row": lines[seg.line]["no"],
                 "item": lines[seg.line]["item"],
                 "size": lines[seg.line]["size"],
                 "pieces_per_ply": seg.pieces_per_ply,
@@ -444,7 +459,8 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
     shifts = max(shifts_crew, shifts_plotter, shifts_table)
     bottleneck = "crew" if shifts == shifts_crew else ("plotters" if shifts == shifts_plotter else "tables")
     cutting_hours = shifts * shift
-    past_horizon = max(0.0, cutting_hours - horizon * shift)
+    past_horizon = cutting_hours - horizon * shift
+    past_horizon = past_horizon if past_horizon > 1e-9 else 0.0  # an order that just fits is not past the horizon
     extra_shifts = math.ceil(past_horizon / shift - 1e-9) if past_horizon > 0 else 0
     work_shifts = hours_week / shift
 
@@ -475,7 +491,7 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
     for i, line in enumerate(lines):
         splice = int(line.get("splice_pieces", 0))
         over = pieces_cut[i] - line["quantity"]
-        line_rows.append({"row": i + 1, "item": line["item"], "size": line["size"], "color": line["color"],
+        line_rows.append({"row": line["no"], "item": line["item"], "size": line["size"], "color": line["color"],
                           "fabric_type": line["fabric_type"], "mode": line["mode"], "marker": line["marker"],
                           "quantity": line["quantity"], "perimeter_in": line["perimeter_in"],
                           "drill_holes": line["drill_holes"], "panels": line["panels"],
@@ -484,7 +500,7 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
                           "splice_pieces": splice, "pieces_cut": pieces_cut[i],
                           "over": over, "over_past_splice": over - splice, "exact": over == 0})
         if over and not choices.get("overproduction_allowed") and line["mode"] == "estimate":
-            warnings.append(f"Row {i + 1}: no exact plan fits; {over} pieces over")
+            warnings.append(f"Row {line['no']}: no exact plan fits; {over} pieces over")
 
     return {
         "order": {"lines": len(lines), "quantity": order_q, "pieces_cut": n, "over": n - order_q},

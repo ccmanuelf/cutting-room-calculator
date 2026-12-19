@@ -95,3 +95,15 @@ def test_a_mixed_marker_is_one_marker_in_the_list():
     m = r["markers"][0]
     assert m["copies"] == 2
     assert [(i["style"], i["size"], i["sets"]) for i in m["items"]] == [("Polo", "S", 2), ("Polo", "M", 3)]
+
+
+def test_splice_rolls_count_the_lay_length_the_fabric_rolls_are_counted_on():
+    """Review finding, Dec 19: 20 repeats of a 7.45 yd marker are 149 yd of marker but 150.11 yd of lay with 1 in at
+    each end, so the fabric needs 2 rolls of 150 yd: one join, and one marker of sets more. Counted on the marker
+    length alone it was 1 roll and no join, while the rolls shown were 2."""
+    site, fabrics, lines = worked_example()
+    fabrics["Worked"].update(splice_allowance=True, end_allowance_in=1, roll_length_yd=150)
+    lines[0].update(quantity=1200, pieces_per_marker=60, marker_length_yd=7.45)
+    r = calculate(site, fabrics, lines, CHOICES)
+    assert r["markers"][0]["plan"]["splice"] == {"repeats_before": 20, "rolls": 2, "joins": 1}
+    assert r["lines"][0]["splice_pieces"] == 60

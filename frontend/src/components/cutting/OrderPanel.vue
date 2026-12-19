@@ -176,7 +176,8 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
           <button type="button" :disabled="horizon >= 5" :aria-label="t('cut.order.moreShift')" data-testid="horizon-plus" @click="emit('horizon', horizon + 1)"><IconPlus class="ic" aria-hidden="true" /></button>
         </div>
       </div>
-      <div>
+      <!-- The tie-break and keeping a style family together shape estimated markers only (review finding, Dec 19). -->
+      <div v-if="mode === 'estimate'">
         <div id="opt-l" class="lab">{{ t('cut.order.optimize') }}</div>
         <div class="seg" role="group" aria-labelledby="opt-l">
           <button type="button" :aria-pressed="optimize === 'fewest_spreads'" @click="emit('optimize', 'fewest_spreads')">{{ t('cut.order.fewest') }}</button>
@@ -185,7 +186,7 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
         <p class="small muted" data-testid="optimize-help">{{ optimize === 'shortest_lay' ? t('cut.order.shortestHelp') : t('cut.order.fewestHelp') }}</p>
       </div>
       <div class="checks">
-        <label class="check"><input type="checkbox" :checked="keepStyles" data-testid="keep-styles" @change="emit('keepStyles', ($event.target as HTMLInputElement).checked)">{{ t('cut.order.keepStyles') }}</label>
+        <label v-if="mode === 'estimate'" class="check"><input type="checkbox" :checked="keepStyles" data-testid="keep-styles" @change="emit('keepStyles', ($event.target as HTMLInputElement).checked)">{{ t('cut.order.keepStyles') }}</label>
         <label class="check"><input type="checkbox" :checked="overAllowed" @change="emit('overAllowed', ($event.target as HTMLInputElement).checked)">{{ t('cut.order.overAllowed') }}</label>
       </div>
     </div>
