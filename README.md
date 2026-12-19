@@ -1,17 +1,23 @@
 # Cutting room calculator
 
-Turns a cutting order into a lay plan and then into the time, materials and capacity of a cutting room: spreads and
-plies per lay, fabric and marker yards, rolls, minutes by activity, days of cutting, pieces and plies per week and per
-hour, and, for the people allowed to see them, cost per order and per piece. It is for BOM usage and capacity planning,
+Turns a cutting order into a lay plan and then into the time, materials and capacity of a cutting room: cutting hours
+and shifts as you type, spreads and plies per lay, a marker request list (several sizes can share one marker), fabric
+and marker yards, rolls, minutes by activity, pieces and plies per week and per hour, and, for the people allowed to
+see them, cost per order and per piece. Every number has its math one click away: a named formula with this order's
+numbers in it. It is for BOM usage and capacity planning,
 with good default values that the people who set them can change.
 
-- **The spec** is `SPEC.md`, with the known answers the tests check.
+- **The spec** is `SPEC.md`, with the known answers the tests check; the decisions behind it are in `docs/SETTLED.md`.
+- **The User Guide** is inside the app, written for the PowerUser and the Admin. Each worked example has a Try it
+  button, and every one of them is a test.
 - **Who sees what.** Run alone, there is no sign-in and the one person is Admin. In team mode the roles are Reader,
   Creator, PowerUser and Admin; only PowerUser and Admin see or change rates and costs, and everyday roles run plans with
   them as hidden defaults. Each settings change is a new version with who and when, and every run is kept.
 - **Defaults** ship as placeholders in `backend/seed/settings.json`. Weekly hours default to the Mexico legal maximum
   for the plan year (46 in 2027, 44 in 2028, 42 in 2029, 40 from 2030), and a PowerUser can lower them.
-- **Exports**: CSV, XLSX and PDF of a result, and the JSON hand-off file another app can read. `examples/handoff.json`
+- **Exports**: a PDF report (a cover of one-line answers that link to stand-alone sections, then an appendix of full
+  tables), an XLSX workbook with the same structure and live formulas, CSV tables, and the JSON hand-off file another
+  app can read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json`
   is one, made by running the guide's worked example; it never carries a rate or a cost.
 - **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The
   backend listens on 127.0.0.1 only, and the data stays in one SQLite file, `backend/data/` by default or the path in
@@ -79,8 +85,9 @@ npm run test:e2e
 `npm run typecheck` checks the types of the page, its tests and its configs, `.vue` files included; the build and the
 tests don't.
 
-The backend tests include the spec's known answers (`backend/tests/known_answers.py`) and the guide's examples
-(`backend/tests/test_guide_examples.py`), which run the same inputs the page's Guide shows.
+The backend tests include the spec's known answers (`backend/tests/known_answers.py`) and the guide's worked examples
+(`backend/tests/test_guide.py`), which read each example's inputs and numbers from the guide's own text, in English and
+Spanish, and run them through the app.
 
 `npm run test:e2e` builds the page, starts the real backend with `npm run backend` and drives the page in a browser. It
 needs `backend/.venv` from the install step, and the backend's port free: if anything is listening there, the run stops

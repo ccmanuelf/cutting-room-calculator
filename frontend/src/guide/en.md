@@ -1,0 +1,105 @@
+## Who this guide is for
+
+This guide is for the PowerUser and the Admin, who set the calculator up for everyone else. Every value a calculation uses is under Settings, in a site profile, and can be changed there. Creator and Reader see the same values, read only; rates and costs stay hidden from them.
+
+The methods follow published cutting room practice and were checked against published studies and worked examples. Every default is a starting point: change it to fit your own tables, crew and times. A value marked estimate is a starting figure until someone times it in your room.
+
+## Start from the sample order
+
+A first visit opens a sample order, a sweatshirt from a published case study, with the step-by-step guide on. While the sample is unchanged it keeps its published setting of 40 maximum plies; change any value and the order is yours, and your site's settings apply. Load sample order brings it back; Undo follows every clear for five seconds.
+
+## Enter an order
+
+A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line.
+
+## Read the answer
+
+The answer is the cutting hours this order takes with your crew as it is. The crew size is fixed: a bigger order takes longer, never more people. Under it, the shifts of your shift length, and the tick bar against your planning horizon, 1 to 5 shifts. Past the horizon, the page says how many more cutting hours the order needs. The resource that sets the pace is named: the crew, the plotters, or the tables when relaxation is on.
+
+## The lay plan, with your markers
+
+Each marker is repeated until every piece is cut: marker repeats = round up of ((quantity) ÷ (pieces per marker)). The repeats are split over as few spreads as the fabric's maximum plies allow: spreads = round up of ((marker repeats) ÷ (maximum plies)), then plies per spread = round up of ((marker repeats) ÷ (spreads)). Each spread is laid a little longer than its marker: lay length = (marker length) + (((2 ends) × (end allowance)) ÷ (36 in per yd)). Fabric = (plies in all) × (lay length), and rolls = round up of ((fabric) ÷ (roll length)), per fabric and color.
+
+```example
+Line 1, Item: Product 1
+Line 1, Size: M
+Line 1, Color: Navy
+Line 1, Fabric type: Body
+Line 1, Quantity: 4800
+Line 1, Pieces per marker: 60
+Line 1, Marker length: 8
+Line 1, Perimeter per piece: 72
+Maximum plies for this run: 40
+=> Marker repeats, line 1: 80
+=> Spreads, marker 1: 2
+=> Plies per spread, marker 1: 40
+=> Lay length, yd, marker 1: 8.055556
+=> Fabric, yd, marker 1: 644.44
+=> Rolls, Body · Navy: 5
+=> Crew minutes: 483.9413
+=> Cutting hours: 5.04 h
+=> Pieces per week: 43800
+```
+
+## Sizes on one marker
+
+Lines of one fabric and color that name the same shared marker are cut from one marker, each size with its own pieces per marker. Give the marker length on one of them. The marker is repeated as often as its most demanding size needs: marker repeats = larger of (each line's marker repeats); the other sizes come out with a few extra pieces. The marker request list shows each marker with its sizes, sets, copies, color and plies.
+
+With the splice allowance on for a fabric, each roll join costs one marker's pieces, so the plan adds them: roll joins = (rolls this marker needs before the allowance) − (1).
+
+```example
+Line 1, Item: Product 3
+Line 1, Size: S
+Line 1, Color: Navy
+Line 1, Fabric type: Body
+Line 1, Quantity: 100
+Line 1, Pieces per marker: 2
+Line 1, Marker length: 6
+Line 1, Perimeter per piece: 60
+Line 1, Shared marker: M1
+Line 2, Item: Product 3
+Line 2, Size: M
+Line 2, Color: Navy
+Line 2, Fabric type: Body
+Line 2, Quantity: 120
+Line 2, Pieces per marker: 3
+Line 2, Perimeter per piece: 64
+Line 2, Shared marker: M1
+=> Marker repeats, marker 1: 50
+=> Spreads, marker 1: 2
+=> Plies per spread, marker 1: 25
+=> Pieces cut, line 2, marker 1: 150
+=> Fabric, yd, marker 1: 302.78
+```
+
+## Estimate before the markers exist
+
+For a quote, give fabric per piece instead of a marker. The calculator searches for a lay plan that fits the table and the fabric's maximum plies, with the fewest spreads it finds; when two plans tie on spreads, it prefers more plies per spread, or shorter lays if you pick that, and prefers 16 plies or more where the spreads allow. With Keep a style family together on, a spread carries one style. The marker length is then (pieces per ply) × (fabric per piece).
+
+```example
+Line 1, Item: Product 2
+Line 1, Color: Navy
+Line 1, Fabric type: Body
+Line 1, Quantity: 220
+Line 1, Fabric per piece: 0.45
+Line 1, Perimeter per piece: 60
+=> Marker length, yd, marker 1: 4.5
+=> Pieces cut, line 1: 220
+=> Fabric, yd, marker 1: 100.22
+```
+
+## Minutes and cutting hours
+
+Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. Crew minutes add spreading, roll loading, cutting, handling and plotter handling. Crew shifts = ((crew minutes) ÷ (60)) ÷ ((shift) × (crew) × (efficiency)); plotter shifts work the same way with printing. Cutting hours = (larger of the two) × (shift).
+
+## Capacity and cost
+
+Pieces per week = ((pieces cut) × ((hours per week) ÷ (shift))) ÷ (shifts needed): what the room cuts in a week at this order's mix. PowerUser and Admin also see cost: each activity's minutes ÷ 60 × its rate, plus marker paper, then cost per piece = (order cost) ÷ (pieces cut).
+
+## Settings for PowerUser and Admin
+
+Maximum plies is set per fabric type: 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500. The splice allowance is off by default. Each saved change makes a new settings version, kept in the history with its note, and every result keeps the version it used. A value changed for one run only is marked on the result and comes back when you run it again.
+
+## Exports
+
+A saved result exports as a PDF report, an Excel workbook with live formulas, CSV tables and a hand-off file for another app. The hand-off file carries minutes and quantities only, never rates or costs.

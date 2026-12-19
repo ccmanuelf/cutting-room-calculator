@@ -9,8 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { number, when } from '@/lib/format'
-import { parseNumber } from '@/lib/lines'
+import { exactNumber, when } from '@/lib/format'
+import { parseNumber } from '@/lib/order'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
 
 const { t } = useI18n()
@@ -19,7 +19,7 @@ const profileId = ref<number | null>(null)
 const view = ref<SettingsView | null>(null)
 const versions = ref<Version[]>([])
 const site = ref<Record<string, number | null>>({})
-const fabrics = ref<Record<string, Record<string, number | null>>>({})
+const fabrics = ref<Record<string, Record<string, number | boolean | null>>>({})
 const removed = ref<string[]>([])
 const newFabric = ref('')
 const added = ref<string[]>([])
@@ -57,9 +57,20 @@ function fabricEntries(fabric: FabricType): [string, SettingEntry][] {
   return Object.entries(fabric).filter(([key]) => key !== 'name') as [string, SettingEntry][]
 }
 
-function shown(value: number | null | undefined, unit: string) {
+function shown(value: number | boolean | null | undefined, unit: string) {
+  if (typeof value === 'boolean')
+    return ''
   const v = toShown(value ?? null, unit, units.value)
   return v === null ? '' : Number(v.toFixed(6))
+}
+
+// Read-only values are shown exact, as the calculation uses them (the Dec 17 review found 0.3627 shown as 0.36).
+function readOnly(entry: SettingEntry) {
+  if (entry.kind === 'bool')
+    return entry.value ? t('settings.on') : t('settings.off')
+  if (entry.value === null || entry.value === undefined)
+    return t('settings.notSet')
+  return exactNumber(Number(toShown(Number(entry.value), entry.unit, units.value)))
 }
 
 function sourceLabel(source: string) {
@@ -161,7 +172,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                     :aria-label="entry.label"
                     @update:model-value="v => site[key] = fromShown(parseNumber(v), entry.unit, units)"
                   />
-                  <span v-else class="tabular-nums">{{ entry.value === null ? t('settings.notSet') : number(Number(shown(entry.value, entry.unit)), 2) }}</span>
+                  <span v-else class="tabular-nums">{{ readOnly(entry) }}</span>
                 </td>
                 <td class="py-2 pl-2 text-muted-foreground">
                   {{ shownUnit(entry.unit) }}
@@ -198,15 +209,25 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
             </div>
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Field v-for="[key, entry] in fabricEntries(fabric)" :key="key" v-slot="{ id }" :label="`${entry.label} (${shownUnit(entry.unit)})`">
+                <label v-if="editable && entry.kind === 'bool'" class="flex min-h-11 items-center gap-2 text-body">
+                  <input
+                    :id="id"
+                    type="checkbox"
+                    class="size-5"
+                    :checked="Boolean(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] : entry.value)"
+                    @change="(fabrics[fabric.name] ??= {})[key] = ($event.target as HTMLInputElement).checked"
+                  >
+                  {{ t('settings.on') }}
+                </label>
                 <Input
-                  v-if="editable"
+                  v-else-if="editable"
                   :id="id"
-                  :model-value="shown(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] : entry.value, entry.unit)"
+                  :model-value="shown(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] as number | null : entry.value as number | null, entry.unit)"
                   inputmode="decimal"
                   :placeholder="t('settings.notSet')"
                   @update:model-value="v => (fabrics[fabric.name] ??= {})[key] = fromShown(parseNumber(v), entry.unit, units)"
                 />
-                <span v-else :id="id" class="tabular-nums">{{ entry.value === null ? t('settings.notSet') : shown(entry.value, entry.unit) }}</span>
+                <span v-else :id="id" class="tabular-nums">{{ readOnly(entry) }}</span>
               </Field>
             </div>
           </section>

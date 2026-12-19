@@ -8,7 +8,14 @@ repo (decided by Manuel, 2026-12-17); every value and formula is unchanged.
 Provenance: 【M】 the owner said it · 【C】 an agent's inference, removable while a draft. In the word-for-word sections,
 the owner's decisions are marked "decided by Manuel" or "Manuel, date" in place of 【M】.
 
-Follows Calculator conventions note v1.1 (`docs/CONVENTIONS.md`, a word-for-word copy).
+Follows Calculator conventions note v1.3 (`docs/CONVENTIONS.md`, the public copy). The settled decisions are in
+`docs/SETTLED.md`; where a line below and a settled decision differ, the settled decision is the later word.
+
+**Dec 19 update (approved by the owner that day, "Approved, start both"):** the approved page look with the math view,
+ratio markers step 1 (mixed markers, a marker request list, keep a style family together, maximum plies per fabric,
+an optional splice allowance), the PowerUser guide with tested worked examples, the report layout, a planning horizon
+of 1 to 5 shifts, and the Dec 17 review's fixes. Ratio markers step 2 (a joint solver that picks size ratios) is not
+part of it.
 
 ## Problem
 
@@ -40,9 +47,11 @@ costs; Admin also manages accounts. Solo mode has no sign-in and the one person 
 
 ### S1 — Plan an order with known markers
 Given a site profile and order lines with pieces per marker and marker length, when a Creator runs the plan, then the
-result shows the cut plan by fabric and color, fabric yards and rolls, minutes by activity, days of cutting with the
-resource that sets them, capacity in pieces and plies per week and per hour, and the crew needed for the horizon; the
-result is saved with the settings version it used.
+answer shows cutting hours first and shifts second, with the resource that sets them, as the person types; then the
+cut plan by fabric and color with its marker list, fabric yards and rolls, minutes by activity, capacity in pieces and
+plies per week and per hour, and, past the planning horizon (1 to 5 shifts), how much longer the order takes with the
+same crew. The crew is fixed; the page never suggests a different crew size. A saved result keeps the settings version
+it used.
 
 ### S2 — Quote an order with no marker yet (estimate mode)
 Given order lines with yards per piece and no marker, when a Creator runs the plan, then the app searches bites and
@@ -65,10 +74,21 @@ cannot change any setting, not even for one run; only the run choices.
 Given a saved result, when anyone exports it, then CSV, XLSX and PDF carry the same numbers as the screen (cost only for
 configurators), and the JSON hand-off file carries minutes and quantities only, never a rate or cost.
 
+### S6b — Sizes on one marker (ratio markers, step 1)
+Given lines of one fabric and color that name the same shared marker, one of them giving its length, when a Creator
+runs the plan, then they are cut from one marker whose repeats are the largest any of its lines needs, the other
+lines come out with some pieces over, and the marker list shows that marker once with its sizes, sets, copies, color
+and plies.
+
+### S6c — Read the math
+Given any answer, when anyone opens See the math, then every number on the page is shown as a named formula with
+parentheses around every group and a line with this order's numbers in it, and each line lands on the number shown.
+
 ### S7 — Errors
 - A missing required input stops the run with a message that names it; it is never read as 0.
 - A piece longer than the table is named, and the run stops.
 - Hours per week above the legal maximum for the plan year is refused.
+- A planning horizon outside 1 to 5 whole shifts is refused (the Dec 17 review found 0 was accepted).
 - A wrong password is refused; a deactivated person is signed out; the last Admin cannot be removed.
 - Five wrong passwords for one user name in 15 minutes make that name wait the rest of the 15 minutes.
 - A value that is not a number, or text over 120 characters, is named by row and field; it never stops the server.
@@ -81,8 +101,8 @@ configurators), and the JSON hand-off file carries minutes and quantities only, 
 
 From the approved spec's *Limits* (【M】): the calculator gives realistic estimates from configurable rates. It does
 not make markers (it counts the time to nest a new marker when that option is on), treat relaxation as labor (relaxation
-hours count against table hours), queue the plotter, handle shade, defects or splicing (end allowance is the only waste
-lever), schedule the shop floor, or serve as the costing system of record. It holds no company names, real rates or real
+hours count against table hours), queue the plotter, handle shade or defects (end allowance, and since Dec 19 an optional splice allowance per fabric,
+are the waste levers), schedule the shop floor, or serve as the costing system of record. It holds no company names, real rates or real
 orders: sites and items are generic, sample orders are made up, and rates are flat round placeholders ($12 an hour,
 $1.00 a yard) that a configurator replaces.
 
@@ -109,7 +129,7 @@ $1.00 a yard) that a configurator replaces.
 
 | ID | Criterion (observable) | Verified by |
 |---|---|---|
-| AC1 | The worked example's made-up order gives 644.4 yd, 5 rolls, 483.94 crew min, 0.63 of a day, 43,800 pieces or 730 plies per week at 46 h (38,087 or 635 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide_examples.py`, `frontend/tests/e2e/calculator.spec.ts` |
+| AC1 | The worked example's made-up order gives 644.44 yd, 5 rolls, 483.94 crew min, 5.04 cutting hours (0.63 of an 8-hour shift), 43,800 pieces or 730 plies per week at 46 h (38,087 or 635 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide.py`, `frontend/tests/e2e/calculator.spec.ts` |
 | AC2 | The private check, on a real order kept outside the repo, at a 40 h week as a one-run setting with end allowance and plotter handling at 0, matches every time and cost line to the cent | `scripts/private_check.py`, run against the private folder (never committed) |
 | AC3 | With overproduction off, every line's pieces cut equal its quantity, or the result says no exact plan fits | `test_engine_layplan.py::test_every_line_cuts_exactly_without_overproduction` |
 | AC4 | No spread holds two colors or two fabric types; a line that does not allow grouping gets its own spreads | `test_no_spread_mixes_colors_or_fabric_types`, `test_a_line_that_does_not_allow_grouping_gets_its_own_spreads` |
@@ -123,6 +143,12 @@ $1.00 a yard) that a configurator replaces.
 | AC12 | Solo mode runs without sign-in as Admin; team mode signs everyone in with the four roles | `test_solo_mode_needs_no_sign_in_and_is_admin`, `test_team_mode_asks_everyone_to_sign_in`, `test_only_an_admin_manages_accounts` |
 | AC13 | The page calls exactly the routes the backend has, and the backend has no route the page does not call | `test_app.py::test_the_app_has_exactly_the_routes_the_page_calls`, `frontend/tests/unit/api.test.ts` |
 | AC14 | The last inputs used are kept per person for the next run | `test_api_team.py::test_last_inputs_are_kept_per_person` |
+| AC16 | Lines that share a marker are cut from one marker: its repeats are the largest its lines need, one line gives the length, markers are shared only inside one fabric type and color, and the marker list shows it once | `test_engine_markers.py` |
+| AC17 | The splice allowance is off by default; when on, each roll joint adds one marker's sets | `test_engine_markers.py::test_the_splice_allowance_is_off_by_default`, `::test_the_splice_allowance_adds_one_marker_of_sets_at_each_roll_join` |
+| AC18 | Every formula in the math view lands on the number the page shows, in English and Spanish, yards and meters | `test_mathview.py` |
+| AC19 | Every worked example in the User Guide gives the guide's numbers through the app, in both languages, and an altered example fails | `test_guide.py` |
+| AC20 | Run again repeats a run's one-run changes; the horizon takes only 1 to 5 whole shifts; the settings a run used show exactly, never rounded | `test_api.py::test_run_again_keeps_the_one_run_changes`, `::test_the_planning_horizon_takes_only_1_to_5_whole_shifts`, `::test_the_settings_a_run_used_are_exact_not_rounded`, `frontend/tests/unit/units-format.test.ts` |
+| AC21 | The PDF report opens with a cover of one-line answers linked to stand-alone sections (hours and capacity, lay plan and marker list, materials, and cost for PowerUser and Admin) and ends with an appendix of full tables; the XLSX has the same structure with live formulas | `test_api.py::test_pdf_export_is_the_report`, `::test_xlsx_export_has_the_report_sheets_and_live_math`, `test_report_kit.py` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation
@@ -137,6 +163,7 @@ Capacity shows in the result's headline, its capacity table, the PDF and the han
 | Lay plan notes, sample 1: 220 pieces at 0.45 yd, 9 yd table, no end allowance | 11 plies × 20 pieces on a 9.0 yd lay, 220 cut | exact | approved spec; inputs worked back from its stated answer |
 | Sample 3, Item 3 alone: 150 pieces at 0.40 yd, 20 yd table, 20 plies max | 15 plies × 10 pieces on 4.0 yd | exact | approved spec; inputs worked back |
 | Sample 3, Item 2 alone: 200 pieces at 0.45 yd | 20 plies × 10 pieces on 4.5 yd | exact | approved spec; inputs worked back |
+| Mixed marker, made up: 100 pieces of size S at 2 per marker and 120 of size M at 3 per marker, one 6 yd marker named M1 | 50 repeats, 2 spreads of 25 plies, size M cuts 150, 302.78 yd | exact, at the shown decimals | the guide's second worked example, by the formulas above |
 | Lay plan notes, sample 2 (1,500 pieces in 3 spreads of 20 plies) | left out: the spec gives no inputs, and none work back exactly | — | 【M】 2026-12-16: "Use what is available" |
 | Sample 3, Items 1, 4, 5 and 6 | left out: their inputs do not work back exactly from the stated plans | — | as above |
 | Private reference order | every time and cost line of its reference | exact, to the cent | private folder, outside the repo |
@@ -157,9 +184,9 @@ live connection to a core app beyond the JSON hand-off file.
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.1.
+Follows Calculator conventions note v1.3.
 Delivery rung: 1 user space, no admin (a local backend and the page in a browser).
-Licence: none added in this build; the owner adds it.
+Licence: MIT (decided by Manuel, 2026-12-16).
 Interface language: English and Spanish on the page; US spelling.
 Platforms: tried on Linux (Python 3.13, Node 22). The browser tests are written for Chromium and wait for a run on the owner's Mac.
 Web interface: follows the visual standard, from the personal-project web starter.
@@ -424,3 +451,7 @@ Nothing public was found for drilling, racking, bundling per stack, or cutting t
 
 Approved on 2026-12-16 by the owner's recorded approval of the build. Changes after approval: none to the calculation;
 D1 to D5 above were this build's questions for the owner, all answered on 2026-12-17.
+
+The Dec 19 update (see the top of this file) was approved by the owner on 2026-12-19: "Approved, start both". It
+adds scenarios S6b and S6c, criteria AC16 to AC21 and the mixed-marker known answer; the calculation reference
+below the update is unchanged apart from what `docs/SETTLED.md` records.

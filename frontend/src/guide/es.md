@@ -1,0 +1,105 @@
+## Para quién es esta guía
+
+Esta guía es para el PowerUser y el Admin, quienes preparan la calculadora para los demás. Cada valor que usa un cálculo está en Configuración, en un perfil del sitio, y ahí se puede cambiar. Creador y Lector ven los mismos valores, solo para leer; las tarifas y los costos quedan ocultos para ellos.
+
+Los métodos siguen la práctica publicada de salas de corte y se compararon con estudios y ejemplos publicados. Cada valor predeterminado es un punto de partida: cámbielo para que se ajuste a sus mesas, su cuadrilla y sus tiempos. Un valor marcado como estimado es una cifra inicial hasta que alguien lo tome con cronómetro en su sala.
+
+## Empiece con la orden de muestra
+
+La primera visita abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; Deshacer sigue a cada borrado durante cinco segundos.
+
+## Capture una orden
+
+Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea.
+
+## Lea la respuesta
+
+La respuesta son las horas de corte que toma esta orden con su cuadrilla tal como está. El tamaño de la cuadrilla es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla, los plotters, o las mesas cuando el reposo está encendido.
+
+## El plan de tendidos, con sus trazos
+
+Cada trazo se repite hasta cortar todas las piezas: repeticiones del trazo = redondeo hacia arriba de ((cantidad) ÷ (piezas por trazo)). Las repeticiones se reparten en tan pocos tendidos como permiten las capas máximas de la tela: tendidos = redondeo hacia arriba de ((repeticiones del trazo) ÷ (capas máximas)), y capas por tendido = redondeo hacia arriba de ((repeticiones del trazo) ÷ (tendidos)). Cada tendido es un poco más largo que su trazo: largo del tendido = (largo del trazo) + (((2 extremos) × (margen por extremo)) ÷ (36 in por yd)). Tela = (capas en total) × (largo del tendido), y rollos = redondeo hacia arriba de ((tela) ÷ (largo del rollo)), por tela y color.
+
+```example
+Línea 1, Artículo: Product 1
+Línea 1, Talla: M
+Línea 1, Color: Navy
+Línea 1, Tipo de tela: Body
+Línea 1, Cantidad: 4800
+Línea 1, Piezas por trazo: 60
+Línea 1, Largo del trazo: 8
+Línea 1, Perímetro por pieza: 72
+Capas máximas para esta corrida: 40
+=> Repeticiones del trazo, línea 1: 80
+=> Tendidos, trazo 1: 2
+=> Capas por tendido, trazo 1: 40
+=> Largo del tendido, yd, trazo 1: 8.055556
+=> Tela, yd, trazo 1: 644.44
+=> Rollos, Body · Navy: 5
+=> Minutos de la cuadrilla: 483.9413
+=> Horas de corte: 5.04 h
+=> Piezas por semana: 43800
+```
+
+## Tallas en un mismo trazo
+
+Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. La lista de trazos muestra cada trazo con sus tallas, juegos, copias, color y capas.
+
+Con el margen de empalme encendido para una tela, cada unión de rollos cuesta las piezas de un trazo, así que el plan las agrega: uniones de rollo = (rollos que pide el trazo antes del margen) − (1).
+
+```example
+Línea 1, Artículo: Product 3
+Línea 1, Talla: S
+Línea 1, Color: Navy
+Línea 1, Tipo de tela: Body
+Línea 1, Cantidad: 100
+Línea 1, Piezas por trazo: 2
+Línea 1, Largo del trazo: 6
+Línea 1, Perímetro por pieza: 60
+Línea 1, Trazo compartido: M1
+Línea 2, Artículo: Product 3
+Línea 2, Talla: M
+Línea 2, Color: Navy
+Línea 2, Tipo de tela: Body
+Línea 2, Cantidad: 120
+Línea 2, Piezas por trazo: 3
+Línea 2, Perímetro por pieza: 64
+Línea 2, Trazo compartido: M1
+=> Repeticiones del trazo, trazo 1: 50
+=> Tendidos, trazo 1: 2
+=> Capas por tendido, trazo 1: 25
+=> Piezas cortadas, línea 2, trazo 1: 150
+=> Tela, yd, trazo 1: 302.78
+```
+
+## Estime antes de que existan los trazos
+
+Para una cotización, dé la tela por pieza en lugar de un trazo. La calculadora busca un plan de tendidos que quepa en la mesa y en las capas máximas de la tela, con los menos tendidos que encuentra; si dos planes empatan en tendidos, prefiere más capas por tendido, o tendidos más cortos si elige eso, y prefiere 16 capas o más donde los tendidos lo permiten. Con Mantener junta la familia de estilos encendido, un tendido lleva un solo estilo. El largo del trazo es entonces (piezas por capa) × (tela por pieza).
+
+```example
+Línea 1, Artículo: Product 2
+Línea 1, Color: Navy
+Línea 1, Tipo de tela: Body
+Línea 1, Cantidad: 220
+Línea 1, Tela por pieza: 0.45
+Línea 1, Perímetro por pieza: 60
+=> Largo del trazo, yd, trazo 1: 4.5
+=> Piezas cortadas, línea 1: 220
+=> Tela, yd, trazo 1: 100.22
+```
+
+## Minutos y horas de corte
+
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. Los minutos de la cuadrilla suman tendido, carga de rollo, corte, manejo y manejo del plotter. Turnos de cuadrilla = ((minutos de la cuadrilla) ÷ (60)) ÷ ((turno) × (cuadrilla) × (eficiencia)); los turnos de plotter se calculan igual con la impresión. Horas de corte = (el mayor de los dos) × (turno).
+
+## Capacidad y costo
+
+Piezas por semana = ((piezas cortadas) × ((horas por semana) ÷ (turno))) ÷ (turnos necesarios): lo que la sala corta en una semana con la mezcla de esta orden. PowerUser y Admin también ven el costo: los minutos de cada actividad ÷ 60 × su tarifa, más el papel de trazo, y luego costo por pieza = (costo de la orden) ÷ (piezas cortadas).
+
+## Configuración para PowerUser y Admin
+
+Las capas máximas se fijan por tipo de tela: 32 para tela y 8 para vinil o tapicería de forma predeterminada, de 1 hasta 500. El margen de empalme está apagado de forma predeterminada. Cada cambio guardado crea una nueva versión de la configuración, que queda en el historial con su nota, y cada resultado conserva la versión que usó. Un valor cambiado solo para una corrida queda marcado en el resultado y regresa cuando la vuelve a calcular.
+
+## Exportaciones
+
+Un resultado guardado se exporta como reporte PDF, libro de Excel con fórmulas vivas, tablas CSV y un archivo de entrega para otra aplicación. El archivo de entrega lleva solo minutos y cantidades, nunca tarifas ni costos.

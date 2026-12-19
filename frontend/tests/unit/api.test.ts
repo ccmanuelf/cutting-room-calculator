@@ -9,13 +9,13 @@ import routes from '@/api-routes.json'
 
 const source = readFileSync(fileURLToPath(new URL('../../src/api.ts', import.meta.url)), 'utf8')
 
-// Turns each call in api.ts into [method, path], with ${...} parts written as {name}.
+// Turns each call in api.ts into [method, path], with ${...} parts written as {name} and the query left off.
 function calls(): string[][] {
   const out: string[][] = []
   for (const match of source.matchAll(/send<.+?>\('(\w+)', [`'](\/api[^`']*)[`']/g))
-    out.push([match[1], match[2].replace(/\$\{[^}]+\}/g, '{}')])
+    out.push([match[1], match[2].replace(/\?.*$/, '').replace(/\$\{[^}]+\}/g, '{}')])
   for (const match of source.matchAll(/fetch\(`(\/api[^`]*)`/g))
-    out.push(['GET', match[1].replace(/\$\{[^}]+\}/g, '{}')])
+    out.push(['GET', match[1].replace(/\?.*$/, '').replace(/\$\{[^}]+\}/g, '{}')])
   return out
 }
 

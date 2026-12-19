@@ -1,58 +1,106 @@
 <script setup lang="ts">
-import type { Profile, Result, RunChoices, SettingsView } from '@/api'
-import type { EditLine, Fill } from '@/lib/lines'
-import { PlusIcon, Trash2Icon } from '@lucide/vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import type { Lang, Profile, Result, RunBody, RunChoices, SettingsView } from '@/api'
+import type { FieldKey, Line, Mode, OneRun, Problem } from '@/lib/order'
+import { IconClipboardText, IconDeviceFloppy, IconEraser, IconSettings, IconX } from '@tabler/icons-vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import Field from '@/components/shared/Field.vue'
+import GuideSwitch from '@/components/calc/GuideSwitch.vue'
+import SampleNote from '@/components/calc/SampleNote.vue'
+import ExportLinks from '@/components/cutting/ExportLinks.vue'
+import Flow from '@/components/cutting/Flow.vue'
+import LayPlan from '@/components/cutting/LayPlan.vue'
+import MarkerList from '@/components/cutting/MarkerList.vue'
+import MathView from '@/components/cutting/MathView.vue'
+import Meters from '@/components/cutting/Meters.vue'
+import Minutes from '@/components/cutting/Minutes.vue'
+import OrderPanel from '@/components/cutting/OrderPanel.vue'
+import PlanAnswer from '@/components/cutting/PlanAnswer.vue'
+import SettingsUsed from '@/components/cutting/SettingsUsed.vue'
+import Tiles from '@/components/cutting/Tiles.vue'
 import { api } from '@/api'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { blankLine, DEFAULT_CHOICES, fromSaved, parseNumber, toSend } from '@/lib/lines'
+import { useGuide } from '@/composables/useGuide'
+import { useUndoNote } from '@/composables/useUndoNote'
+import { number } from '@/lib/format'
+import { blankLine, checkLine, copyLine, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { session } from '@/lib/session'
-import { fromShown, shownUnit, toShown, units } from '@/lib/units'
-import ResultView from '@/screens/ResultView.vue'
+import { fromShown, toShown, units } from '@/lib/units'
 
+/** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
+export interface Fill {
+  name: string
+  lines: RunBody['lines']
+  choices: Partial<RunChoices>
+  profile_id?: number
+  one_run?: OneRun
+}
+
+// The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
+// types; nothing is saved until they press Save. A new person meets the published sample order with the guide on.
+// A line that is not complete yet is left out of the count, and the answer says "at least" until it is.
 const props = defineProps<{ fill: Fill | null }>()
 const emit = defineEmits<{ filled: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const guide = useGuide('cutting-room-calculator')
+const undoNote = useUndoNote()
+const MATH_ID = 'p-math'
+
 const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const settings = ref<SettingsView | null>(null)
 const name = ref('')
-const lines = ref<EditLine[]>([])
-const choices = ref<RunChoices>({ ...DEFAULT_CHOICES })
-const oneRunSite = ref<Record<string, number | null>>({})
-// One-run fabric changes come only from a guide example; the line under the run choices shows them.
-const oneRunFabrics = ref<Record<string, Record<string, number | null>>>({})
-const result = ref<Result | null>(null)
-const error = ref('')
-const busy = ref(false)
+const lines = ref<Line[]>([blankLine()])
+const mode = ref<Mode>('known')
+const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
+const sample = ref(false)
+const oneRunSite = reactive<Record<string, string>>({})
+const oneRunFabrics = reactive<Record<string, Record<string, string | boolean>>>({})
+const oneRunPick = ref('')
+
+const view = ref<Result | null>(null)
+const problem = ref('')
+const saving = ref(false)
+const savedId = ref<number | null>(null)
 
 const configurator = computed(() => !!session.value?.configurator)
 const canRun = computed(() => !!session.value?.can_run)
-const fabricNames = computed(() => settings.value?.fabric_types.map(f => f.name) ?? [])
-const fabricChangesText = computed(() => Object.entries(oneRunFabrics.value)
-  .flatMap(([fabric, changes]) => Object.entries(changes).map(([key, value]) => `${fabric}: ${key} ${value}`)).join(', '))
-const siteSettings = computed(() => Object.entries(settings.value?.settings ?? {}))
+const fabrics = computed(() => settings.value?.fabric_types.map(f => f.name) ?? [])
+const markerMaking = computed(() => Number(settings.value?.settings.marker_making_min?.value ?? 0) > 0 || 'marker_making_min' in oneRunSite)
+const toStored = (v: number, unit: string) => fromShown(v, unit, units.value) as number
+const toShownUnit = (v: number, unit: string) => toShown(v, unit, units.value) as number
 
+// ------------------------------------------------------------------ opening
 async function loadSettings() {
   settings.value = profileId.value ? await api.settings(profileId.value) : null
-  oneRunSite.value = {}
 }
 
-function applyInputs(inputs: Partial<Fill>) {
-  oneRunFabrics.value = inputs.one_run?.fabric_types ?? {}
-  if (inputs.profile_id && profiles.value.some(p => p.id === inputs.profile_id))
-    profileId.value = inputs.profile_id
-  name.value = inputs.name ?? ''
-  lines.value = (inputs.lines ?? []).map(fromSaved)
-  choices.value = { ...DEFAULT_CHOICES, ...(inputs.choices ?? {}) }
-  if (!lines.value.length)
-    lines.value = [blankLine(fabricNames.value[0])]
+function apply(fill: Partial<Fill>, isSample = false) {
+  if (fill.profile_id && profiles.value.some(p => p.id === fill.profile_id))
+    profileId.value = fill.profile_id
+  name.value = fill.name ?? ''
+  const saved = fill.lines ?? []
+  mode.value = modeOf(saved)
+  lines.value = saved.length ? saved.map(l => fromSaved(l, toShownUnit)) : [blankLine()]
+  const c = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
+  Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? c.horizon_days ?? 1 })
+  sample.value = isSample || !!c.sample
+  for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
+  for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
+  // The Dec 17 review found "Run again" dropped the one-run changes; they come back with the inputs now.
+  for (const [key, value] of Object.entries(fill.one_run?.site ?? {}))
+    oneRunSite[key] = value === null ? '' : String(toShownUnit(Number(value), settings.value?.settings[key]?.unit ?? ''))
+  for (const [fabric, changes] of Object.entries(fill.one_run?.fabric_types ?? {}))
+    oneRunFabrics[fabric] = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v ?? '')]))
+}
+
+async function loadSample(remember = true) {
+  const saved = snapshot()
+  const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
+  apply(await api.sample(), true)
+  name.value = t('cut.sample.name')
+  if (remember && hadOwn)
+    undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
 
 onMounted(async () => {
@@ -60,285 +108,476 @@ onMounted(async () => {
   profileId.value = profiles.value[0]?.id ?? null
   await loadSettings()
   if (props.fill) {
-    applyInputs(props.fill)
+    apply(props.fill)
     emit('filled')
+    return
   }
-  else {
-    applyInputs(await api.lastInputs())
-  }
+  const last = canRun.value ? await api.lastInputs() : {}
+  if (last.lines?.length)
+    apply(last as Fill)
+  else
+    await loadSample(false)
 })
 
 watch(profileId, loadSettings)
-watch(() => props.fill, (inputs) => {
-  if (inputs) {
-    applyInputs(inputs)
+watch(() => props.fill, (fill) => {
+  if (fill) {
+    apply(fill)
     emit('filled')
   }
 })
-
-// Lengths are kept in yards and inches; these show and take them in the chosen system.
-function shown(value: number | null, stored: string) {
-  const v = toShown(value, stored, units.value)
-  return v === null ? '' : Number(v.toFixed(6))
-}
-function take(line: EditLine, field: 'marker_length_yd' | 'yd_per_piece' | 'perimeter_in', stored: string, text: string | number) {
-  line[field] = fromShown(parseNumber(text), stored, units.value)
-}
-function takeWhole(line: EditLine, field: 'quantity' | 'pieces_per_marker' | 'panels' | 'drill_holes' | 'overproduction_pct', text: string | number) {
-  line[field] = parseNumber(text)
-}
-
-function addLine() {
-  lines.value.push(blankLine(fabricNames.value[0]))
-}
-function removeLine(key: number) {
-  lines.value = lines.value.filter(line => line.key !== key)
-}
-
-async function run() {
-  if (!profileId.value)
-    return
-  error.value = ''
-  busy.value = true
-  try {
-    const site = Object.fromEntries(Object.entries(oneRunSite.value).filter(([key, value]) =>
-      value !== settings.value?.settings[key]?.value))
-    result.value = await api.run({
-      profile_id: profileId.value,
-      name: name.value,
-      lines: toSend(lines.value, configurator.value),
-      choices: choices.value,
-      ...(configurator.value && (Object.keys(site).length || Object.keys(oneRunFabrics.value).length)
-        ? { one_run: { site, fabric_types: oneRunFabrics.value } }
-        : {}),
-    })
-    toast.success(t('plan.saved', { id: result.value.id }))
+// Lengths are typed in the chosen system: switching converts what is in the fields, so nothing changes size.
+watch(units, (now, before) => {
+  for (const line of lines.value) {
+    for (const f of FIELDS[mode.value]) {
+      const v = readNumber(line.values[f.key])
+      if (f.unit && v !== null && !Number.isNaN(v))
+        line.values[f.key] = String(Number((toShown(fromShown(v, f.unit, before) as number, f.unit, now) as number).toFixed(6)))
+    }
   }
-  catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+})
+
+// ------------------------------------------------------------------ checking the order
+const problems = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
+  lines.value.map(l => [l.id, checkLine(l, mode.value, lines.value, fabrics.value, configurator.value)]),
+))
+const complete = (l: Line) => Object.keys(problems.value[l.id] ?? {}).length === 0
+const counted = computed(() => lines.value.filter(l => !isBlank(l) && complete(l)))
+const partialLines = computed(() => lines.value.map((l, i) => (!isBlank(l) && !complete(l) ? i + 1 : 0)).filter(Boolean))
+const allBlank = computed(() => lines.value.every(isBlank))
+
+function oneRun(): OneRun | undefined {
+  if (!configurator.value)
+    return undefined
+  const site = Object.fromEntries(Object.entries(oneRunSite).filter(([, v]) => v.trim() !== '').map(([k, v]) => [
+    k,
+    toStored(readNumber(v) as number, settings.value?.settings[k]?.unit ?? ''),
+  ]))
+  const fab = Object.fromEntries(Object.entries(oneRunFabrics).map(([f, changes]) => [f, Object.fromEntries(Object.entries(changes)
+    .filter(([, v]) => v !== '').map(([k, v]) => [k, typeof v === 'boolean' ? v : toStored(readNumber(v) as number, fabricUnit(f, k))]))]))
+  return Object.keys(site).length || Object.keys(fab).length ? { site, fabric_types: fab } : undefined
+}
+function fabricUnit(fabric: string, key: string) {
+  const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
+  return typeof entry === 'object' ? entry.unit : ''
+}
+function body(only: Line[]): RunBody {
+  return {
+    profile_id: profileId.value!,
+    name: name.value,
+    lines: only.map(l => toSend(l, mode.value, toStored, configurator.value)),
+    choices: { ...choices, sample: sample.value },
+    one_run: oneRun(),
+  }
+}
+
+// ------------------------------------------------------------------ the live answer
+let timer: ReturnType<typeof setTimeout> | undefined
+let asked = 0
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId], () => {
+  savedId.value = null
+  clearTimeout(timer)
+  if (!canRun.value || !profileId.value || !counted.value.length) {
+    asked++
+    view.value = null
+    problem.value = ''
+    return
+  }
+  timer = setTimeout(refresh, 250)
+}, { deep: true })
+onBeforeUnmount(() => clearTimeout(timer))
+
+const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
+async function refresh() {
+  const mine = ++asked
+  try {
+    const answer = await api.preview(body(counted.value), locale.value as Lang, apiUnits())
+    if (mine !== asked)
+      return
+    view.value = answer
+    problem.value = ''
+  }
+  catch (error) {
+    if (mine !== asked)
+      return
+    view.value = null
+    problem.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
+async function save() {
+  if (partialLines.value.length || !counted.value.length)
+    return
+  saving.value = true
+  try {
+    const result = await api.run(body(counted.value), locale.value as Lang, apiUnits())
+    asked++
+    view.value = result
+    savedId.value = result.id
+    toast.success(t('cut.saved', { id: result.id }))
+  }
+  catch (error) {
+    problem.value = error instanceof Error ? error.message : String(error)
   }
   finally {
-    busy.value = false
+    saving.value = false
   }
 }
 
-const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
+// ------------------------------------------------------------------ editing (rules 14, 15, 17)
+function edited() {
+  sample.value = false
+  undoNote.edited()
+}
+function onEdit(id: number, key: FieldKey, value: string) {
+  const line = lines.value.find(l => l.id === id)!
+  line.values[key] = value
+  line.touched[key] = true
+  delete line.pasted[key]
+  edited()
+}
+async function addLine() {
+  lines.value.push(blankLine({ fabric_type: lines.value.at(-1)?.values.fabric_type ?? '' }))
+  edited()
+}
+function copy(id: number) {
+  const at = lines.value.findIndex(l => l.id === id)
+  lines.value.splice(at + 1, 0, copyLine(lines.value[at]))
+  edited()
+}
+function remove(id: number) {
+  const saved = snapshot()
+  const at = lines.value.findIndex(l => l.id === id)
+  lines.value.splice(at, 1)
+  edited()
+  undoNote.show({
+    text: t('cut.order.removed', { n: at + 1 }),
+    undoLabel: t('cut.order.undoRemove', { n: at + 1 }),
+    undo: () => restore(saved),
+    after: () => nextTick(() => document.getElementById('order-h')?.focus()),
+  })
+}
+function onPaste(startId: number, key: FieldKey, rows: { values: Record<string, string | number>, problems: Record<string, { code: string, raw: string }> }[]) {
+  const saved = snapshot()
+  let at = lines.value.findIndex(l => l.id === startId)
+  let flagged = 0
+  for (const row of rows) {
+    if (at >= lines.value.length)
+      lines.value.push(blankLine())
+    const line = lines.value[at]
+    for (const [k, v] of Object.entries(row.values)) {
+      line.values[k as FieldKey] = String(v)
+      line.touched[k as FieldKey] = true
+    }
+    for (const [k, p] of Object.entries(row.problems)) {
+      line.pasted[k as FieldKey] = t(`calc.paste.${p.code}`, { raw: p.raw })
+      flagged++
+    }
+    at++
+  }
+  void key
+  edited()
+  undoNote.show({
+    text: [t('cut.order.pasted', { n: rows.length }, rows.length), flagged ? t('cut.order.pastedFlagged', { n: flagged }, flagged) : ''].filter(Boolean).join(' '),
+    undoLabel: t('cut.order.undoPaste'),
+    undo: () => restore(saved),
+    keepFocus: true,
+    dropOnEdit: true,
+  })
+}
+function onFlag(id: number, flag: 'new_marker' | 'allow_grouping', value: boolean) {
+  lines.value.find(l => l.id === id)!.flags[flag] = value
+  edited()
+}
+function setMode(next: Mode) {
+  if (next !== mode.value) {
+    mode.value = next
+    edited()
+  }
+}
+function setChoice<K extends keyof RunChoices>(key: K, value: RunChoices[K]) {
+  choices[key] = value
+  if (key !== 'horizon_shifts')
+    sample.value = false
+}
+
+const snapshot = () => ({
+  lines: lines.value.map(copyLineKeepId),
+  mode: mode.value,
+  sample: sample.value,
+  name: name.value,
+  choices: { ...choices },
+})
+function copyLineKeepId(l: Line): Line {
+  return { id: l.id, values: { ...l.values }, touched: { ...l.touched }, pasted: { ...l.pasted }, flags: { ...l.flags } }
+}
+function restore(saved: ReturnType<typeof snapshot>) {
+  lines.value = saved.lines
+  mode.value = saved.mode
+  sample.value = saved.sample
+  name.value = saved.name
+  Object.assign(choices, saved.choices)
+}
+
+// Starting one's own order from the sample clears at once (the sample can be loaded back); clearing one's own order
+// asks first, in the bar itself, and "Keep editing" takes the focus.
+function startOwn() {
+  const saved = snapshot()
+  const wasSample = sample.value
+  lines.value = [blankLine()]
+  name.value = ''
+  sample.value = false
+  Object.assign(choices, { ...DEFAULT_CHOICES, horizon_shifts: choices.horizon_shifts })
+  if (!wasSample)
+    undoNote.show({ text: t('cut.order.cleared'), undoLabel: t('cut.order.undoClear'), undo: () => restore(saved), dropOnEdit: true })
+  nextTick(() => document.getElementById(`f-${lines.value[0].id}-item`)?.focus())
+}
+const asking = ref(false)
+const clearButton = ref<HTMLButtonElement | null>(null)
+const keepButton = ref<HTMLButtonElement | null>(null)
+async function askClear() {
+  asking.value = true
+  await nextTick()
+  keepButton.value?.focus()
+}
+async function keepEditing() {
+  asking.value = false
+  await nextTick()
+  clearButton.value?.focus()
+}
+function confirmClear() {
+  asking.value = false
+  startOwn()
+}
+function questionLeft(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
+    asking.value = false
+}
+
+// ------------------------------------------------------------------ the guide (rule 13)
+const next = computed<{ id: number, key: FieldKey } | null>(() => {
+  for (const line of lines.value) {
+    const bad = problems.value[line.id] ?? {}
+    const first = fieldsFor(mode.value, configurator.value).find(f => bad[f.key])
+    if (first)
+      return { id: line.id, key: first.key }
+  }
+  return null
+})
+const hint = computed(() => {
+  if (sample.value)
+    return t('cut.guide.sample')
+  if (next.value)
+    return t(`cut.guide.field.${next.value.key}`)
+  return problem.value ? t('cut.guide.fix') : t('cut.guide.done')
+})
+
+const summary = computed(() => (view.value && !partialLines.value.length
+  ? t('cut.order.summary', { n: number(view.value.output.order.quantity, 0), lines: counted.value.length }, counted.value.length)
+  : ''))
+const emptyText = computed(() => (allBlank.value ? t('cut.answer.empty') : t('cut.answer.incomplete')))
+const emptyDetail = computed(() => {
+  if (allBlank.value || !partialLines.value.length || view.value)
+    return ''
+  const n = partialLines.value[0]
+  const line = lines.value[n - 1]
+  const key = fieldsFor(mode.value, configurator.value).find(f => (problems.value[line.id] ?? {})[f.key])!.key
+  return t('cut.answer.goTo', { n, field: t(`cut.field.${key}`) })
+})
+const sampleSource = computed(() => t('cut.sample.source'))
+
+// ------------------------------------------------------------------ one-run settings (PowerUser and Admin)
+const settingOptions = computed(() => {
+  const s = settings.value
+  if (!s)
+    return []
+  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: e.label }))
+  const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${(e as { label: string }).label}` })))
+  return [...site, ...fab]
+})
+function addOverride() {
+  const pick = oneRunPick.value || settingOptions.value[0]?.value
+  if (!pick)
+    return
+  const [scope, a, b] = pick.split(':')
+  if (scope === 'site') {
+    const e = settings.value!.settings[a]
+    oneRunSite[a] = e.value === null ? '' : String(toShownUnit(Number(e.value), e.unit))
+  }
+  else {
+    const entry = settings.value!.fabric_types.find(f => f.name === a)![b] as { value: number | boolean | null, unit: string }
+    oneRunFabrics[a] ??= {}
+    oneRunFabrics[a][b] = typeof entry.value === 'boolean' ? entry.value : String(entry.value === null ? '' : toShownUnit(entry.value, entry.unit))
+  }
+  oneRunPick.value = ''
+  edited()
+}
+function removeSite(key: string) {
+  delete oneRunSite[key]
+  edited()
+}
+function removeFabric(fabric: string, key: string) {
+  delete oneRunFabrics[fabric][key]
+  if (!Object.keys(oneRunFabrics[fabric]).length)
+    delete oneRunFabrics[fabric]
+  edited()
+}
+const fabricLabel = (fabric: string, key: string) => {
+  const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
+  return `${fabric}: ${typeof entry === 'object' ? entry.label : key}`
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <Card>
-      <CardContent class="flex flex-col gap-4">
-        <p v-if="!canRun" class="text-body text-muted-foreground" data-testid="reader-note">
-          {{ t('plan.readerNote') }}
-        </p>
-        <div class="flex flex-wrap gap-4">
-          <Field v-slot="{ id }" :label="t('plan.profile')">
-            <select :id="id" v-model="profileId" :class="selectClass">
-              <option v-for="p in profiles" :key="p.id" :value="p.id">
-                {{ p.name }}
-              </option>
-            </select>
-          </Field>
-          <Field v-slot="{ id }" :label="t('plan.orderName')" class="min-w-64">
-            <Input :id="id" v-model="name" :placeholder="t('plan.orderNameHint')" />
-          </Field>
-        </div>
+  <div class="crc" :data-guide="guide.isOn.value ? 'on' : 'off'">
+    <div v-if="canRun" class="wrap gbar" :class="{ asking }">
+      <GuideSwitch :on="guide.isOn.value" @toggle="guide.toggle" />
+      <button v-if="sample" type="button" class="obtn" data-testid="start-own" @click="startOwn">
+        <IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}
+      </button>
+      <template v-else>
+        <button type="button" class="obtn" data-testid="load-sample" @click="loadSample()">
+          <IconClipboardText class="ic" aria-hidden="true" />{{ t('cut.order.loadSample') }}
+        </button>
+        <button v-if="!allBlank && !asking" ref="clearButton" type="button" class="obtn" data-testid="clear-order" @click="askClear">
+          <IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.clear') }}
+        </button>
+        <span
+          v-if="asking"
+          class="conf"
+          role="alertdialog"
+          aria-labelledby="clear-q"
+          data-testid="clear-question"
+          @focusout="questionLeft"
+          @keydown.escape="keepEditing"
+        >
+          <span id="clear-q">{{ t('cut.order.clearQuestion', { n: lines.length }, lines.length) }}</span>
+          <button type="button" class="obtn danger" data-testid="clear-yes" @click="confirmClear">{{ t('cut.order.clear') }}</button>
+          <button ref="keepButton" type="button" class="obtn" data-testid="clear-keep" @click="keepEditing">{{ t('cut.order.keepEditing') }}</button>
+        </span>
+      </template>
+      <label class="pick">
+        <span>{{ t('cut.order.profile') }}</span>
+        <select v-model="profileId" data-testid="profile">
+          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </label>
+    </div>
 
-        <!-- relative: the hidden column label is positioned, and without it escapes the scroll box and widens the page. -->
-        <div class="relative overflow-x-auto">
-          <table class="w-full border-collapse text-body" data-testid="order-lines">
-            <caption class="pb-2 text-left text-heading-compact">
-              {{ t('plan.lines') }}
-            </caption>
-            <thead>
-              <tr class="text-left text-muted-foreground">
-                <th class="p-1">
-                  {{ t('line.item') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.size') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.color') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.fabricType') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.quantity') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.piecesPerMarker') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.markerLength', { unit: shownUnit('yd') }) }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.perPiece', { unit: shownUnit('yd') }) }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.perimeter', { unit: shownUnit('in') }) }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.panels') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.drillHoles') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.newMarker') }}
-                </th>
-                <th class="p-1">
-                  {{ t('line.allowGrouping') }}
-                </th>
-                <th v-if="configurator" class="p-1">
-                  {{ t('line.overproduction') }}
-                </th>
-                <th class="p-1">
-                  <span class="sr-only">{{ t('plan.removeLine') }}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(line, index) in lines" :key="line.key">
-                <td class="p-1">
-                  <Input v-model="line.item" :aria-label="t('line.rowField', { row: index + 1, field: t('line.item') })" class="min-w-28" />
-                </td>
-                <td class="p-1">
-                  <Input v-model="line.size" :aria-label="t('line.rowField', { row: index + 1, field: t('line.size') })" class="w-16" />
-                </td>
-                <td class="p-1">
-                  <Input v-model="line.color" :aria-label="t('line.rowField', { row: index + 1, field: t('line.color') })" class="min-w-20" />
-                </td>
-                <td class="p-1">
-                  <select v-model="line.fabric_type" :class="selectClass" :aria-label="t('line.rowField', { row: index + 1, field: t('line.fabricType') })">
-                    <option v-for="f in fabricNames" :key="f" :value="f">
-                      {{ f }}
-                    </option>
+    <p v-if="!canRun" class="wrap reader" data-testid="reader-note">{{ t('cut.readerNote') }}</p>
+
+    <template v-else>
+      <div class="wrap top">
+        <div style="grid-area:ans">
+          <PlanAnswer :view="view" :partial-lines="partialLines" :empty="emptyText" :empty-detail="emptyDetail" :math-id="MATH_ID">
+            <template #note><SampleNote :sample="sample" :source="sampleSource" /></template>
+            <template #actions>
+              <button v-if="view" type="button" class="obtn" :disabled="saving || partialLines.length > 0" data-testid="save" @click="save">
+                <IconDeviceFloppy class="ic" aria-hidden="true" />{{ t('cut.save') }}
+              </button>
+              <ExportLinks v-if="savedId !== null" :id="savedId" />
+            </template>
+          </PlanAnswer>
+          <p v-if="problem" role="alert" class="problem" data-testid="problem">{{ problem }}</p>
+        </div>
+        <OrderPanel
+          :lines="lines"
+          :mode="mode"
+          :fabrics="fabrics"
+          :problems="problems"
+          :configurator="configurator"
+          :marker-making="markerMaking"
+          :next="next"
+          :guide="guide.isOn.value"
+          :hint="hint"
+          :summary="summary"
+          :ticketing="choices.ticketing"
+          :horizon="choices.horizon_shifts"
+          :keep-styles="choices.keep_styles_together"
+          :optimize="choices.optimize"
+          :over-allowed="choices.overproduction_allowed"
+          @edit="onEdit"
+          @flag="onFlag"
+          @add="addLine"
+          @copy="copy"
+          @remove="remove"
+          @paste="onPaste"
+          @mode="setMode"
+          @ticketing="v => setChoice('ticketing', v)"
+          @horizon="v => setChoice('horizon_shifts', v)"
+          @keep-styles="v => setChoice('keep_styles_together', v)"
+          @optimize="v => setChoice('optimize', v)"
+          @over-allowed="v => setChoice('overproduction_allowed', v)"
+        >
+          <template #note>
+            <fieldset v-if="configurator" class="one" data-testid="one-run">
+              <legend class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('cut.oneRun.title') }}</legend>
+              <p class="legend">{{ t('cut.oneRun.lead') }}</p>
+              <div v-for="(value, key) in oneRunSite" :key="`s-${key}`" class="orow">
+                <div class="f">
+                  <label :for="`one-${key}`">{{ settings?.settings[key]?.label }}</label>
+                  <input :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="edited">
+                </div>
+                <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: settings?.settings[key]?.label })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
+              </div>
+              <template v-for="(changes, fabric) in oneRunFabrics" :key="`f-${fabric}`">
+                <div v-for="(value, key) in changes" :key="`${fabric}-${key}`" class="orow">
+                  <div class="f">
+                    <label :for="`one-${fabric}-${key}`">{{ fabricLabel(String(fabric), String(key)) }}</label>
+                    <input v-if="typeof value === 'boolean'" :id="`one-${fabric}-${key}`" v-model="changes[key]" type="checkbox" class="box" @change="edited">
+                    <input v-else :id="`one-${fabric}-${key}`" v-model="changes[key]" inputmode="decimal" @input="edited">
+                  </div>
+                  <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: fabricLabel(String(fabric), String(key)) })" @click="removeFabric(String(fabric), String(key))"><IconX class="ic" aria-hidden="true" /></button>
+                </div>
+              </template>
+              <div class="orow">
+                <div class="f">
+                  <label for="one-pick">{{ t('cut.oneRun.pick') }}</label>
+                  <select id="one-pick" v-model="oneRunPick">
+                    <option v-for="o in settingOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
                   </select>
-                </td>
-                <td class="p-1">
-                  <Input :model-value="line.quantity ?? ''" inputmode="numeric" class="w-20" :aria-label="t('line.rowField', { row: index + 1, field: t('line.quantity') })" @update:model-value="v => takeWhole(line, 'quantity', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="line.pieces_per_marker ?? ''" inputmode="numeric" class="w-16" :aria-label="t('line.rowField', { row: index + 1, field: t('line.piecesPerMarker') })" @update:model-value="v => takeWhole(line, 'pieces_per_marker', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="shown(line.marker_length_yd, 'yd')" inputmode="decimal" class="w-20" :aria-label="t('line.rowField', { row: index + 1, field: t('line.markerLength', { unit: shownUnit('yd') }) })" @update:model-value="v => take(line, 'marker_length_yd', 'yd', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="shown(line.yd_per_piece, 'yd')" inputmode="decimal" class="w-20" :aria-label="t('line.rowField', { row: index + 1, field: t('line.perPiece', { unit: shownUnit('yd') }) })" @update:model-value="v => take(line, 'yd_per_piece', 'yd', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="shown(line.perimeter_in, 'in')" inputmode="decimal" class="w-20" :aria-label="t('line.rowField', { row: index + 1, field: t('line.perimeter', { unit: shownUnit('in') }) })" @update:model-value="v => take(line, 'perimeter_in', 'in', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="line.panels ?? ''" inputmode="numeric" class="w-14" :aria-label="t('line.rowField', { row: index + 1, field: t('line.panels') })" @update:model-value="v => takeWhole(line, 'panels', v)" />
-                </td>
-                <td class="p-1">
-                  <Input :model-value="line.drill_holes ?? ''" inputmode="numeric" class="w-14" :aria-label="t('line.rowField', { row: index + 1, field: t('line.drillHoles') })" @update:model-value="v => takeWhole(line, 'drill_holes', v)" />
-                </td>
-                <td class="p-1 text-center">
-                  <input v-model="line.new_marker" type="checkbox" class="size-4" :aria-label="t('line.rowField', { row: index + 1, field: t('line.newMarker') })">
-                </td>
-                <td class="p-1 text-center">
-                  <input v-model="line.allow_grouping" type="checkbox" class="size-4" :aria-label="t('line.rowField', { row: index + 1, field: t('line.allowGrouping') })">
-                </td>
-                <td v-if="configurator" class="p-1">
-                  <Input :model-value="line.overproduction_pct ?? ''" inputmode="decimal" class="w-16" :placeholder="t('line.fromFabric')" :aria-label="t('line.rowField', { row: index + 1, field: t('line.overproduction') })" @update:model-value="v => takeWhole(line, 'overproduction_pct', v)" />
-                </td>
-                <td class="p-1">
-                  <Button variant="ghost" size="icon-sm" :aria-label="t('plan.removeRow', { row: index + 1 })" :disabled="lines.length === 1" @click="removeLine(line.key)">
-                    <Trash2Icon />
-                  </Button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="text-body text-muted-foreground">
-          {{ t('plan.modesHint') }}
-        </p>
-        <div>
-          <Button @click="addLine">
-            <PlusIcon /> {{ t('plan.addLine') }}
-          </Button>
-        </div>
+                </div>
+                <button type="button" class="obtn" @click="addOverride">{{ t('cut.oneRun.add') }}</button>
+              </div>
+            </fieldset>
+            <div class="f save-name">
+              <label for="run-name">{{ t('cut.order.name') }}</label>
+              <input id="run-name" v-model="name" maxlength="120">
+            </div>
+          </template>
+        </OrderPanel>
+        <Meters v-if="view" :view="view" :partial="partialLines.length > 0" />
+      </div>
 
-        <fieldset class="flex min-w-0 flex-wrap items-end gap-4">
-          <legend class="pb-2 text-heading-compact">
-            {{ t('plan.choices') }}
-          </legend>
-          <label class="flex items-center gap-2 text-body">
-            <input v-model="choices.overproduction_allowed" type="checkbox" class="size-4">
-            {{ t('choice.overproductionAllowed') }}
-          </label>
-          <Field v-slot="{ id }" :label="t('choice.ticketing')">
-            <select :id="id" v-model="choices.ticketing" :class="selectClass">
-              <option value="stack">
-                {{ t('choice.perStack') }}
-              </option>
-              <option value="piece">
-                {{ t('choice.perPiece') }}
-              </option>
-            </select>
-          </Field>
-          <Field v-slot="{ id }" :label="t('choice.optimize')">
-            <select :id="id" v-model="choices.optimize" :class="selectClass">
-              <option value="fewest_spreads">
-                {{ t('choice.fewestSpreads') }}
-              </option>
-              <option value="shortest_lay">
-                {{ t('choice.shortestLay') }}
-              </option>
-            </select>
-            <p class="text-body text-muted-foreground" data-testid="optimize-help">
-              {{ t(choices.optimize === 'shortest_lay' ? 'choice.shortestLayHelp' : 'choice.fewestSpreadsHelp') }}
-            </p>
-          </Field>
-          <Field v-slot="{ id }" :label="t('choice.horizon')">
-            <Input :id="id" :model-value="choices.horizon_days" inputmode="numeric" class="w-20" @update:model-value="v => choices.horizon_days = parseNumber(v) ?? 1" />
-          </Field>
-        </fieldset>
-
-        <p v-if="Object.keys(oneRunFabrics).length" class="flex items-center gap-2 text-body" data-testid="one-run-fabrics">
-          <span v-if="configurator">{{ t('plan.oneRunFabrics', { changes: fabricChangesText }) }}</span>
-          <span v-else>{{ t('plan.oneRunFabricsNeedsConfigurator', { changes: fabricChangesText }) }}</span>
-          <Button variant="ghost" size="sm" @click="oneRunFabrics = {}">
-            {{ t('plan.clear') }}
-          </Button>
-        </p>
-        <details v-if="configurator" data-testid="one-run">
-          <summary class="cursor-pointer text-heading-compact">
-            {{ t('plan.oneRun') }}
-          </summary>
-          <p class="py-2 text-body text-muted-foreground">
-            {{ t('plan.oneRunHint') }}
-          </p>
-          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Field v-for="[key, entry] in siteSettings" :key="key" v-slot="{ id }" :label="`${entry.label} (${shownUnit(entry.unit)})`">
-              <Input
-                :id="id"
-                :model-value="shown(key in oneRunSite ? oneRunSite[key] ?? null : entry.value, entry.unit)"
-                inputmode="decimal"
-                :placeholder="t('settings.notSet')"
-                @update:model-value="v => oneRunSite[key] = fromShown(parseNumber(v), entry.unit, units)"
-              />
-            </Field>
+      <template v-if="view && !partialLines.length">
+        <div class="wrap tiles-wrap"><Tiles :view="view" /></div>
+        <div class="wrap">
+          <Flow :view="view" :lines="counted.length" :guide="guide.isOn.value" :note="sample ? `${t('calc.sample.label')} ${sampleSource}` : t('calc.sample.own')" :math-id="MATH_ID" />
+          <div class="sec">
+            <LayPlan :view="view" />
+            <MarkerList :view="view" />
           </div>
-        </details>
-
-        <p v-if="error" role="alert" class="text-body text-destructive" data-testid="run-error">
-          {{ error }}
-        </p>
-        <div>
-          <Button v-if="canRun" variant="primary" :disabled="busy || !profileId" @click="run">
-            {{ t('plan.run') }}
-          </Button>
+          <Minutes :view="view" />
+          <MathView :id="MATH_ID" :steps="view.math" />
+          <SettingsUsed :view="view" :guide="guide.isOn.value" />
         </div>
-      </CardContent>
-    </Card>
-    <ResultView v-if="result" :result="result" />
+      </template>
+      <div v-else-if="view" class="wrap tiles-wrap">
+        <p class="restnote" data-testid="rest-note">{{ t('cut.answer.restNote') }}</p>
+      </div>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); margin-left: auto; }
+.pick select { height: 40px; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 0 8px; font-size: 15px; color: var(--foreground); }
+.reader { padding-top: 20px; color: var(--muted-foreground); }
+.problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
+.one { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-top: 14px; }
+.one legend { padding: 0 6px; font-size: 15px; font-weight: 700; }
+.orow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 8px; }
+.box { width: 20px !important; height: 20px !important; }
+.save-name { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+</style>

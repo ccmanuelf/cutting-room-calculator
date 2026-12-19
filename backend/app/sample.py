@@ -27,7 +27,8 @@ def _same(given: dict, sample: dict) -> bool:
         if a in (None, "") and b in (None, "", 0):
             continue
         try:
-            if float(a) != float(b):
+            # A length typed in meters comes back in yards with floating-point noise; the sample is the same order.
+            if abs(float(a) - float(b)) > 1e-6 * max(1.0, abs(float(b))):
                 return False
         except (TypeError, ValueError):
             if str(a or "") != str(b or ""):

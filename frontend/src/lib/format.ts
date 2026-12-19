@@ -66,3 +66,11 @@ export function when(iso: string): string {
   const locale = i18n.global.locale.value === 'es' ? 'es-MX' : 'en-US'
   return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })
 }
+
+/** A setting as the calculation used it: every digit it has, never rounded (the Dec 17 review found 0.3627 shown as
+ * 0.36), grouped the reader's way. Floating-point noise past 10 significant digits is dropped. */
+export function exactNumber(value: number): string {
+  const clean = Number(value.toPrecision(10))
+  const digits = (String(clean).split('.')[1] ?? '').length
+  return number(clean, Math.min(digits, 10))
+}

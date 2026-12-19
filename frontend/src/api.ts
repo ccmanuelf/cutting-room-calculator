@@ -74,7 +74,7 @@ export interface SessionInfo {
 }
 
 export interface SettingEntry {
-  value: number | null
+  value: number | boolean | null
   unit: string
   label: string
   source: string
@@ -82,6 +82,7 @@ export interface SettingEntry {
   estimate?: boolean
   cost?: boolean
   group?: string
+  kind?: 'number' | 'bool'
 }
 
 export interface FabricType { name: string, [setting: string]: SettingEntry | string }
@@ -105,6 +106,8 @@ export interface User { id: number, username: string, role: Role, active: boolea
 export interface OrderLine {
   item: string
   size: string
+  /** A marker name shared by lines of one fabric type and color: their sizes are cut from one marker. */
+  marker?: string
   color: string
   fabric_type: string
   quantity: number | null
@@ -123,29 +126,64 @@ export interface RunChoices {
   overproduction_allowed: boolean
   ticketing: 'stack' | 'piece'
   optimize: 'fewest_spreads' | 'shortest_lay'
-  horizon_days: number
+  /** The planning horizon in shifts, 1 to 5. Saved runs from before Dec 19 name it horizon_days. */
+  horizon_shifts: number
+  /** Keep a style family together on its spreads (a preference, on by default). */
+  keep_styles_together: boolean
+  /** The published sample, unchanged: it keeps the 40 maximum plies its study used. */
+  sample: boolean
+}
+
+export type Lang = 'en' | 'es'
+export type ApiUnits = 'us' | 'metric'
+
+export interface Part { type: 'name' | 'text' | 'number', text: string }
+export interface MathFormula { code: string, formula: Part[], values: Part[], unit: string, value: number, decimals: number | null, exact: number }
+export interface MathStepView { key: string, title: string, result: string, formulas: MathFormula[] }
+
+export interface SettingUsed {
+  scope: string
+  name: string
+  label: string
+  value: number | boolean | null
+  unit: string
+  source: string
+  note: string
+  estimate: boolean
+  cost: boolean
+  kind: string
+  one_run: boolean
+}
+
+export interface OneRun {
+  site?: Record<string, number | boolean | null>
+  fabric_types?: Record<string, Record<string, number | boolean | null>>
 }
 
 export interface RunBody {
   profile_id: number
   name: string
   lines: Partial<OrderLine>[]
-  choices: RunChoices
-  one_run?: { site?: Record<string, number | null>, fabric_types?: Record<string, Record<string, number | null>> }
+  choices: Partial<RunChoices>
+  one_run?: OneRun
 }
+
+export interface SampleOrder { name: string, lines: Partial<OrderLine>[], choices: Partial<RunChoices> }
 
 export interface Change { scope: string, name: string, label: string, unit: string, from: unknown, to: unknown }
 export interface Differs { name: string, label: string, unit: string, default: unknown, value: unknown }
 
 export interface Result {
-  id: number
+  id: number | null
   name: string
   created_at: string
   created_by: string
   profile: string
   settings_version: number
-  inputs: { profile_id: number, lines: Partial<OrderLine>[], choices: RunChoices, name: string }
+  inputs: { profile_id: number, lines: Partial<OrderLine>[], choices: RunChoices, name: string, one_run?: OneRun }
   one_run_changes: Change[]
+  settings_used: SettingUsed[]
+  math: MathStepView[]
   differs_from_default: Differs[]
   shows_cost: boolean
   output: any
@@ -178,17 +216,20 @@ export const api = {
   settings: (profileId: number) => send<SettingsView>('GET', `/api/profiles/${profileId}/settings`),
   saveSettings: (profileId: number, body: object) => send<SettingsView>('PUT', `/api/profiles/${profileId}/settings`, body),
   versions: (profileId: number) => send<Version[]>('GET', `/api/profiles/${profileId}/versions`),
-  run: (body: RunBody) => send<Result>('POST', '/api/runs', body),
+  preview: (body: RunBody, lang: Lang, units: ApiUnits) =>
+    send<Result>('POST', `/api/preview?lang=${lang}&units=${units}`, body),
+  sample: () => send<SampleOrder>('GET', '/api/sample'),
+  run: (body: RunBody, lang: Lang, units: ApiUnits) => send<Result>('POST', `/api/runs?lang=${lang}&units=${units}`, body),
   runs: () => send<SavedRow[]>('GET', '/api/runs'),
-  result: (id: number) => send<Result>('GET', `/api/runs/${id}`),
+  result: (id: number, lang: Lang, units: ApiUnits) => send<Result>('GET', `/api/runs/${id}?lang=${lang}&units=${units}`),
   lastInputs: () => send<Partial<Result['inputs']>>('GET', '/api/last-inputs'),
 }
 
 export type ExportKind = 'csv' | 'xlsx' | 'pdf' | 'json'
 
 /** Downloads an export with the sign-in header, which a plain link cannot send. */
-export async function download(id: number, kind: ExportKind) {
-  const response = await fetch(`/api/runs/${id}/export/${kind}`, { headers: headers(false) })
+export async function download(id: number, kind: ExportKind, lang: Lang = 'en', units: ApiUnits = 'us') {
+  const response = await fetch(`/api/runs/${id}/export/${kind}?lang=${lang}&units=${units}`, { headers: headers(false) })
   if (!response.ok)
     throw new ApiError(response.status, response.statusText)
   const disposition = response.headers.get('content-disposition') ?? ''

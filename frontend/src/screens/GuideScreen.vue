@@ -1,103 +1,59 @@
 <script setup lang="ts">
-import type { Fill } from '@/lib/lines'
+import type { GuideBlock } from '@/guide/parse'
+import type { Fill } from '@/screens/PlanScreen.vue'
+import { IconPlayerPlay } from '@tabler/icons-vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import examples from '@/guide/examples.json'
-import { withUnit } from '@/lib/format'
+import en from '@/guide/en.md?raw'
+import es from '@/guide/es.md?raw'
+import { exampleOrder, parseGuide } from '@/guide/parse'
+import { DEFAULT_CHOICES } from '@/lib/order'
 import { session } from '@/lib/session'
 
-const emit = defineEmits<{ try: [inputs: Fill] }>()
-const { t } = useI18n()
+// The User Guide, inside the app: one short section per feature, with the formula and a worked example wherever a
+// calculation is involved. Every worked example is a test (backend/tests/test_guide.py), so the guide and the code
+// cannot drift. "Try it" opens an example on the plan screen.
+const emit = defineEmits<{ try: [Fill] }>()
+const { t, tm, locale } = useI18n()
+const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
 
-const worked = examples.worked
-const estimate = examples.estimate
-
-function tryIt(example: { inputs: unknown, one_run?: unknown }) {
-  emit('try', { ...(example.inputs as Fill), one_run: example.one_run as Fill['one_run'] })
+function tryIt(block: Extract<GuideBlock, { kind: 'example' }>) {
+  const words = tm('cut.field') as Record<string, string>
+  const order = exampleOrder(block, Object.fromEntries(Object.keys(words).map(k => [k, t(`cut.field.${k}`)])), t('cut.guideIn.line'), t('cut.guideIn.maxPlies'))
+  const fabric = String(order.lines[0]?.fabric_type ?? '')
+  emit('try', {
+    name: t('cut.guideIn.name'),
+    lines: order.lines,
+    choices: { ...DEFAULT_CHOICES },
+    one_run: order.maxPlies !== null && session.value?.configurator ? { fabric_types: { [fabric]: { max_plies: order.maxPlies } } } : undefined,
+  })
 }
 </script>
 
 <template>
-  <div class="flex max-w-3xl flex-col gap-4 text-body">
-    <Card>
-      <CardHeader>
-        <CardTitle>{{ t('guide.whatTitle') }}</CardTitle>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-2">
-        <p>{{ t('guide.what') }}</p>
-        <p>{{ t('guide.modes') }}</p>
-        <p>{{ t('guide.settings') }}</p>
-        <p>{{ t('guide.roles') }}</p>
-        <p>{{ t('guide.exports') }}</p>
-      </CardContent>
-    </Card>
-
-    <Card data-testid="guide-calc">
-      <CardHeader>
-        <CardTitle>{{ t('guide.calcTitle') }}</CardTitle>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-2">
-        <p>{{ t('guide.calcLayplan') }}</p>
-        <p>{{ t('guide.calcFabric') }}</p>
-        <p>{{ t('guide.calcMinutes') }}</p>
-        <p>{{ t('guide.calcDays') }}</p>
-        <p>{{ t('guide.calcCapacity') }}</p>
-        <p v-if="session?.configurator">
-          {{ t('guide.calcCost') }}
+  <article class="flex max-w-3xl flex-col gap-3" data-testid="guide">
+    <h2 class="text-heading-3">{{ t('guide.title') }}</h2>
+    <template v-for="(block, n) in blocks" :key="n">
+      <h3 v-if="block.kind === 'heading'" class="mt-2 text-heading-4">{{ block.text }}</h3>
+      <p v-else-if="block.kind === 'paragraph'" class="text-body">{{ block.text }}</p>
+      <div v-else class="flex flex-col gap-2 rounded-md border border-border bg-card p-3" data-testid="guide-example">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-compact">
+          <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
+            <dt class="text-muted-foreground">{{ label }}</dt>
+            <dd class="tabular-nums">{{ value }}</dd>
+          </template>
+          <template v-for="([label, value], i) in block.expects" :key="`e${i}`">
+            <dt class="font-semibold">{{ label }}</dt>
+            <dd class="font-semibold tabular-nums">{{ value }}</dd>
+          </template>
+        </dl>
+        <p v-if="block.inputs.some(([l]) => l === t('cut.guideIn.maxPlies')) && !session?.configurator" class="text-label text-muted-foreground">
+          {{ t('cut.guideIn.everyday') }}
         </p>
-      </CardContent>
-    </Card>
-
-    <Card data-testid="guide-worked">
-      <CardHeader>
-        <CardTitle>{{ t('guide.workedTitle') }}</CardTitle>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-2">
-        <p>{{ t('guide.worked') }}</p>
-        <ul class="list-disc pl-5">
-          <li>{{ t('guide.expect.spreads', { spreads: worked.expect.spreads, plies: worked.expect.plies }) }}</li>
-          <li>{{ t('guide.expect.fabric', { fabric: withUnit(worked.expect.fabric_yd, 'yd'), rolls: worked.expect.rolls }) }}</li>
-          <li>{{ t('guide.expect.crew', { minutes: withUnit(worked.expect.crew_min, 'min'), days: withUnit(worked.expect.days, 'days') }) }}</li>
-          <li>{{ t('guide.expect.capacity', { pieces: withUnit(worked.expect.pieces_per_week, 'pieces/week'), plies: withUnit(worked.expect.plies_per_week, 'plies/week') }) }}</li>
-          <li v-if="session?.configurator">
-            {{ t('guide.expect.cost', { total: withUnit(worked.expect.total_cost, '$'), perPiece: withUnit(worked.expect.cost_per_piece, '$/piece') }) }}
-          </li>
-        </ul>
-        <p class="text-muted-foreground">
-          {{ session?.configurator ? t('guide.workedPlies') : t('guide.workedPliesEveryday') }}
-        </p>
-        <div>
-          <Button @click="tryIt(worked)">
-            {{ t('guide.tryIt') }}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-
-    <Card data-testid="guide-estimate">
-      <CardHeader>
-        <CardTitle>{{ t('guide.estimateTitle') }}</CardTitle>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-2">
-        <p>{{ t('guide.estimate') }}</p>
-        <p>{{ t('guide.expect.estimate', { spreads: estimate.expect.spreads, plies: estimate.expect.plies, perPly: estimate.expect.pieces_per_ply, pieces: estimate.expect.pieces_cut }) }}</p>
-        <div>
-          <Button @click="tryIt(estimate)">
-            {{ t('guide.tryIt') }}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-
-    <Card>
-      <CardHeader>
-        <CardTitle>{{ t('guide.limitsTitle') }}</CardTitle>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-2">
-        <p>{{ t('guide.limits') }}</p>
-        <p>{{ t('guide.handoff') }}</p>
-      </CardContent>
-    </Card>
-  </div>
+        <button v-if="session?.can_run" type="button" class="obtn self-start" @click="tryIt(block)">
+          <IconPlayerPlay class="ic" aria-hidden="true" />{{ t('cut.guideIn.try') }}
+        </button>
+      </div>
+    </template>
+  </article>
 </template>

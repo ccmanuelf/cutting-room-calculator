@@ -206,3 +206,35 @@ def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(serv
 def test_an_unknown_export_kind_is_not_found(server, saved) -> None:
     code, _, _ = call(server, "GET", f"/api/runs/{saved['id']}/export/docx")
     assert code == 404
+
+
+# The Dec 17 review's bugs, each through the real server.
+
+def test_run_again_keeps_the_one_run_changes(server) -> None:
+    """The saved inputs carry the one-run changes, so Run again gives the same answer, not the site's."""
+    pid = profile_id(server)
+    add_worked_fabric(server, pid)
+    one_run = {"site": {"hours_per_week": 40}}
+    first = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [WORKED_LINE], "one_run": one_run}, status=201)
+    saved = ok(server, "GET", f"/api/runs/{first['id']}")
+    assert saved["inputs"]["one_run"] == one_run
+    again = ok(server, "POST", "/api/runs", saved["inputs"], status=201)
+    assert again["output"]["capacity"]["pieces_per_week"] == first["output"]["capacity"]["pieces_per_week"]
+    assert again["one_run_changes"] == first["one_run_changes"]
+
+
+@pytest.mark.parametrize("shifts", [0, 6, 1.5, -1, True])
+def test_the_planning_horizon_takes_only_1_to_5_whole_shifts(server, shifts) -> None:
+    pid = profile_id(server)
+    code, _, data = call(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")],
+                                                       "choices": {"horizon_shifts": shifts}})
+    assert code == 422
+    assert data["detail"] == "Planning horizon must be a whole number of shifts, 1 to 5"
+
+
+def test_the_settings_a_run_used_are_exact_not_rounded(server) -> None:
+    pid = profile_id(server)
+    result = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")]},
+                status=201)
+    used = {(s["scope"], s["name"]): s["value"] for s in result["settings_used"]}
+    assert used[("site", "spread_fixed_min")] == 0.3627
