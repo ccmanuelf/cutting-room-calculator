@@ -39,6 +39,7 @@ class Spread:
     segments: list[Segment]
     known_marker: bool
     lines_new_marker: list[int] = field(default_factory=list)
+    plan: dict | None = None  # a known marker's own numbers: rows, sets, repeats, spreads, plies, splice allowance
 
     @property
     def lay_length_yd(self) -> float:
@@ -81,15 +82,33 @@ def known_marker_spreads(q: int, s: int, p_max: int) -> tuple[int, int, int]:
     return repeats, spreads, plies
 
 
-def _priority_key(plies: int, length: float, optimize: str) -> tuple:
-    # "fewest_spreads" fills plies first (more plies, then the shorter lay); "shortest_lay" puts the shorter lay first.
+def mixed_marker_spreads(quantities: list[int], sets: list[int], p_max: int) -> tuple[list[int], int, int, int]:
+    """One known marker that carries several lines (a mixed marker): each line has its own sets in the marker.
+
+    Every ply cuts each line's sets, so the marker repeats as often as its most demanding line needs:
+    repeats = larger of (round up of (quantity ÷ sets)) over its lines; then spreads and plies as for one line.
+    Lines whose quantity is not an exact multiple of their sets come out over, as on the floor.
+    """
+    each = [math.ceil(q / s) for q, s in zip(quantities, sets, strict=True)]
+    repeats = max(each)
+    spreads = math.ceil(repeats / p_max)
+    plies = math.ceil(repeats / spreads)
+    return each, repeats, spreads, plies
+
+
+def _priority_key(plies: int, length: float, optimize: str, floor: int = 0) -> tuple:
+    # A ply height below the preferred floor ranks after any that reaches it; a small order that can't reach it still
+    # plans (a preference, not a rule). Then "fewest_spreads" fills plies first (more plies, then the shorter lay);
+    # "shortest_lay" puts the shorter lay first.
+    below = 1 if plies < floor else 0
     if optimize == "shortest_lay":
-        return (round(length, 9), -plies)
-    return (-plies, round(length, 9))
+        return (below, round(length, 9), -plies)
+    return (below, -plies, round(length, 9))
 
 
 def line_candidates(
-    q: int, ypp: float, max_bites: int, p_max: int, allow_over: bool, optimize: str, ply_targets: set[int] | None = None
+    q: int, ypp: float, max_bites: int, p_max: int, allow_over: bool, optimize: str, ply_targets: set[int] | None = None,
+    floor: int = 0,
 ) -> list[LinePlan]:
     """Every plan worth trying for one estimate line, best first by the line's own ranking.
 
@@ -107,7 +126,7 @@ def line_candidates(
             return
         seen.add(key)
         over = plan.pieces - q
-        rank = (plan.spreads, over, *_priority_key(plan.plies, plan.bites * ypp, optimize))
+        rank = (plan.spreads, over, *_priority_key(plan.plies, plan.bites * ypp, optimize, floor))
         plans.append((rank, plan))
 
     for bites, plies in product(range(1, max_bites + 1), range(1, p_max + 1)):
@@ -121,7 +140,7 @@ def line_candidates(
         if n == 0:
             continue
         # The remainder goes to a second, shorter spread, cut exactly when it can be.
-        rem = _remainder_shape(r, max_bites, p_max, optimize, ypp)
+        rem = _remainder_shape(r, max_bites, p_max, optimize, ypp, floor)
         if rem:
             add(LinePlan(0, plies, bites, n, rem[0], rem[1]))
         elif allow_over:
@@ -141,7 +160,7 @@ def line_candidates(
     return best
 
 
-def _remainder_shape(r: int, max_bites: int, p_max: int, optimize: str, ypp: float) -> tuple[int, int] | None:
+def _remainder_shape(r: int, max_bites: int, p_max: int, optimize: str, ypp: float, floor: int = 0) -> tuple[int, int] | None:
     options = [
         (plies, r // plies)
         for plies in range(1, p_max + 1)
@@ -149,16 +168,20 @@ def _remainder_shape(r: int, max_bites: int, p_max: int, optimize: str, ypp: flo
     ]
     if not options:
         return None
-    options.sort(key=lambda o: _priority_key(o[0], o[1] * ypp, optimize))
+    options.sort(key=lambda o: _priority_key(o[0], o[1] * ypp, optimize, floor))
     return options[0]
 
 
-def pack_segments(items: list[tuple[int, Segment]], capacity_yd: float) -> list[tuple[int, list[Segment]]]:
-    """Pack segments of one ply count into shared spreads: longest first, first fit, until the table is full."""
+def pack_segments(items: list[tuple[int, Segment]], capacity_yd: float, style_of=None) -> list[tuple[int, list[Segment]]]:
+    """Pack segments of one ply count into shared spreads: longest first, first fit, until the table is full.
+
+    With `style_of` (a segment's style, when the order keeps a style family together), a spread takes segments of one
+    style only."""
     bins: list[tuple[int, list[Segment], float]] = []
     for plies, seg in sorted(items, key=lambda it: (-it[1].length_yd, it[1].line)):
         for i, (bplies, segs, used) in enumerate(bins):
-            if bplies == plies and used + seg.length_yd <= capacity_yd + EPS:
+            same_style = style_of is None or style_of(segs[0]) == style_of(seg)
+            if bplies == plies and same_style and used + seg.length_yd <= capacity_yd + EPS:
                 bins[i] = (bplies, [*segs, seg], used + seg.length_yd)
                 break
         else:
@@ -187,12 +210,15 @@ def plan_estimate_group(
     allow_over: bool,
     tolerance_pieces: float,
     optimize: str,
+    floor: int = 0,
+    keep_styles: bool = False,
 ) -> tuple[list[tuple[int, list[Segment]]], int, bool]:
     """Plan one shareable group (same fabric type and color, grouping allowed).
 
     Ranked over the whole group: fewest spreads, then least overproduction (within the group's tolerance), then the
-    chosen tie-break. A local search swaps one line's plan at a time while the group's rank improves, from more than one
-    starting plan.
+    chosen tie-break, with the preferred ply floor ranked just before the tie-break. A local search swaps one line's plan
+    at a time while the group's rank improves, from more than one starting plan. With `keep_styles`, a spread carries
+    one style (item) only.
     Returns the packed spreads, the group's overproduction in pieces, and whether the search stopped at its work limit
     before it ran out of improvements.
     """
@@ -209,14 +235,14 @@ def plan_estimate_group(
         # More bites than pieces never helps: such a plan only adds overproduction to a shape with fewer bites.
         max_bites = min(max_bites, line["quantity"])
         targets = set(range(1, p_max + 1))
-        own = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, optimize, targets)
+        own = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, optimize, targets, floor)
         if not own:
             raise PlanError(f"Row {i + 1}: no exact plan fits {line['quantity']} pieces")
         # Both choices search the same plans: the other choice's own best few are added, so the choice only breaks
         # ties and never limits which plans are tried.
         seen = {_plan_key(plan) for plan in own}
         plans = list(own)
-        alt = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, other, targets)
+        alt = line_candidates(line["quantity"], ypp, max_bites, p_max, allow_over, other, targets, floor)
         for plan in alt:
             if _plan_key(plan) not in seen:
                 seen.add(_plan_key(plan))
@@ -228,21 +254,23 @@ def plan_estimate_group(
         starts[other][i] = next(plan for plan in plans if _plan_key(plan) == _plan_key(alt[0]))
 
     work = {"done": 0}
+    style_of = (lambda seg: lines[seg.line]["item"]) if keep_styles else None
 
     def score(choice: dict[int, LinePlan], rank_by: str):
         items = [seg for i, plan in choice.items() for seg in _segments_for(plan, lines[i]["yd_per_piece"])]
-        packed = pack_segments(items, capacity)
+        packed = pack_segments(items, capacity, style_of)
         work["done"] += len(items) * len(packed)
         over = sum(plan.pieces - lines[i]["quantity"] for i, plan in choice.items())
         if over > tolerance_pieces + EPS:
             return None, packed, over
         lengths = [sum(s.length_yd for s in segs) for _, segs in packed]
         plies = [p for p, _ in packed]
+        below = sum(1 for p in plies if p < floor)
         if rank_by == "shortest_lay":
             tail = (round(max(lengths), 9), -min(plies))
         else:
             tail = (-min(plies), round(max(lengths), 9))
-        return (len(packed), over, *tail), packed, over
+        return (len(packed), over, below, *tail), packed, over
 
     def climb(choice: dict[int, LinePlan], rank_by: str):
         """Swap one line's plan at a time while the group's rank improves; returns the plan it settles on."""

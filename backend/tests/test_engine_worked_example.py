@@ -6,7 +6,7 @@ from app.engine.calc import calculate
 
 from .known_answers import worked_example
 
-CHOICES = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_days": 1}
+CHOICES = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_shifts": 1}
 
 
 @pytest.fixture(scope="module")
@@ -39,21 +39,24 @@ def test_minutes_by_activity(result):
     assert round(m["crew"] / 60, 2) == 8.07
 
 
-def test_days_and_crew(result):
+def test_shifts_and_cutting_hours(result):
     c = result["capacity"]
-    assert c["crew_hours_per_day"] == pytest.approx(12.8)
-    assert c["plotter_hours_per_day"] == pytest.approx(12.8)
-    assert round(c["days"], 2) == 0.63
-    assert round(c["days"], 4) == 0.6301
+    assert c["crew_hours_per_shift"] == pytest.approx(12.8)
+    assert c["plotter_hours_per_shift"] == pytest.approx(12.8)
+    assert round(c["shifts"], 4) == 0.6301
+    assert round(c["cutting_hours"], 2) == 5.04
     assert c["bottleneck"] == "crew"
-    assert round(c["days_plotter"], 2) == 0.04
-    assert c["crew_needed"] == 2
+    assert round(c["shifts_plotter"], 2) == 0.04
+    assert c["past_horizon_hours"] == 0
+    assert c["extra_shifts"] == 0
+    # The crew is fixed: the result never names another crew size (the owner's rule, Dec 19).
+    assert "crew_needed" not in c
 
 
 def test_capacity_at_46_hours_in_2027(result):
     c = result["capacity"]
     assert c["hours_per_week"] == 46
-    assert c["working_days_per_week"] == 5.75
+    assert c["shifts_per_week"] == 5.75
     assert round(c["pieces_per_week"]) == 43800
     assert round(c["plies_per_week"]) == 730
     assert round(c["pieces_per_hour"]) == 952

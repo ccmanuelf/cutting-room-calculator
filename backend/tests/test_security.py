@@ -2,6 +2,7 @@
 headers, export text that never runs as a formula, and the limit on wrong sign-in tries."""
 
 import csv
+import re
 import io
 
 import pytest
@@ -143,7 +144,12 @@ def test_export_text_that_starts_like_a_formula_stays_text(server) -> None:
     book = load_workbook(io.BytesIO(raw))
     values = [c.value for sheet in book for row in sheet.iter_rows() for c in row]
     assert "'=1+1" in values
-    assert not [v for v in values if isinstance(v, str) and v.startswith(("=", "@"))]
+    # The only formulas are the report's own math on named cells (and its numbers lines, kept as text); no typed
+    # text becomes a formula.
+    assert not [v for v in values if isinstance(v, str) and v in {"=1+1", "@Navy", "+order"}]
+    assert not [v for v in values if isinstance(v, str) and v.startswith("@")]
+    own = re.compile(r"^=(ROUND\(.*\)|[a-z][a-z0-9_]*)$|^= ")
+    assert not [v for v in values if isinstance(v, str) and v.startswith("=") and not own.match(v)]
 
 
 def test_too_many_wrong_passwords_wait_even_with_the_right_one(server) -> None:

@@ -12,6 +12,8 @@
   ["GET", "/api/profiles/{profile_id}/settings"],
   ["PUT", "/api/profiles/{profile_id}/settings"],
   ["GET", "/api/profiles/{profile_id}/versions"],
+  ["POST", "/api/preview"],
+  ["GET", "/api/sample"],
   ["POST", "/api/runs"],
   ["GET", "/api/runs"],
   ["GET", "/api/runs/{run_id}"],

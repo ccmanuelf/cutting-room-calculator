@@ -10,18 +10,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .auth import Who
-from .engine.calc import InputError, calculate
+from .engine.calc import InputError, calculate, planning_horizon
+from .sample import apply_sample as _apply_sample
 from .engine.settings import legal_hours_per_week, load_seed, values
 from .store import LastInputs, Profile, Result, SettingsVersion, current_version
 
-RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_days"}
-CHOICE_DEFAULTS = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_days": 1}
+RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
+CHOICE_DEFAULTS = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads",
+                   "horizon_shifts": 1, "keep_styles_together": True, "sample": False}
 LINE_FIELDS = {"item", "size", "color", "fabric_type", "quantity", "pieces_per_marker", "marker_length_yd",
                "yd_per_piece", "new_marker", "panels", "perimeter_in", "drill_holes", "allow_grouping",
-               "overproduction_pct"}
+               "overproduction_pct", "marker"}
+MAX_PLIES_LIMIT = 500
 NULLABLE_SITE = {"hours_per_week", "marker_making_min"}
 NULLABLE_FABRIC = {"overproduction_pct"}
-WHOLE_SITE = {"plan_year", "tables", "plotters"}
+WHOLE_SITE = {"plan_year", "tables", "plotters", "ply_floor"}
 WHOLE_FABRIC = {"max_plies"}
 
 
@@ -57,7 +60,48 @@ def settings_view(version: SettingsVersion, prof: Profile, person: Who) -> dict:
             "editable": person.configurator, "settings": data["settings"], "fabric_types": data["fabric_types"]}
 
 
-def result_view(row: Result, person: Who, profile_name: str, version_number: int) -> dict:
+def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[dict]:
+    """Every setting the run used, exact (never rounded: the Dec 17 review found 0.3627 shown as 0.36), with its
+    source and whether this run changed it. Rates and costs only for PowerUser and Admin."""
+    changed = {(c["scope"], c["name"]) for c in changes}
+    rows = []
+    for name, entry in data["settings"].items():
+        if entry.get("cost") and not configurator:
+            continue
+        rows.append({"scope": "site", "name": name, "label": entry["label"], "value": entry["value"],
+                     "unit": entry["unit"], "source": entry["source"], "note": entry.get("note", ""),
+                     "estimate": bool(entry.get("estimate")), "cost": bool(entry.get("cost")),
+                     "kind": entry.get("kind", "number"), "one_run": ("site", name) in changed})
+    for fabric in data["fabric_types"]:
+        for name, entry in fabric.items():
+            if name == "name":
+                continue
+            scope = f"fabric:{fabric['name']}"
+            rows.append({"scope": scope, "name": name, "label": f"{fabric['name']}: {entry['label']}",
+                         "value": entry["value"], "unit": entry["unit"], "source": entry["source"],
+                         "note": entry.get("note", ""), "estimate": bool(entry.get("estimate")), "cost": False,
+                         "kind": entry.get("kind", "number"),
+                         "one_run": (scope, name) in changed or ("sample", name) in changed and entry["source"] == "sample"})
+    return rows
+
+
+def data_for(version: SettingsVersion, changes: list[dict]) -> dict:
+    """The settings a saved run used: its version with its one-run and sample changes applied again."""
+    data = copy.deepcopy(version.data)
+    fabrics = {f["name"]: f for f in data["fabric_types"]}
+    for c in changes:
+        if c["scope"] == "site" and c["name"] in data["settings"]:
+            data["settings"][c["name"]].update(value=c["to"], source="entered")
+        elif c["scope"].startswith("fabric:") and c["scope"][7:] in fabrics:
+            fabrics[c["scope"][7:]][c["name"]].update(value=c["to"], source="entered")
+        elif c["scope"] == "sample":
+            fabric = c["label"].split(":")[0]
+            if fabric in fabrics:
+                fabrics[fabric][c["name"]].update(value=c["to"], source="sample")
+    return data
+
+
+def result_view(row: Result, person: Who, profile_name: str, version_number: int, data: dict) -> dict:
     output = copy.deepcopy(row.output)
     changes = row.one_run_changes
     differs = row.differs_from_default
@@ -68,6 +112,7 @@ def result_view(row: Result, person: Who, profile_name: str, version_number: int
     return {"id": row.id, "name": row.name, "created_at": row.created_at, "created_by": row.created_by,
             "profile": profile_name, "settings_version": version_number, "inputs": row.inputs,
             "one_run_changes": changes, "differs_from_default": differs, "output": output,
+            "settings_used": settings_used(data, row.one_run_changes, person.configurator),
             "shows_cost": person.configurator}
 
 
@@ -91,6 +136,15 @@ def _check_number(name: str, value, *, nullable: bool, whole: bool, label: str) 
     return number
 
 
+def _check_value(entry: dict, value, *, nullable: bool, whole: bool, label: str):
+    """A setting's new value: on/off settings take true or false, every other setting a number."""
+    if entry.get("kind") == "bool":
+        if not isinstance(value, bool):
+            raise HTTPException(422, f"{label} must be on or off")
+        return value
+    return _check_number("", value, nullable=nullable, whole=whole, label=label)
+
+
 def _apply_site(entries: dict, changes: dict) -> list[dict]:
     """Apply site changes to settings entries, validating them; returns what changed."""
     changed = []
@@ -98,7 +152,7 @@ def _apply_site(entries: dict, changes: dict) -> list[dict]:
         if name not in entries:
             raise HTTPException(422, f"Unknown setting: {name}")
         entry = entries[name]
-        new = _check_number(name, value, nullable=name in NULLABLE_SITE, whole=name in WHOLE_SITE, label=entry["label"])
+        new = _check_value(entry, value, nullable=name in NULLABLE_SITE, whole=name in WHOLE_SITE, label=entry["label"])
         if name in {"shift_hours", "efficiency_pct", "table_length_yd", "crew", "plotters", "tables"} and not new:
             raise HTTPException(422, f"{entry['label']} must be above zero")
         if name == "efficiency_pct" and new > 100:
@@ -122,10 +176,12 @@ def _apply_fabric(fabric: dict, changes: dict) -> list[dict]:
         if name == "name" or name not in fabric:
             raise HTTPException(422, f"Unknown fabric setting: {name}")
         entry = fabric[name]
-        new = _check_number(name, value, nullable=name in NULLABLE_FABRIC, whole=name in WHOLE_FABRIC,
-                            label=f"{fabric['name']}: {entry['label']}")
+        new = _check_value(entry, value, nullable=name in NULLABLE_FABRIC, whole=name in WHOLE_FABRIC,
+                           label=f"{fabric['name']}: {entry['label']}")
         if name in {"max_plies", "roll_length_yd", "width_in"} and not new:
             raise HTTPException(422, f"{fabric['name']}: {entry['label']} must be above zero")
+        if name == "max_plies" and new > MAX_PLIES_LIMIT:
+            raise HTTPException(422, f"{fabric['name']}: {entry['label']} must be {MAX_PLIES_LIMIT} or less")
         if new != entry["value"]:
             changed.append({"scope": f"fabric:{fabric['name']}", "name": name, "label": f"{fabric['name']}: {entry['label']}",
                             "unit": entry["unit"], "from": entry["value"], "to": new, "cost": False})
@@ -173,7 +229,8 @@ def _flags(data: dict, choices: dict) -> list[str]:
     return flags
 
 
-def run_plan(db: Session, person: Who, body: dict) -> Result:
+def plan(db: Session, person: Who, body: dict) -> dict:
+    """Checks a run request and works it out, without saving: what both the live answer and a saved run use."""
     if not person.can_run:
         raise HTTPException(403, "A Reader views results; ask a Creator to run the plan")
     prof, version = _profile(db, _id(body.get("profile_id")))
@@ -182,6 +239,8 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
             raise HTTPException(422, f"{key} is not readable")
     choices = dict(CHOICE_DEFAULTS)
     for key, value in (body.get("choices") or {}).items():
+        if key == "horizon_days":  # the name saved runs used before the horizon was counted in shifts
+            key = "horizon_shifts"
         if key not in RUN_CHOICES:
             raise HTTPException(422, f"Unknown run choice: {key}")
         choices[key] = value
@@ -189,7 +248,12 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
         raise HTTPException(422, "Ticketing must be per stack or per piece")
     if choices["optimize"] not in ("fewest_spreads", "shortest_lay"):
         raise HTTPException(422, "Optimize must be fewest spreads or shortest lay")
-    choices["overproduction_allowed"] = bool(choices["overproduction_allowed"])
+    for key in ("overproduction_allowed", "keep_styles_together", "sample"):
+        choices[key] = bool(choices[key])
+    try:
+        choices["horizon_shifts"] = planning_horizon(choices)
+    except InputError as err:
+        raise HTTPException(422, str(err)) from None
 
     lines = []
     for raw in body.get("lines") or []:
@@ -215,6 +279,8 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
         if fname not in fabrics_by_name or not isinstance(fchanges, dict):
             raise HTTPException(422, f"Unknown fabric type: {fname}")
         changes += _apply_fabric(fabrics_by_name[fname], fchanges)
+    if choices["sample"]:
+        changes += _apply_sample(fabrics_by_name, lines)
 
     site = values(data["settings"])
     fabrics = {f["name"]: values({k: v for k, v in f.items() if k != "name"}) for f in data["fabric_types"]}
@@ -223,18 +289,36 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
     except InputError as err:
         raise HTTPException(422, str(err)) from None
     output["flags"] = _flags(data, choices)
-
     name = str(body.get("name") or "").strip() or "Untitled order"
-    inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name}
-    row = Result(name=name[:120], profile_id=prof.id, settings_version_id=version.id, inputs=inputs,
-                 one_run_changes=changes, differs_from_default=differs_from_default(version.data, prof.name),
-                 output=output, created_by=person.username)
+    # One-run changes are kept with the inputs, so a rerun repeats them (the Dec 17 review found they were dropped).
+    inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name,
+              "one_run": {k: v for k, v in one_run.items() if v}}
+    return {"profile": prof, "version": version, "data": data, "inputs": inputs, "name": name, "changes": changes,
+            "output": output}
+
+
+def preview_view(db: Session, person: Who, body: dict) -> dict:
+    """The live answer: the same view a saved run gives, worked out on the settings as they are, not saved."""
+    p = plan(db, person, body)
+    row = Result(name=p["name"][:120], profile_id=p["profile"].id, settings_version_id=p["version"].id,
+                 inputs=p["inputs"], one_run_changes=p["changes"],
+                 differs_from_default=differs_from_default(p["version"].data, p["profile"].name), output=p["output"],
+                 created_by=person.username)
+    return result_view(row, person, p["profile"].name, p["version"].number, p["data"])
+
+
+def run_plan(db: Session, person: Who, body: dict) -> Result:
+    p = plan(db, person, body)
+    row = Result(name=p["name"][:120], profile_id=p["profile"].id, settings_version_id=p["version"].id,
+                 inputs=p["inputs"], one_run_changes=p["changes"],
+                 differs_from_default=differs_from_default(p["version"].data, p["profile"].name), output=p["output"],
+                 created_by=person.username)
     db.add(row)
     last = db.get(LastInputs, person.username)
     if last:
-        last.inputs = inputs
+        last.inputs = p["inputs"]
     else:
-        db.add(LastInputs(username=person.username, inputs=inputs))
+        db.add(LastInputs(username=person.username, inputs=p["inputs"]))
     db.commit()
     return row
 
@@ -242,7 +326,7 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
 def view_result(db: Session, person: Who, row: Result) -> dict:
     prof = db.get(Profile, row.profile_id)
     version = db.get(SettingsVersion, row.settings_version_id)
-    return result_view(row, person, prof.name, version.number)
+    return result_view(row, person, prof.name, version.number, data_for(version, row.one_run_changes))
 
 
 def list_results(db: Session) -> list[dict]:

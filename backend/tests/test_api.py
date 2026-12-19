@@ -7,6 +7,7 @@ import json
 import pytest
 from openpyxl import load_workbook
 
+from .pdftext import pdf_text
 from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
 
 
@@ -138,24 +139,43 @@ def test_csv_export_carries_the_same_numbers_and_cost_for_an_admin(server, saved
     assert code == 200
     assert "Export-check" in headers["content-disposition"]
     rows = list(csv.reader(io.StringIO(raw.decode())))
-    assert ["Pieces per week", "43800", "pieces/week"] in rows
+    assert ["Pieces a week", "43800", ""] in rows
     assert ["Total", "112.79", "$"] in rows
 
 
-def test_xlsx_export_has_a_sheet_per_table(server, saved) -> None:
+def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     code, _, raw = call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx")
     assert code == 200
     book = load_workbook(io.BytesIO(raw))
-    assert {"Summary", "Cut plan", "BOM", "Minutes", "Capacity", "Cost", "Assumptions"} <= set(book.sheetnames)
+    assert book.sheetnames[:6] == ["Summary", "Cutting hours and capacity", "Lay plan and marker list",
+                                   "Fabric and rolls", "Cost", "Inputs"]
+    assert {"Order lines", "Marker request list", "Spreads", "Capacity", "Cost"} <= set(book.sheetnames)
+    assert "hours" in book.defined_names and "cost_piece" in book.defined_names
     capacity = {row[0]: row[1] for row in book["Capacity"].iter_rows(values_only=True)}
-    assert capacity["Pieces per week"] == 43800
+    assert capacity["Pieces a week"] == 43800
 
 
-def test_pdf_export_is_a_pdf(server, saved) -> None:
-    code, headers, raw = call(server, "GET", f"/api/runs/{saved['id']}/export/pdf")
+def test_pdf_export_is_the_report(server, saved) -> None:
+    code, headers, raw = call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?lang=es&units=metric")
     assert code == 200
     assert headers["content-type"] == "application/pdf"
-    assert raw.startswith(b"%PDF")
+    text = pdf_text(raw)
+    assert "Horas de corte y capacidad" in text and "Anexo: tablas completas" in text
+
+
+def test_a_run_and_a_preview_carry_the_math(server) -> None:
+    pid = profile_id(server)
+    view = ok(server, "POST", "/api/preview?lang=es", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")]})
+    assert [s["key"] for s in view["math"]][:2] == ["order", "layplan"]
+    assert view["math"][0]["title"] == "Orden"
+    assert "id" not in view or view["id"] is None
+    code, _, _ = call(server, "POST", "/api/preview?units=furlongs", {"profile_id": pid, "lines": [WORKED_LINE]})
+    assert code == 422
+
+
+def test_the_sample_order_is_served(server) -> None:
+    sample = ok(server, "GET", "/api/sample")
+    assert sample["lines"][0]["quantity"] == 1378
 
 
 def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(server, saved) -> None:
@@ -164,7 +184,7 @@ def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(serv
     assert set(data) == {"format_version", "conventions_version", "calculator", "app_version", "purpose",
                          "created_at", "settings_version", "order", "work_lines", "material_lines", "flags"}
     assert data["format_version"] == 1
-    assert data["conventions_version"] == "1.1"
+    assert data["conventions_version"] == "1.3"
     assert data["calculator"] == "cutting-room"
     assert data["order"] == {"name": "Export check", "quantity": 4800, "unit": "pieces"}
     steps = [w["step"] for w in data["work_lines"]]

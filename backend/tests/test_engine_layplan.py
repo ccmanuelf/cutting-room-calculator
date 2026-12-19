@@ -10,8 +10,10 @@ from app.engine.calc import InputError, calculate
 
 from .known_answers import site_and_fabrics
 
-EXACT = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_days": 1}
+EXACT = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads", "horizon_shifts": 1}
 OVER = EXACT | {"overproduction_allowed": True}
+# The group rules mix styles in one spread; keeping a style family together is a preference the planner turns off.
+MIX = {"keep_styles_together": False}
 
 
 def line(item, qty, ypp, color="Black", fabric="Body", **extra):
@@ -68,20 +70,55 @@ MADE_UP = [line("Product A", 400, 0.30), line("Product B", 200, 0.40), line("Pro
 
 
 def test_group_shares_one_spread_when_overproduction_is_allowed():
-    r = run(MADE_UP, choices=OVER, table=20.0, max_plies=20, end_in=0)
+    r = run(MADE_UP, choices=OVER | MIX, table=20.0, max_plies=20, end_in=0)
     assert r["counts"]["spreads"] == 1
     over = r["order"]["over"]
     assert 0 < over <= 0.03 * 750
 
 
 def test_group_cuts_exactly_without_overproduction():
-    r = run(MADE_UP, table=20.0, max_plies=20, end_in=0)
+    r = run(MADE_UP, choices=EXACT | MIX, table=20.0, max_plies=20, end_in=0)
     assert [x["over"] for x in r["lines"]] == [0, 0, 0]
     assert r["counts"]["spreads"] == 2
     assert all(s["plies"] <= 20 for s in r["spreads"])
     for s in r["spreads"]:
         assert s["lay_length_yd"] == pytest.approx(sum(
             i["pieces_per_ply"] * {1: 0.30, 2: 0.40, 3: 0.40}[i["row"]] for i in s["items"]))
+
+
+def test_keeping_styles_together_gives_each_spread_one_style():
+    # On by default (Dec 19): a spread carries one style; turned off, the same group shares spreads across styles.
+    kept = run(MADE_UP, choices=OVER, table=20.0, max_plies=20, end_in=0)
+    for s in kept["spreads"]:
+        assert len({i["item"] for i in s["items"]}) == 1
+    mixed = run(MADE_UP, choices=OVER | MIX, table=20.0, max_plies=20, end_in=0)
+    assert mixed["counts"]["spreads"] < kept["counts"]["spreads"]
+
+
+def test_sizes_of_one_style_still_share_a_spread_with_styles_kept_together():
+    sizes = [line("Shirt", 120, 0.5, size="S"), line("Shirt", 120, 0.5, size="M")]
+    r = run(sizes, table=12.0, max_plies=20, end_in=0)
+    assert r["counts"]["spreads"] == 1
+    assert {i["size"] for i in r["spreads"][0]["items"]} == {"S", "M"}
+
+
+def test_the_preferred_ply_floor_lifts_low_spreads_to_16_plies_when_the_group_can():
+    # A made-up three-size group: without the floor, shortest lays ends with a 13-ply spread; with the default floor
+    # of 16 (a preference, Dec 19) every spread reaches 16 plies, with the same number of spreads and pieces.
+    sizes = [line("P", 111, 0.3, size="S"), line("P", 16, 0.3, size="M"), line("P", 101, 0.6, size="L")]
+    choices = EXACT | {"optimize": "shortest_lay"}
+    floor = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0)
+    free = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0, ply_floor=0)
+    assert min(s["plies"] for s in free["spreads"]) < 16
+    assert min(s["plies"] for s in floor["spreads"]) >= 16
+    assert floor["counts"]["spreads"] == free["counts"]["spreads"]
+    assert floor["order"]["pieces_cut"] == free["order"]["pieces_cut"] == 228
+
+
+def test_a_small_order_still_plans_below_the_floor():
+    r = run([line("P", 10, 0.5)], table=12.0, max_plies=32, end_in=0)
+    assert r["order"]["pieces_cut"] == 10
+    assert r["spreads"][0]["plies"] < 16
 
 
 def test_no_spread_mixes_colors_or_fabric_types():
@@ -104,7 +141,7 @@ def test_a_line_that_does_not_allow_grouping_gets_its_own_spreads():
 def test_every_line_cuts_exactly_without_overproduction(qty):
     r = run([line("P", qty, 0.37), line("Q", qty + 3, 0.52)], table=12.0)
     assert [x["pieces_cut"] for x in r["lines"]] == [qty, qty + 3]
-    assert all(s["plies"] <= 20 for s in r["spreads"])
+    assert all(s["plies"] <= 32 for s in r["spreads"])
     assert all(s["lay_length_yd"] <= 12.0 + 1e-9 for s in r["spreads"])
 
 

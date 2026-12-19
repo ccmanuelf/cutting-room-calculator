@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import APP_VERSION, exports, service
+from . import APP_VERSION, exports, mathview, service
+from .sample import sample_order
 from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, find_user, hash_password, note_failed_sign_in,
                    require, sign_in_blocked, start_session, token_hash, who)
 from .engine.settings import legal_hours_per_week
@@ -194,25 +195,47 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
 
     # ----- runs and saved results -----------------------------------------------------------------------------------
 
+    def with_math(view: dict, lang: str, units: str) -> dict:
+        """The view plus the math behind every number, in the page's language and units (mathview)."""
+        if lang not in ("en", "es") or units not in ("us", "metric"):
+            raise HTTPException(422, "lang is en or es; units is us or metric")
+        return {**view, "math": mathview.steps(view, lang, units)}
+
+    @router.post("/preview")
+    def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+                session: Session = Depends(db)) -> dict:
+        """The live answer: worked out on every change, never saved."""
+        return with_math(service.preview_view(session, me, body), lang, units)
+
+    @router.get("/sample")
+    def sample(me: Who = Depends(person)) -> dict:
+        """The published sample order the page loads with its note."""
+        return sample_order()
+
     @router.post("/runs", status_code=201)
-    def run(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
-        return service.view_result(session, me, service.run_plan(session, me, body))
+    def run(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+            session: Session = Depends(db)) -> dict:
+        return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units)
 
     @router.get("/runs")
     def runs(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
         return service.list_results(session)
 
     @router.get("/runs/{run_id}")
-    def one_run(run_id: int, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+    def one_run(run_id: int, lang: str = "en", units: str = "us", me: Who = Depends(person),
+                session: Session = Depends(db)) -> dict:
         row = session.get(Result, run_id)
         if row is None:
             raise HTTPException(404, "No such saved result")
-        return service.view_result(session, me, row)
+        return with_math(service.view_result(session, me, row), lang, units)
 
     @router.get("/runs/{run_id}/export/{kind}")
-    def export(run_id: int, kind: str, me: Who = Depends(person), session: Session = Depends(db)) -> Response:
+    def export(run_id: int, kind: str, lang: str = "en", units: str = "us", me: Who = Depends(person),
+               session: Session = Depends(db)) -> Response:
         if kind not in exports.EXPORTS:
             raise HTTPException(404, "Export is csv, xlsx, pdf or json")
+        if lang not in ("en", "es") or units not in ("us", "metric"):
+            raise HTTPException(422, "lang is en or es; units is us or metric")
         row = session.get(Result, run_id)
         if row is None:
             raise HTTPException(404, "No such saved result")
@@ -220,7 +243,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         view = service.view_result(session, me, row)
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
         suffix = "handoff.json" if kind == "json" else kind
-        return Response(make(view), media_type=media,
+        return Response(make(view, lang, units), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 
     @router.get("/last-inputs")
