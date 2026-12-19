@@ -2,7 +2,6 @@
 headers, export text that never runs as a formula, and the limit on wrong sign-in tries."""
 
 import csv
-import re
 import io
 
 import pytest
@@ -14,6 +13,7 @@ from app.engine.calc import InputError
 from app.main import security_headers
 
 from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
+from .xlsx_eval import _tokens
 from .test_engine_layplan import EXACT, OVER, line, run
 
 PASSWORD = "a-long-test-password"
@@ -132,7 +132,8 @@ def test_an_unreadable_settings_body_is_refused(server, body) -> None:
 def test_export_text_that_starts_like_a_formula_stays_text(server) -> None:
     pid = profile_id(server)
     add_worked_fabric(server, pid)
-    lines = [WORKED_LINE | {"item": "=1+1", "color": "@Navy"}]
+    lines = [WORKED_LINE | {"item": "=1+1", "color": "@Navy"},
+             WORKED_LINE | {"item": 'x"&HYPERLINK("http://example.invalid")&"', "color": "Red"}]
     run_id = ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "+order", "lines": lines}, status=201)["id"]
 
     _, _, raw = call(server, "GET", f"/api/runs/{run_id}/export/csv")
@@ -144,12 +145,17 @@ def test_export_text_that_starts_like_a_formula_stays_text(server) -> None:
     book = load_workbook(io.BytesIO(raw))
     values = [c.value for sheet in book for row in sheet.iter_rows() for c in row]
     assert "'=1+1" in values
-    # The only formulas are the report's own math on named cells (and its numbers lines, kept as text); no typed
-    # text becomes a formula.
+    # The only formulas are the report's own, on its named cells: typed text never becomes a formula, and inside a
+    # formula it is a quoted string, its quotes doubled, so it cannot close the string and call a function.
     assert not [v for v in values if isinstance(v, str) and v in {"=1+1", "@Navy", "+order"}]
     assert not [v for v in values if isinstance(v, str) and v.startswith("@")]
-    own = re.compile(r"^=(ROUND\(.*\)|[a-z][a-z0-9_]*)$|^= ")
-    assert not [v for v in values if isinstance(v, str) and v.startswith("=") and not own.match(v)]
+    allowed = set(book.defined_names) | {"ROUND", "ROUNDUP", "MAX", "FIXED", "IF"}
+    formulas = [v for v in values if isinstance(v, str) and v.startswith("=")]
+    assert formulas
+    for f in formulas:
+        names = {text for kind, text in _tokens(f[1:]) if kind == "name"}
+        assert names <= allowed, f"{sorted(names - allowed)} in {f[:120]}"
+    assert 'x"&HYPERLINK("http://example.invalid")&"' in values  # kept as the text typed
 
 
 def test_too_many_wrong_passwords_wait_even_with_the_right_one(server) -> None:

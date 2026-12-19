@@ -102,4 +102,4 @@ Las capas máximas se fijan por tipo de tela: 32 para tela y 8 para vinil o tapi
 
 ## Exportaciones
 
-Un resultado guardado se exporta como reporte PDF, libro de Excel con fórmulas vivas, tablas CSV y un archivo de entrega para otra aplicación. El archivo de entrega lleva solo minutos y cantidades, nunca tarifas ni costos.
+Un resultado guardado se exporta como reporte PDF, libro de Excel, tablas CSV y un archivo de entrega para otra aplicación. Cada cifra del libro es una fórmula sobre su hoja de Entradas: cambie una entrada ahí y todas las hojas la siguen. Los reportes muestran la hora en su propia zona horaria. El archivo de entrega lleva solo minutos y cantidades, nunca tarifas ni costos.

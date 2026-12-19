@@ -102,4 +102,4 @@ Maximum plies is set per fabric type: 32 for fabric and 8 for vinyl or upholster
 
 ## Exports
 
-A saved result exports as a PDF report, an Excel workbook with live formulas, CSV tables and a hand-off file for another app. The hand-off file carries minutes and quantities only, never rates or costs.
+A saved result exports as a PDF report, an Excel workbook, CSV tables and a hand-off file for another app. Every figure in the workbook is a formula on its Inputs sheet: change an input there and every sheet follows. Reports print the time in your own time zone. The hand-off file carries minutes and quantities only, never rates or costs.

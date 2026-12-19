@@ -8,7 +8,7 @@ import DataGrid from '@/components/shared/DataGrid.vue'
 import { api } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { when } from '@/lib/format'
+import { savedByName, when } from '@/lib/format'
 import { session } from '@/lib/session'
 import ResultView from '@/screens/ResultView.vue'
 
@@ -22,7 +22,7 @@ onMounted(async () => {
   rows.value = await api.runs()
 })
 
-const shownRows = computed(() => rows.value.map(r => ({ ...r, saved: when(r.created_at) })))
+const shownRows = computed(() => rows.value.map(r => ({ ...r, created_by: savedByName(r.created_by), saved: when(r.created_at) })))
 const columns = computed<ColDef[]>(() => [
   { field: 'id', headerName: t('saved.number') },
   { field: 'name', headerName: t('saved.name') },

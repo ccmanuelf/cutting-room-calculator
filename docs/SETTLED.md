@@ -31,7 +31,9 @@ owner's settled list, updated Dec 19, 2026.
 13. Results show their logic as named formulas with parentheses around every group (redundant ones too), bracketed
     numerators and denominators, and long formulas split into named steps. On screen: plain-word names plus a line
     with the run's numbers plugged in. XLSX export: code-style names with live formulas (Dec 19). Why: a reader should
-    never have to remember operator order, and anyone can redo the result by hand.
+    never have to remember operator order, and anyone can redo the result by hand. The math carries whole numbers and
+    rounds only what it shows; every figure in the workbook, sentences and full tables included, is a formula on its
+    Inputs sheet (Dec 19, after the thread calculator's hands-on test).
 
 ## Method and values
 

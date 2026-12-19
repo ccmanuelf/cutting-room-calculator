@@ -183,8 +183,12 @@ function body(only: Line[]): RunBody {
 // ------------------------------------------------------------------ the live answer
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId], () => {
+// A saved result stays saved while only the language or the units change; any change to what is planned starts a
+// new, unsaved answer, and Save works again.
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId], () => {
   savedId.value = null
+}, { deep: true })
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId], () => {
   clearTimeout(timer)
   if (!canRun.value || !profileId.value || !counted.value.length) {
     asked++
@@ -215,7 +219,7 @@ async function refresh() {
 }
 
 async function save() {
-  if (partialLines.value.length || !counted.value.length)
+  if (partialLines.value.length || !counted.value.length || saving.value || savedId.value !== null)
     return
   saving.value = true
   try {
@@ -482,8 +486,8 @@ const fabricLabel = (fabric: string, key: string) => {
           <PlanAnswer :view="view" :partial-lines="partialLines" :empty="emptyText" :empty-detail="emptyDetail" :math-id="MATH_ID">
             <template #note><SampleNote :sample="sample" :source="sampleSource" /></template>
             <template #actions>
-              <button v-if="view" type="button" class="obtn" :disabled="saving || partialLines.length > 0" data-testid="save" @click="save">
-                <IconDeviceFloppy class="ic" aria-hidden="true" />{{ t('cut.save') }}
+              <button v-if="view" type="button" class="obtn" :disabled="saving || partialLines.length > 0 || savedId !== null" data-testid="save" @click="save">
+                <IconDeviceFloppy class="ic" aria-hidden="true" />{{ savedId !== null ? t('cut.savedButton') : t('cut.save') }}
               </button>
               <ExportLinks v-if="savedId !== null" :id="savedId" />
             </template>

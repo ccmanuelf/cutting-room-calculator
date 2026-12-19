@@ -13,6 +13,7 @@ from .auth import Who
 from .engine.calc import InputError, calculate, planning_horizon
 from .sample import apply_sample as _apply_sample
 from .engine.settings import legal_hours_per_week, load_seed, values
+from .mathview import show_number
 from .store import LastInputs, Profile, Result, SettingsVersion, current_version
 
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
@@ -218,6 +219,11 @@ def differs_from_default(data: dict, profile_name: str) -> list[dict]:
     return out
 
 
+def _shown(value) -> str:
+    """A setting's value in a message: up to six decimals, no float noise (0.1 + 0.2 reads 0.3)."""
+    return show_number(float(value), 6) if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
+
+
 def _flags(data: dict, choices: dict) -> list[str]:
     s = data["settings"]
     flags = []
@@ -229,10 +235,10 @@ def _flags(data: dict, choices: dict) -> list[str]:
             continue
         if name == "ticket_per_piece_min" and choices.get("ticketing") != "piece":
             continue
-        flags.append(f"{entry['label']} is an estimate until timed ({entry['value']} {entry['unit']})")
+        flags.append(f"{entry['label']} is an estimate until timed ({_shown(entry['value'])} {entry['unit']})")
     for fabric in data["fabric_types"]:
         if fabric["relaxation_h"]["value"]:
-            flags.append(f"{fabric['name']}: relaxation is on ({fabric['relaxation_h']['value']} h per spread)")
+            flags.append(f"{fabric['name']}: relaxation is on ({_shown(fabric['relaxation_h']['value'])} h per spread)")
     return flags
 
 

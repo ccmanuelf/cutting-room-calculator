@@ -4,9 +4,13 @@ import csv
 import io
 import json
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from openpyxl import load_workbook
+
+from app import service
 
 from .pdftext import pdf_text
 from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
@@ -153,7 +157,7 @@ def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     assert {"Order lines", "Marker request list", "Spreads", "Capacity", "Cost"} <= set(book.sheetnames)
     assert "hours" in book.defined_names and "cost_piece" in book.defined_names
     capacity = {row[0]: row[1] for row in book["Capacity"].iter_rows(values_only=True)}
-    assert capacity["Pieces a week"] == 43800
+    assert capacity["Pieces a week"] == "=pieces_week"  # a formula on the Inputs sheet (test_xlsx_live works it out)
 
 
 def test_pdf_export_is_the_report(server, saved) -> None:
@@ -335,3 +339,28 @@ def test_rows_are_named_by_the_page_line_number_it_sends(server) -> None:
     code, _, data = call(server, "POST", "/api/preview", {"profile_id": pid, "lines": [dict(b)]})
     assert (code, data["detail"]) == (422, "Row 4: marker length is missing")
     assert ok(server, "POST", "/api/preview", {"profile_id": pid, "lines": [a, b]})["output"]["lines"][1]["row"] == 4
+
+
+def test_the_reports_print_the_run_time_in_the_reader_s_zone(server, saved) -> None:
+    """The thread calculator's test, Dec 19: PDF and XLSX times were UTC with no zone. They are the reader's local
+    time, the zone named; with no zone given they say UTC."""
+    stamp = datetime.fromisoformat(saved["created_at"]).astimezone(ZoneInfo("America/Mexico_City"))
+    local = f"{stamp:%Y-%m-%d %H:%M} UTC−06:00"
+    flat = " ".join(pdf_text(call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?tz=America/Mexico_City")[2]).split())
+    assert local in flat
+    book = load_workbook(io.BytesIO(call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx?tz=America/Mexico_City")[2]))
+    assert local in book["Summary"]["A3"].value
+    plain = " ".join(pdf_text(call(server, "GET", f"/api/runs/{saved['id']}/export/pdf")[2]).split())
+    assert "UTC+00:00" in plain
+    assert call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?tz=../../etc/passwd")[0] == 422
+    assert call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?tz=Nowhere/Atall")[0] == 200  # unknown: UTC
+
+
+def test_a_flag_shows_a_setting_without_float_noise() -> None:
+    """The thread calculator's test, Dec 19: raw floats in what the reports print."""
+    data = {"settings": {"spread_fixed_min": {"estimate": True, "label": "Spreading, fixed part (a)",
+                                              "value": 0.1 + 0.2, "unit": "min/ply"}},
+            "fabric_types": [{"name": "Body", "relaxation_h": {"value": 1 / 3}}]}
+    flags = service._flags(data, {})
+    assert flags == ["Spreading, fixed part (a) is an estimate until timed (0.3 min/ply)",
+                     "Body: relaxation is on (0.333333 h per spread)"]

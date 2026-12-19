@@ -16,7 +16,9 @@ with good default values that the people who set them can change.
 - **Defaults** ship as placeholders in `backend/seed/settings.json`. Weekly hours default to the Mexico legal maximum
   for the plan year (46 in 2027, 44 in 2028, 42 in 2029, 40 from 2030), and a PowerUser can lower them.
 - **Exports**: a PDF report (a cover of one-line answers that link to stand-alone sections, then an appendix of full
-  tables), an XLSX workbook with the same structure and live formulas, CSV tables, and the JSON hand-off file another
+  tables), an XLSX workbook with the same structure in which every figure is a formula on its Inputs sheet (change an
+  input and every sheet follows; only the flags and warnings stay as the run found them), CSV tables, and the JSON
+  hand-off file another
   app can read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json`
   is one, made by running the guide's worked example; it never carries a rate or a cost.
 - **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The

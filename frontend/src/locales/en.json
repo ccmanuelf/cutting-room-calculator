@@ -20,7 +20,8 @@
     "signOut": "Sign out",
     "dark": "Dark",
     "motion": "Motion",
-    "solo": "Solo mode · Admin"
+    "solo": "Solo mode · Admin",
+    "sideways": "Scroll sideways to see every column"
   },
   "grid": {
     "noRows": "No rows to show"
@@ -74,7 +75,7 @@
     "rerun": "Run again with these inputs"
   },
   "settings": {
-    "version": "Version {version}, saved by {by} on {at}",
+    "version": "Version {version}, saved {by} on {at}",
     "readOnly": "Only a PowerUser or Admin can change settings. You can see them here.",
     "notSet": "Not set",
     "estimate": "Estimate until timed",
@@ -95,9 +96,10 @@
     "copyProfile": "Copy from {name}",
     "profileAdded": "{name} added",
     "history": "Version history",
-    "versionLine": "Version {version}, {by}, {at}: {note}",
+    "versionLine": "Version {version}, saved {by}, {at}: {note}",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "savedButton": "Saved"
   },
   "source": {
     "default": "Default",
@@ -136,7 +138,7 @@
     "readerNote": "Readers see saved results. A Creator, PowerUser or Admin can run a plan.",
     "save": "Save result",
     "saved": "Saved as result {id}.",
-    "savedMeta": "Saved by {by}, {at} · {profile}, settings version {version}",
+    "savedMeta": "Saved {by}, {at} · {profile}, settings version {version}",
     "field": {
       "item": "Item",
       "size": "Size",
@@ -439,7 +441,8 @@
       "spreads": "{n} spread | {n} spreads",
       "plies": "{n} ply | {n} plies",
       "rolls": "{n} roll | {n} rolls"
-    }
+    },
+    "savedButton": "Saved"
   },
   "calc": {
     "atLeast": "At least",
@@ -481,5 +484,12 @@
       "notNumber": "Pasted \"{raw}\" is not a number",
       "ambiguous": "Pasted \"{raw}\" could be thousands or a decimal; type it with a point"
     }
+  },
+  "who": {
+    "by": "by {name}",
+    "solo": "on this computer",
+    "seed": "as the starting settings",
+    "soloName": "This computer",
+    "seedName": "Starting settings"
   }
 }

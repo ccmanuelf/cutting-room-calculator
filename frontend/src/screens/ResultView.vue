@@ -12,7 +12,7 @@ import PlanAnswer from '@/components/cutting/PlanAnswer.vue'
 import SettingsUsed from '@/components/cutting/SettingsUsed.vue'
 import Tiles from '@/components/cutting/Tiles.vue'
 import { api } from '@/api'
-import { number, when } from '@/lib/format'
+import { number, savedBy, when } from '@/lib/format'
 import { units } from '@/lib/units'
 
 // A saved result, as the plan screen showed it when it was saved: the same answer, tiles, lay plan, marker list,
@@ -32,7 +32,7 @@ watch([() => props.id, locale, units], async () => {
   <div v-if="view" class="crc" data-testid="saved-result">
     <div class="meta">
       <h2 class="name">{{ view.name }}</h2>
-      <p class="muted small">{{ t('cut.savedMeta', { by: view.created_by, at: when(view.created_at), profile: view.profile, version: view.settings_version }) }}</p>
+      <p class="muted small">{{ t('cut.savedMeta', { by: savedBy(view.created_by), at: when(view.created_at), profile: view.profile, version: view.settings_version }) }}</p>
       <p v-if="view.one_run_changes.length" class="chip-line" data-testid="one-run-changes">
         {{ t('cut.oneRun.used', { list: view.one_run_changes.map(c => `${c.label}: ${c.to}`).join(', ') }) }}
       </p>

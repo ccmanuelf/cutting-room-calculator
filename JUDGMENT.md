@@ -29,3 +29,16 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the reviewer agent.
   - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
     old code, and the checks rerun.
+
+- **2026-12-19 — Eight fixes carried over from the thread calculator's hands-on test** (pull request 1)
+  - Produced: the rebuilt calculator, its reports and its page, with CI green.
+  - Wrong: the workbook typed in most of its figures (sentences, conditions, tiles, full tables) and stored the lay
+    plan's and fabric's answers as text, so a changed input left them stale; the math chained rounded figures, so a
+    figure could land 0.01 off the table beside it; Save saved again on a second press, and the settings Save made a
+    version with nothing changed; at 390 px the settings and accounts tables ran off the screen with nothing to say
+    so; "See the math" stopped with its heading under the slim answer bar; the reports printed UTC times with no
+    zone; a flag could print a setting's float noise; the page named solo mode and the seed as "solo" and "seed".
+  - Caught by: the coordinator, from a hands-on test of the thread calculator that found the same problems there.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
+    old code (`test_xlsx_live.py` changes an input and holds every sheet to the run with that input, cell by cell;
+    `test_mathview.py` holds each formula to the engine's own figure), and the checks rerun.

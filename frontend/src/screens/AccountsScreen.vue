@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { refreshSession, session, signIn } from '@/lib/session'
+import Sideways from '@/components/shared/Sideways.vue'
 
 const { t } = useI18n()
 const users = ref<User[]>([])
@@ -116,46 +117,48 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
         <CardTitle>{{ t('accounts.people') }}</CardTitle>
       </CardHeader>
       <CardContent class="flex flex-col gap-4">
-        <table class="w-full text-body" data-testid="users">
-          <thead>
-            <tr class="text-left text-muted-foreground">
-              <th class="p-1">
-                {{ t('signIn.username') }}
-              </th>
-              <th class="p-1">
-                {{ t('accounts.role') }}
-              </th>
-              <th class="p-1">
-                {{ t('accounts.active') }}
-              </th>
-              <th class="p-1">
-                <span class="sr-only">{{ t('accounts.password') }}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="u in users" :key="u.id" class="border-b border-border">
-              <td class="p-1">
-                {{ u.username }}
-              </td>
-              <td class="p-1">
-                <select :value="u.role" :class="selectClass" :aria-label="t('accounts.roleOf', { name: u.username })" @change="e => change(u, { role: (e.target as HTMLSelectElement).value as Role })">
-                  <option v-for="r in roles" :key="r" :value="r">
-                    {{ t(`roles.${r}`) }}
-                  </option>
-                </select>
-              </td>
-              <td class="p-1">
-                <input type="checkbox" class="size-4" :checked="u.active" :aria-label="t('accounts.activeOf', { name: u.username })" @change="change(u, { active: !u.active })">
-              </td>
-              <td class="p-1">
-                <Button variant="ghost" size="sm" @click="resetPassword(u)">
-                  {{ t('accounts.setPassword') }}
-                </Button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <Sideways>
+          <table class="w-full text-body" data-testid="users">
+            <thead>
+              <tr class="text-left text-muted-foreground">
+                <th class="p-1">
+                  {{ t('signIn.username') }}
+                </th>
+                <th class="p-1">
+                  {{ t('accounts.role') }}
+                </th>
+                <th class="p-1">
+                  {{ t('accounts.active') }}
+                </th>
+                <th class="p-1">
+                  <span class="sr-only">{{ t('accounts.password') }}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="u in users" :key="u.id" class="border-b border-border">
+                <td class="p-1">
+                  {{ u.username }}
+                </td>
+                <td class="p-1">
+                  <select :value="u.role" :class="selectClass" :aria-label="t('accounts.roleOf', { name: u.username })" @change="e => change(u, { role: (e.target as HTMLSelectElement).value as Role })">
+                    <option v-for="r in roles" :key="r" :value="r">
+                      {{ t(`roles.${r}`) }}
+                    </option>
+                  </select>
+                </td>
+                <td class="p-1">
+                  <input type="checkbox" class="size-4" :checked="u.active" :aria-label="t('accounts.activeOf', { name: u.username })" @change="change(u, { active: !u.active })">
+                </td>
+                <td class="p-1">
+                  <Button variant="ghost" size="sm" @click="resetPassword(u)">
+                    {{ t('accounts.setPassword') }}
+                  </Button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </Sideways>
         <div class="flex flex-wrap items-end gap-3">
           <Field v-slot="{ id }" :label="t('signIn.username')">
             <Input :id="id" v-model="newName" autocomplete="off" />

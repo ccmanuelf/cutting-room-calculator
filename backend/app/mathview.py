@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 
 # ---------------------------------------------------------------- the tree
 
@@ -63,8 +64,14 @@ def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
 def total(*t): return t[0] if len(t) == 1 else add(*t)
 
 
+def half_up(value: float, decimals: int) -> Decimal:
+    """Rounded as a spreadsheet rounds: on the number's first 15 digits, half away from zero, so 0.125 is 0.13 and
+    1134 ÷ 60 ÷ 12.8 (1.4765625, held as 1.47656249999...) is 1.476563 to six places."""
+    return Decimal(f"{float(value):.15g}").quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+
+
 def shown(value: float, decimals: int | None) -> float:
-    return value if decimals is None else round(value, decimals)
+    return value if decimals is None else float(half_up(value, decimals))
 
 
 def show_number(value: float, decimals: int | None = None) -> str:
@@ -80,7 +87,7 @@ def show_number(value: float, decimals: int | None = None) -> str:
 
 def evaluate(term: Term) -> float:
     if term.kind == "q":
-        return shown(term.q.value, term.q.decimals)
+        return term.q.value  # whole: a number is rounded only where it is shown
     values = [evaluate(t) for t in term.terms]
     if term.kind == "fn":
         if term.op == "roundUp":
@@ -142,13 +149,50 @@ def excel(term: Term, names: dict[str, str]) -> str:
     any other quantity is a constant written as its number."""
     if term.kind == "q":
         q = term.q
-        return f"({names[q.code]})" if q.code in names else f"({show_number(q.value, q.decimals)})"
+        return f"({names[q.code]})" if q.code in names else f"({show_number(q.value)})"
     inner = [excel(t, names) for t in term.terms]
     if term.kind == "fn":
         if term.op == "roundUp":
             return f"ROUNDUP(ROUND({inner[0]},9),0)"
         return f"MAX({','.join(inner)})"
     return "(" + XL_OPS[term.op].join(inner) + ")"
+
+
+def _xl_text(text: str) -> str:
+    return '"' + text.replace('"', '""') + '"'
+
+
+def _xl_number(q: Q, names: dict[str, str]) -> str:
+    """A quantity as the text the values line shows: its named cell, rounded to its decimals, as text."""
+    if q.code not in names:
+        return _xl_text(show_number(q.value, q.decimals))
+    return f"ROUND({names[q.code]},{q.decimals if q.decimals is not None else 10})&\"\""
+
+
+def _xl_render(term: Term, lang: str, names: dict[str, str]) -> list[str]:
+    if term.kind == "q":
+        return [_xl_text("("), _xl_number(term.q, names), _xl_text(")")]
+    joiner = _xl_text(f" {term.op} " if term.kind == "group" else ", ")
+    out = [_xl_text(f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "(")]
+    for i, t in enumerate(term.terms):
+        if i:
+            out.append(joiner)
+        out.extend(_xl_render(t, lang, names))
+    out.append(_xl_text(")"))
+    return out
+
+
+def excel_values(f: Formula, names: dict[str, str], lang: str) -> str:
+    """The values line ("= ((175) × (8.8)) = 1540.8") as a formula, so it follows the Inputs sheet as well."""
+    parts = [_xl_text("= "), *_xl_render(f.term, lang, names), _xl_text(" = "), _xl_number(f.result, names)]
+    merged: list[str] = []
+    for p in parts:  # join neighbouring literals, so the formula stays short
+        if merged and merged[-1].startswith('"') and p.startswith('"') and merged[-1].endswith('"') \
+                and not merged[-1].endswith('&""'):
+            merged[-1] = merged[-1][:-1] + p[1:]
+        else:
+            merged.append(p)
+    return "&".join(merged)
 
 
 @dataclass
@@ -159,10 +203,10 @@ class Formula:
     decimals: int | None
     unit: str
     exact: float  # what the calculation itself produced, before any rounding
-    value: float = 0.0
+    value: float = 0.0  # whole, as the chain carries it; `decimals` says how it is shown
 
     def __post_init__(self):
-        self.value = shown(evaluate(self.term), self.decimals)
+        self.value = evaluate(self.term)
 
     @property
     def result(self) -> Q:
@@ -269,6 +313,7 @@ N = {
     "past": ("Cutting hours past the horizon", "Horas de corte más allá del horizonte"),
     "week": ("Hours per week", "Horas por semana"),
     "pieces_all": ("Pieces cut", "Piezas cortadas"),
+    "spreads_all": ("Spreads in all", "Tendidos en total"),
     "fabric_all": ("Fabric, yd", "Tela, yd"),
     "fabric_m": ("Fabric, m", "Tela, m"),
     "marker_len_m": ("Marker length, m", "Largo del trazo, m"),
@@ -501,7 +546,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         min_f += [spreading, *extra, cutting, stacks, handling, plot_h, printing, marker_yd]
         marker_res.append({"m": m, "fabric": fabric_m, "spreading": spreading, "cutting": cutting,
                            "handling": handling, "plot_h": plot_h, "printing": printing, "marker_yd": marker_yd,
-                           "plies_all": plies_all})
+                           "plies_all": plies_all, "spreads": spreads})
 
     # Fabric and rolls per fabric and color group.
     group_rolls: list[Q] = []
@@ -569,8 +614,9 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     shifts = b.f("shifts", larger(*parts), DS, cap["shifts"])
     hours = b.f("hours", mul(shifts.result, shift), 2, cap["cutting_hours"], unit="h")
     hours_f += [shifts, hours]
+    # The horizon is a run choice the workbook's sentences test against, past it or not.
+    horizon = b.q("horizon", cap["horizon_shifts"], 0, src="input:choice:horizon_shifts")
     if cap["past_horizon_hours"] > 0:
-        horizon = b.q("horizon", cap["horizon_shifts"], 0, src="input:choice:horizon_shifts")
         hours_f.append(b.f("past", sub(hours.result, mul(horizon, shift)), 2, cap["past_horizon_hours"], unit="h"))
 
     # The totals the tiles show.
@@ -582,6 +628,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         pieces = pieces.result
     else:
         pieces = cut_parts[0]
+    summed_into(tot_f, b, "spreads_all", [r["spreads"] for r in marker_res], out["counts"]["spreads"], 0)
     fabric_all = summed_into(tot_f, b, "fabric_all", group_fabric, out["bom"]["fabric_yd"], DF)
     per_piece = b.f("fabric_piece", div(fabric_all, pieces), 4, out["bom"]["fabric_yd_per_piece"])
     tot_f += [per_piece, *in_m(per_piece, "fabric_piece_m", 4)]

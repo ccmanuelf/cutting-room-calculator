@@ -20,7 +20,8 @@
     "signOut": "Cerrar sesión",
     "dark": "Oscuro",
     "motion": "Animación",
-    "solo": "Modo individual · Admin"
+    "solo": "Modo individual · Admin",
+    "sideways": "Deslice de lado para ver todas las columnas"
   },
   "grid": {
     "noRows": "No hay filas que mostrar"
@@ -74,7 +75,7 @@
     "rerun": "Calcular de nuevo con estos datos"
   },
   "settings": {
-    "version": "Versión {version}, guardada por {by} el {at}",
+    "version": "Versión {version}, guardada {by} el {at}",
     "readOnly": "Solo un PowerUser o Admin puede cambiar la configuración. Aquí puede verla.",
     "notSet": "Sin valor",
     "estimate": "Estimado hasta medirlo",
@@ -95,9 +96,10 @@
     "copyProfile": "Copiar de {name}",
     "profileAdded": "{name} agregado",
     "history": "Historial de versiones",
-    "versionLine": "Versión {version}, {by}, {at}: {note}",
+    "versionLine": "Versión {version}, guardada {by}, {at}: {note}",
     "on": "Sí",
-    "off": "No"
+    "off": "No",
+    "savedButton": "Guardado"
   },
   "source": {
     "default": "Predeterminado",
@@ -136,7 +138,7 @@
     "readerNote": "Los lectores ven resultados guardados. Un Creador, PowerUser o Admin puede calcular un plan.",
     "save": "Guardar resultado",
     "saved": "Guardado como resultado {id}.",
-    "savedMeta": "Guardado por {by}, {at} · {profile}, versión de configuración {version}",
+    "savedMeta": "Guardado {by}, {at} · {profile}, versión de configuración {version}",
     "field": {
       "item": "Artículo",
       "size": "Talla",
@@ -439,7 +441,8 @@
       "spreads": "{n} tendido | {n} tendidos",
       "plies": "{n} capa | {n} capas",
       "rolls": "{n} rollo | {n} rollos"
-    }
+    },
+    "savedButton": "Guardado"
   },
   "calc": {
     "atLeast": "Al menos",
@@ -481,5 +484,12 @@
       "notNumber": "Lo pegado, \"{raw}\", no es un número",
       "ambiguous": "Lo pegado, \"{raw}\", puede ser miles o un decimal; escríbalo con punto"
     }
+  },
+  "who": {
+    "by": "por {name}",
+    "solo": "en esta computadora",
+    "seed": "como configuración inicial",
+    "soloName": "Esta computadora",
+    "seedName": "Configuración inicial"
   }
 }

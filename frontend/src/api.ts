@@ -233,7 +233,9 @@ export type ExportKind = 'csv' | 'xlsx' | 'pdf' | 'json'
 
 /** Downloads an export with the sign-in header, which a plain link cannot send. */
 export async function download(id: number, kind: ExportKind, lang: Lang = 'en', units: ApiUnits = 'us') {
-  const response = await fetch(`/api/runs/${id}/export/${kind}?lang=${lang}&units=${units}`, { headers: headers(false) })
+  // The reports print the run's time in the reader's own zone, named (the browser's zone, as the page shows times).
+  const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+  const response = await fetch(`/api/runs/${id}/export/${kind}?lang=${lang}&units=${units}&tz=${tz}`, { headers: headers(false) })
   if (!response.ok)
     throw new ApiError(response.status, response.statusText)
   const disposition = response.headers.get('content-disposition') ?? ''

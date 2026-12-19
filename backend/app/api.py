@@ -230,12 +230,14 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return with_math(service.view_result(session, me, row), lang, units)
 
     @router.get("/runs/{run_id}/export/{kind}")
-    def export(run_id: int, kind: str, lang: str = "en", units: str = "us", me: Who = Depends(person),
-               session: Session = Depends(db)) -> Response:
+    def export(run_id: int, kind: str, lang: str = "en", units: str = "us", tz: str | None = None,
+               me: Who = Depends(person), session: Session = Depends(db)) -> Response:
         if kind not in exports.EXPORTS:
             raise HTTPException(404, "Export is csv, xlsx, pdf or json")
         if lang not in ("en", "es") or units not in ("us", "metric"):
             raise HTTPException(422, "lang is en or es; units is us or metric")
+        if tz is not None and not re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", tz):
+            raise HTTPException(422, "tz is a time zone name, such as America/Mexico_City")
         row = session.get(Result, run_id)
         if row is None:
             raise HTTPException(404, "No such saved result")
@@ -246,7 +248,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
                                      "export it")
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
         suffix = "handoff.json" if kind == "json" else kind
-        return Response(make(view, lang, units), media_type=media,
+        return Response(make(view, lang, units, tz), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 
     @router.get("/last-inputs")

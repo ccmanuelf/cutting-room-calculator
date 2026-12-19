@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { number } from '@/lib/format'
 import { activities, crewMinutes } from '@/lib/result'
+import Sideways from '@/components/shared/Sideways.vue'
 
 // Minutes by activity: a bar chart beside the table. Picking a bar or a row links the two. Printing runs on the
 // plotters, its own resource, and is hatched apart from the crew's time.
@@ -47,7 +48,7 @@ const pick = (key: string) => (picked.value = picked.value === key ? null : key)
           <span>{{ t('cut.minutes.pickHint') }}</span>
         </div>
       </div>
-      <div style="overflow-x:auto">
+      <Sideways>
         <table class="mtab">
           <thead>
             <tr><th>{{ t('cut.minutes.activity') }}</th><th>{{ t('cut.minutes.resource') }}</th><th>{{ t('cut.minutes.minutes') }}</th><th v-if="cost">{{ t('cut.minutes.cost') }}</th></tr>
@@ -64,7 +65,7 @@ const pick = (key: string) => (picked.value = picked.value === key ? null : key)
             <tr><td>{{ t('cut.minutes.crewTotal') }}</td><td /><td class="num r">{{ number(crewMinutes(view), 2) }}</td><td v-if="cost" class="num r">${{ number(view.output.cost.labor, 2) }}</td></tr>
           </tfoot>
         </table>
-      </div>
+      </Sideways>
     </div>
   </section>
 </template>

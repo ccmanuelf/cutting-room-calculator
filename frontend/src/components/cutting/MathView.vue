@@ -24,3 +24,9 @@ const { t } = useI18n()
     </MathStep>
   </section>
 </template>
+
+<style scoped>
+/* "See the math" jumps here while the slim answer bar is showing at the top of the window (up to two lines on a
+   phone): the heading stops below it, not under it. */
+section { scroll-margin-top: 112px; }
+</style>

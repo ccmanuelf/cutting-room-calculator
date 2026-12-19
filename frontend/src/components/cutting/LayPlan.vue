@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { number } from '@/lib/format'
 import { groups, setting, tableLength } from '@/lib/result'
 import { shownUnit, toShown, units } from '@/lib/units'
+import Sideways from '@/components/shared/Sideways.vue'
 
 // The lay plan, grouped by fabric type and color: each group's spreads drawn on the table, then listed. A spread never
 // mixes groups. A spread longer than the table is drawn past it, hatched, and named.
@@ -81,7 +82,7 @@ const items = (s: Group['spreads'][number]) => s.items.map(i => [i.item, i.size]
           </div>
         </div>
       </div>
-      <div style="overflow-x:auto">
+      <Sideways>
         <table class="sprs">
           <thead>
             <tr><th>{{ t('cut.lay.spread') }}</th><th>{{ t('cut.lay.marker') }}</th><th>{{ t('cut.lay.pliesCol') }}</th><th>{{ t('cut.lay.lay') }}</th><th>{{ t('cut.lay.pcsPly') }}</th><th>{{ t('cut.lay.pieces') }}</th></tr>
@@ -97,7 +98,7 @@ const items = (s: Group['spreads'][number]) => s.items.map(i => [i.item, i.size]
             </tr>
           </tbody>
         </table>
-      </div>
+      </Sideways>
     </div>
     <p class="small muted" style="margin:4px 2px 0">{{ t('cut.lay.foot', { end: endAllow, plies: maxPlies }) }}</p>
   </section>

@@ -9,9 +9,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { exactNumber, when } from '@/lib/format'
+import { exactNumber, savedBy, when } from '@/lib/format'
 import { parseNumber } from '@/lib/order'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
+import Sideways from '@/components/shared/Sideways.vue'
 
 const { t } = useI18n()
 const profiles = ref<Profile[]>([])
@@ -27,6 +28,16 @@ const newProfile = ref('')
 const error = ref('')
 
 const editable = computed(() => !!view.value?.editable)
+// Save works while something is changed; once saved it reads "Saved" until the next change, so a second press cannot
+// make a second, identical version.
+const changed = computed(() => Object.keys(site.value).length > 0 || added.value.length > 0 || removed.value.length > 0
+  || Object.values(fabrics.value).some(f => Object.keys(f).length > 0))
+const saving = ref(false)
+const justSaved = ref(false)
+watch([site, fabrics, added, removed], () => {
+  if (changed.value)
+    justSaved.value = false
+}, { deep: true })
 
 async function load() {
   error.value = ''
@@ -78,8 +89,9 @@ function sourceLabel(source: string) {
 }
 
 async function save() {
-  if (!profileId.value)
+  if (!profileId.value || !changed.value || saving.value)
     return
+  saving.value = true
   error.value = ''
   const body: Record<string, unknown> = {}
   if (Object.keys(site.value).length)
@@ -95,9 +107,13 @@ async function save() {
     const saved = await api.saveSettings(profileId.value, body)
     toast.success(t('settings.saved', { version: saved.version }))
     await load()
+    justSaved.value = true
   }
   catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
+  }
+  finally {
+    saving.value = false
   }
 }
 
@@ -140,7 +156,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           </select>
         </Field>
         <p v-if="view" class="text-body text-muted-foreground" data-testid="settings-version">
-          {{ t('settings.version', { version: view.version, by: view.created_by, at: when(view.created_at) }) }}
+          {{ t('settings.version', { version: view.version, by: savedBy(view.created_by), at: when(view.created_at) }) }}
         </p>
         <p v-if="view && !editable" class="text-body text-muted-foreground" data-testid="read-only">
           {{ t('settings.readOnly') }}
@@ -154,42 +170,44 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           <CardTitle>{{ t(`settings.groups.${group}`, String(group)) }}</CardTitle>
         </CardHeader>
         <CardContent>
-          <table class="w-full text-body">
-            <tbody>
-              <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top">
-                <th scope="row" class="py-2 pr-4 text-left font-normal">
-                  <div>{{ entry.label }}</div>
-                  <div v-if="entry.note" class="text-muted-foreground">
-                    {{ entry.note }}
-                  </div>
-                </th>
-                <td class="w-48 py-2">
-                  <Input
-                    v-if="editable"
-                    :model-value="shown(key in site ? site[key] : entry.value, entry.unit)"
-                    inputmode="decimal"
-                    :placeholder="t('settings.notSet')"
-                    :aria-label="entry.label"
-                    @update:model-value="v => site[key] = fromShown(parseNumber(v), entry.unit, units)"
-                  />
-                  <span v-else class="tabular-nums">{{ readOnly(entry) }}</span>
-                </td>
-                <td class="py-2 pl-2 text-muted-foreground">
-                  {{ shownUnit(entry.unit) }}
-                </td>
-                <td class="py-2 pl-2">
-                  <div class="flex flex-wrap gap-1">
-                    <Badge variant="outline">
-                      {{ sourceLabel(entry.source) }}
-                    </Badge>
-                    <Badge v-if="entry.estimate" variant="outline">
-                      {{ t('settings.estimate') }}
-                    </Badge>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <Sideways>
+            <table class="w-full text-body">
+              <tbody>
+                <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top">
+                  <th scope="row" class="py-2 pr-4 text-left font-normal">
+                    <div>{{ entry.label }}</div>
+                    <div v-if="entry.note" class="text-muted-foreground">
+                      {{ entry.note }}
+                    </div>
+                  </th>
+                  <td class="w-28 py-2 sm:w-48">
+                    <Input
+                      v-if="editable"
+                      :model-value="shown(key in site ? site[key] : entry.value, entry.unit)"
+                      inputmode="decimal"
+                      :placeholder="t('settings.notSet')"
+                      :aria-label="entry.label"
+                      @update:model-value="v => site[key] = fromShown(parseNumber(v), entry.unit, units)"
+                    />
+                    <span v-else class="tabular-nums">{{ readOnly(entry) }}</span>
+                  </td>
+                  <td class="py-2 pl-2 text-muted-foreground">
+                    {{ shownUnit(entry.unit) }}
+                  </td>
+                  <td class="py-2 pl-2">
+                    <div class="flex flex-wrap gap-1">
+                      <Badge variant="outline">
+                        {{ sourceLabel(entry.source) }}
+                      </Badge>
+                      <Badge v-if="entry.estimate" variant="outline">
+                        {{ t('settings.estimate') }}
+                      </Badge>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </Sideways>
         </CardContent>
       </Card>
 
@@ -249,8 +267,8 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
         {{ error }}
       </p>
       <div v-if="editable">
-        <Button variant="primary" @click="save">
-          {{ t('settings.save') }}
+        <Button variant="primary" :disabled="!changed || saving" data-testid="settings-save" @click="save">
+          {{ justSaved && !changed ? t('settings.savedButton') : t('settings.save') }}
         </Button>
       </div>
 
@@ -275,7 +293,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
         <CardContent>
           <ul class="flex flex-col gap-1 text-body" data-testid="versions">
             <li v-for="v in versions" :key="v.number">
-              {{ t('settings.versionLine', { version: v.number, by: v.created_by, at: when(v.created_at), note: v.note }) }}
+              {{ t('settings.versionLine', { version: v.number, by: savedBy(v.created_by), at: when(v.created_at), note: v.note }) }}
             </li>
           </ul>
         </CardContent>

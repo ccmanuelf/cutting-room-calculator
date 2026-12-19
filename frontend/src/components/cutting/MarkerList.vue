@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { number } from '@/lib/format'
 import { shownUnit, toShown, units } from '@/lib/units'
+import Sideways from '@/components/shared/Sideways.vue'
 
 // The marker request list, in the floor's own columns (style, size, sets, copies, color, plies): what the nesting
 // team draws and prints. Identical spreads are one marker with copies; a mixed marker lists each size it holds.
@@ -21,7 +22,7 @@ const L = (yd: number) => number(toShown(yd, 'yd', units.value) as number, 3)
       <h3 id="mk-h" class="hic"><IconListDetails class="ic" aria-hidden="true" />{{ t('cut.markers.title') }}</h3>
       <span class="muted small">{{ t('cut.markers.lead', { n: markers.length }, markers.length) }}</span>
     </div>
-    <div style="overflow-x:auto">
+    <Sideways>
       <table class="sprs">
         <thead>
           <tr>
@@ -45,7 +46,7 @@ const L = (yd: number) => number(toShown(yd, 'yd', units.value) as number, 3)
           </template>
         </tbody>
       </table>
-    </div>
+    </Sideways>
   </section>
 </template>
 

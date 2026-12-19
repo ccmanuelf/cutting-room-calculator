@@ -62,23 +62,24 @@ def test_every_formula_lands_on_the_calculated_number(db, case, units):
     checked = 0
     for step in b.steps:
         for f in step["formulas"]:
-            # The chain uses shown numbers, so the last shown digit may differ from the exact figure by one.
-            unit = 10.0 ** -(f.decimals if f.decimals is not None else 9)
-            assert abs(f.value - f.exact) <= unit + 1e-9 * abs(f.exact), f"{case}: {f.label} = {f.value}, calculated {f.exact}"
+            # The chain carries whole numbers and rounds only where it shows one (the thread calculator's test found
+            # a chain of shown numbers landing 0.01 off the table), so each formula is the engine's own figure.
+            assert f.value == pytest.approx(f.exact, rel=1e-9, abs=1e-9), f"{case}: {f.label} = {f.value}, calculated {f.exact}"
             checked += 1
     assert checked >= 20
 
 
 @pytest.mark.parametrize("case", list(CASES))
-def test_the_answers_match_the_engine_at_the_decimals_shown(db, case):
+def test_the_answers_are_the_engine_s_own_figures(db, case):
     v = view_for(db, case)
     out = v["output"]
     by_code = {f.code: f.value for s in mathview.build(v, "en", "us").steps for f in s["formulas"]}
-    assert by_code["hours"] == round(out["capacity"]["cutting_hours"], 2)
-    assert by_code["shifts"] == pytest.approx(out["capacity"]["shifts"], abs=1e-6)
-    assert abs(by_code["pieces_week"] - round(out["capacity"]["pieces_per_week"])) <= 1
-    assert by_code["cost_piece"] == pytest.approx(out["cost"]["per_piece"], abs=1e-4)
-    assert by_code["crew_min"] == pytest.approx(out["minutes"]["crew"] + out["minutes"]["marker_making"], abs=1e-4)
+    exact = dict(rel=1e-9, abs=1e-9)
+    assert by_code["hours"] == pytest.approx(out["capacity"]["cutting_hours"], **exact)
+    assert by_code["shifts"] == pytest.approx(out["capacity"]["shifts"], **exact)
+    assert by_code["pieces_week"] == pytest.approx(out["capacity"]["pieces_per_week"], **exact)
+    assert by_code["cost_piece"] == pytest.approx(out["cost"]["per_piece"], **exact)
+    assert by_code["crew_min"] == pytest.approx(out["minutes"]["crew"] + out["minutes"]["marker_making"], **exact)
 
 
 def test_the_published_sample_reads_as_the_mock_shows_it(db):

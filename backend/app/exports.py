@@ -14,11 +14,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 
-from . import APP_VERSION, mathview, report_kit
+from . import APP_VERSION, live, mathview, report_kit
 
 FORMAT_VERSION = 1
 CONVENTIONS_VERSION = "1.3"
@@ -26,11 +30,11 @@ YD_TO_M = 0.9144
 
 
 def _num(value: float, places: int) -> str:
-    return f"{float(value):,.{places}f}"
+    return f"{mathview.half_up(value, places):,.{places}f}"
 
 
 def _int(value) -> str:
-    return f"{int(round(float(value))):,}"
+    return _num(value, 0)
 
 
 # ----------------------------------------------------------------------------------------------- the words
@@ -112,12 +116,16 @@ W = {
         "rolls": "Rolls", "kind": "Kind", "message": "Message", "none": "None",
         "flag": "Flag", "warning": "Warning",
         "inputs_sheet": "Inputs",
-        "inputs_lead": "The named cells every formula starts from. Change one and the sections recalculate.",
+        "inputs_lead": "The named cells every formula starts from. Change one and every sheet recalculates; only the "
+                       "flags and warnings stay as this run found them.",
         "code": "Code", "formula": "Formula", "numbers": "Numbers", "step": "Step", "name": "Name", "from": "From",
         "answer_col": "Answer", "detail": "Detail", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}",
-        "summary": "Summary", "math_xlsx_lead": "Live formulas on named cells; each rounds to the places it shows.",
+        "summary": "Summary",
+        "math_xlsx_lead": "Live formulas on named cells. Each keeps its whole value; only its display is rounded.",
         "condition": "Condition",
         "src_input": "order line", "src_choice": "run choice", "src_plan": "lay plan", "src_setting": "setting",
+        "src_default": "default", "src_estimated": "estimated", "src_mapped": "legal maximum",
+        "src_entered": "entered", "src_sample": "sample's own setting",
     },
     "es": {
         "app": "Calculadora de sala de corte", "by": "Por Manuel Campos", "page": "Página {n}",
@@ -196,14 +204,17 @@ W = {
         "unit": "Unidad", "setting": "Ajuste", "source": "Origen", "marks": "Marcas", "rolls": "Rollos",
         "kind": "Tipo", "message": "Mensaje", "none": "Ninguno", "flag": "Aviso", "warning": "Advertencia",
         "inputs_sheet": "Entradas",
-        "inputs_lead": "Las celdas con nombre de donde parte cada fórmula. Cambia una y las secciones se recalculan.",
+        "inputs_lead": "Las celdas con nombre de donde parte cada fórmula. Cambie una y cada hoja se recalcula; solo "
+                       "los avisos y advertencias quedan como los encontró esta corrida.",
         "code": "Código", "formula": "Fórmula", "numbers": "Números", "step": "Paso", "name": "Nombre",
         "from": "Origen", "answer_col": "Respuesta", "detail": "Detalle", "go_to_sheet": "Ir a",
         "section_n": "Sección {n}: {sheet}", "summary": "Resumen",
-        "math_xlsx_lead": "Fórmulas vivas sobre celdas con nombre; cada una redondea a los lugares que muestra.",
+        "math_xlsx_lead": "Fórmulas vivas sobre celdas con nombre. Cada una guarda su valor completo; solo se redondea "
+                          "lo que se muestra.",
         "condition": "Condición",
         "src_input": "línea de la orden", "src_choice": "opción de la corrida", "src_plan": "plan de tendidos",
-        "src_setting": "ajuste",
+        "src_setting": "ajuste", "src_default": "predeterminado", "src_estimated": "estimado",
+        "src_mapped": "máximo legal", "src_entered": "capturado", "src_sample": "ajuste propio del ejemplo",
     },
 }
 
@@ -256,74 +267,222 @@ def _value_text(row: dict, w: dict, metric: bool = False) -> str:
     return f"{v:g} {unit}".strip() if isinstance(v, (int, float)) else str(v)
 
 
-# ----------------------------------------------------------------------------------------------- the tables
-def tables(view: dict, lang: str = "en", units: str = "us") -> dict[str, list[list]]:
-    """Every table the page shows, header first: the appendix of the PDF and the XLSX, and the whole CSV."""
+# ----------------------------------------------------------------------------------------------- the figures
+class Refs:
+    """The workbook's named cells for one run, found by what they stand for. A figure gets a cell's name only when
+    that cell holds the figure itself (checked here), so a name can never stand for a different number."""
+
+    def __init__(self, view: dict, units: str, math=None):
+        self.math = math or mathview.build(view, "en", units)
+        self.vals = {code: q.value for code, q in self.math.inputs.items()}
+        for step in self.math.steps:
+            for f in step["formulas"]:
+                self.vals[f.code] = f.value
+        self.by_src = {q.src: code for code, q in self.math.inputs.items() if q.src}
+        self.k = YD_TO_M if units == "metric" else 1.0
+        self.multi = len(view["output"]["markers"]) > 1
+
+    def has(self, code: str) -> bool:
+        return code in self.vals
+
+    def first(self, *codes: str) -> str | None:
+        return next((c for c in codes if c in self.vals), None)
+
+    def num(self, value: float, expr: str | None, places: int | None = 0, computed: float | None = None,
+            unit: str = "") -> live.X:
+        """`value` as the run gives it; `expr` the formula on named cells, kept only when it gives that value."""
+        if expr is not None:
+            got = self.vals.get(expr) if computed is None else computed
+            if got is None or abs(got - value) > 1e-9 * max(1.0, abs(value)):
+                expr = None
+        return live.X(value, expr, places, unit)
+
+    def code(self, value: float, code: str | None, places: int | None = 0, scale: float = 1.0, unit: str = "") -> live.X:
+        """A figure that is one named cell, times `scale` (a unit's factor)."""
+        if code is None or code not in self.vals:
+            return live.X(value, None, places, unit)
+        expr = code if scale == 1 else f"({code})*{mathview.show_number(scale)}"
+        return self.num(value, expr, places, self.vals[code] * scale, unit)
+
+    def summed(self, value: float, codes: list[str | None], places: int = 0, scale: float = 1.0) -> live.X:
+        if not codes or any(c is None or c not in self.vals for c in codes):
+            return live.X(value, None, places)
+        body = codes[0] if len(codes) == 1 else "(" + "+".join(codes) + ")"
+        expr = body if scale == 1 else f"({body})*{mathview.show_number(scale)}"
+        return self.num(value, expr, places, sum(self.vals[c] for c in codes) * scale)
+
+    def total(self, key: str) -> str | None:
+        """An order total: its own formula when the order has more than one marker, else the one marker's."""
+        return self.first(key, f"{key}_m1") if not self.multi else self.first(key)
+
+    # per marker, per line and per group
+    def spreads(self, k: int): return self.first(f"spreads_m{k}", f"plan_spreads_m{k}")
+    def plies(self, k: int): return self.first(f"plies_m{k}", f"plan_plies_m{k}")
+
+    def sets(self, row: int, k: int): return self.first(f"sets_{row}", f"bites_{row}_m{k}")
+
+    def cut(self, row: int, k: int): return self.first(f"pieces_cut_{row}_m{k}" if self.multi else f"pieces_cut_{row}")
+
+    def group(self, name: str) -> str:
+        return mathview._code(name)
+
+
+def setting_x(refs: Refs, row: dict, metric: bool, value=None) -> live.X | None:
+    """A numeric setting as the page shows it (converted in metric), on its Inputs cell when it has one."""
+    v, unit = row["value"] if value is None else value, row.get("unit") or ""
+    if unit in ("count", "on/off"):
+        unit = ""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    factor = 1.0
+    if metric and unit in METRIC_UNITS:
+        factor, unit = METRIC_UNITS[unit]
+    code = refs.by_src.get(f'setting:{row["scope"]}:{row["name"]}')
+    scale = factor
+    if code is not None and refs.vals[code] and abs(refs.vals[code] - float(v)) > 1e-12 * max(1.0, abs(float(v))):
+        scale = factor * float(v) / refs.vals[code]  # a percentage kept as a decimal: efficiency 80 % is 0.8
+    return refs.code(float(v) * factor, code, None, scale, unit)
+
+
+def _setting_value(refs: Refs, row: dict, w: dict, metric: bool):
+    x = setting_x(refs, row, metric)
+    if x is not None:
+        return x
+    v = row["value"]
+    if isinstance(v, bool):
+        return w["on"] if v else w["off"]
+    return "—" if v is None or v == "" else str(v)
+
+
+def _source_word(row: dict, w: dict) -> str:
+    return w.get(f'src_{row.get("source")}', row.get("source") or "")
+
+
+def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = False,
+           refs: Refs | None = None) -> dict[str, list[list]]:
+    """Every table the page shows, header first: the appendix of the PDF and the XLSX, and the whole CSV. With
+    `live_cells`, each figure comes as a live.X the workbook writes as a formula on its Inputs."""
     w = W[lang]
     out = view["output"]
     metric = units == "metric"
     lu = "m" if metric else "yd"
+    refs = refs or Refs(view, units)
+    k = refs.k
+    markers = {m["number"]: m for m in out["markers"]}
+    rows_of_group = {}
+    for m in out["markers"]:
+        rows_of_group.setdefault(m["group"], [])
+        for item in m["items"]:
+            if item["row"] not in rows_of_group[m["group"]]:
+                rows_of_group[m["group"]].append(item["row"])
 
-    def yd(value):
-        return round(value * YD_TO_M, 2) if metric else round(value, 2)
+    def length(value_yd, code, places=2):
+        return refs.code(value_yd * k, code, places, k)
 
     lines = [[w["row"], w["style"], w["size"], w["color"], w["fabric"], w["marker"], w["ordered"], w["splice"],
               w["cut"], w["over_col"]]]
     for ln in out["lines"]:
-        lines.append([ln["row"], ln["item"], ln["size"], ln["color"], ln["fabric_type"], ln["marker"],
-                      ln["quantity"], ln["splice_pieces"], ln["pieces_cut"], ln["over"]])
-    markers = [[w["number"], w["group"], w["style"], w["size"], w["sets"], w["copies"], w["plies"],
-                f'{w["length"].replace("yd", lu)}', f'{w["lay"].replace("yd", lu)}']]
+        row = ln["row"]
+        ordered = refs.code(ln["quantity"], f"quantity_{row}")
+        cut = refs.summed(ln["pieces_cut"], [refs.cut(row, m["number"]) for m in out["markers"]
+                                             if any(i["row"] == row for i in m["items"])])
+        lines.append([row, ln["item"], ln["size"], ln["color"], ln["fabric_type"], ln["marker"], ordered,
+                      refs.code(ln["splice_pieces"], f"splice_pieces_{row}"), cut, cut - ordered])
+    mlist = [[w["number"], w["group"], w["style"], w["size"], w["sets"], w["copies"], w["plies"],
+              f'{w["length"].replace("yd", lu)}', f'{w["lay"].replace("yd", lu)}']]
     for m in out["markers"]:
-        for k, item in enumerate(m["items"]):
-            first = k == 0
-            markers.append([m["number"] if first else "", m["group"] if first else "", item["style"], item["size"],
-                            item["sets"], m["copies"] if first else "", m["plies"] if first else "",
-                            yd(m["marker_length_yd"]) if first else "", yd(m["lay_length_yd"]) if first else ""])
+        n = m["number"]
+        for j, item in enumerate(m["items"]):
+            first = j == 0
+            mlist.append([n if first else "", m["group"] if first else "", item["style"], item["size"],
+                          refs.code(item["sets"], refs.sets(item["row"], n)),
+                          refs.code(m["copies"], refs.spreads(n)) if first else "",
+                          refs.code(m["plies"], refs.plies(n)) if first else "",
+                          length(m["marker_length_yd"], f"marker_len_m{n}") if first else "",
+                          length(m["lay_length_yd"], f"lay_m{n}") if first else ""])
     spreads = [[w["spread"], w["marker"], w["group"], w["plies"], w["lay"].replace("yd", lu),
                 w["fabric_yd"].replace("yd", lu), w["items"], w["pieces"]]]
     for s in out["spreads"]:
         items = "; ".join(f'{w["row"]} {i["row"]} {i["item"]} {i["size"]}'.strip() + f' × {i["pieces_per_ply"]}'
                           for i in s["items"])
-        spreads.append([s["index"], s.get("marker", ""), s["group"], s["plies"], yd(s["lay_length_yd"]),
-                        yd(s["fabric_yd"]), items, s["pieces"]])
+        n = s.get("marker")
+        pl, lay = (refs.plies(n), f"lay_m{n}") if n in markers else (None, None)
+        plies = refs.code(s["plies"], pl)
+        fabric = refs.num(s["fabric_yd"] * k, f"({pl})*({lay})*{mathview.show_number(k)}" if pl else None, 2,
+                          refs.vals[pl] * refs.vals[lay] * k if pl and refs.has(lay) else None)
+        per_ply = [refs.sets(i["row"], n) for i in s["items"]] if n in markers else []
+        pieces = refs.num(s["pieces"], f"({pl})*(" + "+".join(per_ply) + ")" if pl and all(per_ply) else None, 0,
+                          refs.vals[pl] * sum(refs.vals[c] for c in per_ply) if pl and all(per_ply) else None)
+        spreads.append([s["index"], s.get("marker", ""), s["group"], plies, length(s["lay_length_yd"], lay), fabric,
+                        items, pieces])
     mi = out["minutes"]
+    minute_codes = {"spreading": refs.total("spreading"), "roll_loading": refs.first("roll_loading"),
+                    "cutting": refs.total("cutting"), "handling": refs.total("handling"),
+                    "plotter_handling": refs.total("plotter_handling"), "marker_making": refs.first("marker_making"),
+                    "printing": refs.total("printing")}
     minutes = [[w["item"], w["value"], w["unit"]]] + [
-        [w[k], round(mi[k], 2), "min"] for k in ("spreading", "roll_loading", "cutting", "handling",
-                                               "plotter_handling", "marker_making", "printing")]
+        [w[key], refs.code(mi[key], minute_codes[key], 2), "min"] for key in minute_codes]
     c = out["capacity"]
+    crew_min, printing = refs.first("crew_min"), minute_codes["printing"]
     capacity = [[w["item"], w["value"], w["unit"]],
-                [W[lang]["hours_label"], round(c["cutting_hours"], 2), "h"],
+                [w["hours_label"], refs.code(c["cutting_hours"], "hours", 2), "h"],
                 [w["c_shifts"].format(n="", s="s").strip().capitalize() if lang == "en" else "Turnos",
-                 round(c["shifts"], 4), "shifts" if lang == "en" else "turnos"],
-                [w["crew_h"], round(c["crew_hours"], 2), "h"], [w["plotter_h"], round(c["plotter_hours"], 2), "h"],
-                [w["table_h"], round(c["table_hours"], 2), "h"],
-                [w["pcs_week"].capitalize(), round(c["pieces_per_week"]), ""],
-                [w["c_week"], c["hours_per_week"], "h"], [w["c_horizon"], c["horizon_shifts"], ""],
-                [w["c_crew"], c["crew"], ""]]
+                 refs.code(c["shifts"], "shifts", 4), "shifts" if lang == "en" else "turnos"],
+                [w["crew_h"], refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
+                                       refs.vals[crew_min] / 60 if crew_min else None), "h"],
+                [w["plotter_h"], refs.num(c["plotter_hours"], f"({printing})/60" if printing else None, 2,
+                                          refs.vals[printing] / 60 if printing else None), "h"],
+                [w["table_h"], refs.code(c["table_hours"], refs.first("table_hours"), 2), "h"],
+                [w["pcs_week"].capitalize(), refs.code(c["pieces_per_week"], "pieces_week"), ""],
+                [w["c_week"], refs.code(c["hours_per_week"], "week", None), "h"],
+                [w["c_horizon"], refs.code(c["horizon_shifts"], "horizon"), ""],
+                [w["c_crew"], refs.code(c["crew"], "crew"), ""]]
     bom = [[w["group"], w["fabric_yd"].replace("yd", lu), w["rolls"], w["ordered"], w["cut"]]]
     for g in out["bom"]["groups"]:
-        bom.append([g["group"], yd(g["fabric_yd"]), g["rolls"], g["ordered"], g["pieces"]])
-    result = {w["t_lines"]: lines, w["t_markers"]: markers, w["t_spreads"]: spreads, w["t_bom"]: bom,
+        gc = refs.group(g["group"])
+        mine = [m["number"] for m in out["markers"] if m["group"] == g["group"]]
+        fabric_code = refs.first(f"fabric_group_{gc}") or (f"fabric_marker_m{mine[0]}" if len(mine) == 1 else None)
+        rows = rows_of_group.get(g["group"], [])
+        bom.append([g["group"], length(g["fabric_yd"], fabric_code), refs.code(g["rolls"], f"rolls_group_{gc}"),
+                    refs.summed(g["ordered"], [f"quantity_{r}" for r in rows]),
+                    refs.summed(g["pieces"], [refs.cut(i["row"], n) for n in mine for i in markers[n]["items"]])])
+    result = {w["t_lines"]: lines, w["t_markers"]: mlist, w["t_spreads"]: spreads, w["t_bom"]: bom,
               w["t_minutes"]: minutes, w["t_capacity"]: capacity}
     if _shows_cost(view):
         cost = out["cost"]
-        result[w["t_cost"]] = [[w["item"], w["value"], w["unit"]]] + [
-            [w[k], round(v, 2), "$"] for k, v in cost["labor_by_activity"].items()] + [
-            [w["marker_paper"], round(cost["marker"], 2), "$"], ["Total", round(cost["total"], 2), "$"],
-            [w["per_piece"], round(cost["per_piece"], 4), "$"]]
+        rate = {key: refs.by_src.get(f"setting:site:{name}") for key, name in
+                (("spreading", "rate_spreading"), ("roll_loading", "rate_spreading"), ("cutting", "rate_cutting"),
+                 ("handling", "rate_handling"), ("plotter_handling", "rate_handling"),
+                 ("marker_making", "rate_marker_making"))}
+        rows = []
+        for key, v in cost["labor_by_activity"].items():
+            mc, rc = minute_codes.get(key), rate.get(key)
+            ok = mc is not None and rc is not None
+            rows.append([w[key], refs.num(v, f"({mc})/60*({rc})" if ok else None, 2,
+                                          refs.vals[mc] / 60 * refs.vals[rc] if ok else None), "$"])
+        result[w["t_cost"]] = [[w["item"], w["value"], w["unit"]]] + rows + [
+            [w["marker_paper"], refs.code(cost["marker"], "marker_cost", 2), "$"],
+            ["Total", refs.code(cost["total"], "order_cost", 2), "$"],
+            [w["per_piece"], refs.code(cost["per_piece"], "cost_piece", 4), "$"]]
     settings = [[w["setting"], w["value"], w["unit"], w["source"], w["marks"]]]
     for row in view["settings_used"]:
-        value, unit = _shown_setting(row, metric)
-        if isinstance(value, bool):
-            value = w["on"] if value else w["off"]
-        elif value is None or value == "":
-            value = "—"
-        settings.append([row["label"], value, unit, row["source"], ", ".join(_tags(row, w))])
+        mapped = row["name"] == "hours_per_week" and row["value"] in (None, "")
+        x = setting_x(refs, row, metric, c["hours_per_week"] if mapped else None)
+        if x is not None:
+            value, unit = live.X(x.value, x.expr, None), x.unit
+        else:
+            value, unit = _shown_setting(row, metric)
+            if isinstance(value, bool):
+                value = w["on"] if value else w["off"]
+            elif value is None or value == "":
+                value = "—"
+        settings.append([row["label"], value, unit, _source_word(row, w), ", ".join(_tags(row, w))])
     result[w["t_settings"]] = settings
     notes = [[w["kind"], w["message"]]] + [[w["flag"], f] for f in out.get("flags", [])] + [
         [w["warning"], x] for x in out["warnings"]]
     result[w["t_notes"]] = notes if len(notes) > 1 else notes + [[w["none"], ""]]
+    if not live_cells:
+        result = {name: [[live.plain(v) for v in r] for r in rows_] for name, rows_ in result.items()}
     return result
 
 
@@ -341,7 +500,7 @@ def _safe(row: list) -> list:
     return [_cell(v) for v in row]
 
 
-def to_csv(view: dict, lang: str = "en", units: str = "us") -> bytes:
+def to_csv(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf)
     for name, rows in tables(view, lang, units).items():
@@ -364,12 +523,41 @@ def section_of(step_key: str, code: str, costs: bool) -> str:
         return "materials"
     if code.startswith(COST_CODES):
         return "cost" if costs else "hours"
-    if step_key in LAYPLAN_STEPS:
+    if step_key in LAYPLAN_STEPS or code == "spreads_all":
         return "layplan"
     return "hours"
 
 
-def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Report:
+@dataclass
+class Part:
+    """One section of the report with its live figures: the PDF prints their text, the workbook their formulas."""
+    key: str
+    icon: str
+    title: str
+    question: object
+    conditions: list  # (label, value, tags, warn)
+    label: str
+    value: live.X
+    unit: object
+    lines: list
+    tiles: list = field(default_factory=list)  # (icon, label, value, detail)
+    tables: list = field(default_factory=list)  # (title, rows with a header first, widths, numeric columns)
+    visuals: list = field(default_factory=list)
+    ticks: tuple | None = None
+
+
+@dataclass
+class Cover:
+    icon: str
+    label: str
+    value: live.X
+    unit: object
+    detail: object
+    section: str
+
+
+def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover], list[Part], Refs]:
+    """Every section of the report, with each figure as a live value: the one source of the PDF and the workbook."""
     K, w = report_kit, W[lang]
     out = view["output"]
     c, mi, bom = out["capacity"], out["minutes"], out["bom"]
@@ -378,43 +566,58 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
     choices = view["inputs"].get("choices", {})
     metric = units == "metric"
     lu = "m" if metric else "yd"
+    refs = Refs(view, units, mathview.build(view, lang, units))
+    k = refs.k
+    X, Live, Pick, Cond = live.X, live.Live, live.Pick, live.Cond
 
-    def L(value_yd, places=1):
-        return _num(value_yd * YD_TO_M if metric else value_yd, places)
-
-    def setting(scope, name, label=None) -> K.Condition:
+    def setting(scope, name, label=None) -> tuple:
         row = st.get((scope, name))
         if row is None:
-            return K.Condition(label or name, "—")
-        return K.Condition(label or row["label"], _value_text(row, w, metric), _tags(row, w),
-                           warn=bool(row.get("estimate")))
+            return (label or name, "—", [], False)
+        return (label or row["label"], _setting_value(refs, row, w, metric), _tags(row, w), bool(row.get("estimate")))
+
+    def plural(n: X) -> Pick:
+        return Pick(n, "", "s")
 
     order_q = out["order"]["quantity"]
     n_lines = out["order"]["lines"]
-    order_cond = K.Condition(w["c_order"], w["c_lines"].format(lines=n_lines, s=_plural(n_lines),
-                                                              pieces=_int(order_q)))
+    ordered = refs.summed(order_q, [f"quantity_{ln['row']}" for ln in out["lines"]])
+    order_cond = (w["c_order"], Live(w["c_lines"], lines=n_lines, s=_plural(n_lines), pieces=ordered), [], False)
     fabrics = list(dict.fromkeys(g["fabric_type"] for g in bom["groups"]))
-    crew = int(c["crew"])
-    hz = c["horizon_shifts"]
-    by = {"crew": w["by_crew"], "plotters": w["by_plotters"], "tables": w["by_tables"]}[c["bottleneck"]]
+    crew = refs.code(int(c["crew"]), "crew")
+    hz = refs.code(c["horizon_shifts"], "horizon")
+    shift = refs.code(c["shift_hours"], "shift", None)
 
     # 1. Cutting hours and capacity
-    if c["past_horizon_hours"] > 0:
-        fit = w["over"].format(extra=_num(c["past_horizon_hours"], 1), hz=hz, hs=_plural(hz), n=c["extra_shifts"],
-                               s=_plural(c["extra_shifts"]), crew=crew)
-    else:
-        fit = w["fits"].format(hz=hz, hs=_plural(hz), hours=_num(c["horizon_hours"], 0))
+    hours = refs.code(c["cutting_hours"], "hours", 1)
+    past_expr = "(hours)-(horizon)*(shift)" if all(refs.has(x) for x in ("hours", "horizon", "shift")) else None
+    past = refs.num(c["past_horizon_hours"], past_expr, 1,
+                    refs.vals["hours"] - refs.vals["horizon"] * refs.vals["shift"] if past_expr else None) \
+        if c["past_horizon_hours"] > 0 else X(c["past_horizon_hours"], past_expr, 1)
+    extra = X(c["extra_shifts"], f"ROUNDUP(ROUND(({past_expr})/(shift),9),0)" if past_expr else None, 0)
+    fit = Cond(f"({past_expr})>0.000000001" if past_expr else None, c["past_horizon_hours"] > 0,
+               Live(w["over"], extra=past, hz=hz, hs=plural(hz), n=extra, s=plural(extra), crew=crew),
+               Live(w["fits"], hz=hz, hs=plural(hz),
+                    hours=refs.num(c["horizon_hours"], "(horizon)*(shift)" if past_expr else None, 0,
+                                   refs.vals["horizon"] * refs.vals["shift"] if past_expr else None)))
+    bys = {"crew": w["by_crew"], "plotters": w["by_plotters"], "tables": w["by_tables"]}
+    tested = all(refs.has(x) for x in ("shifts", "crew_shifts", "plot_shifts"))
+    by = Cond("(shifts)=(crew_shifts)" if tested else None, c["bottleneck"] == "crew", bys["crew"],
+              Cond("(shifts)=(plot_shifts)" if tested else None, c["bottleneck"] == "plotters", bys["plotters"],
+                   bys["tables"]))
+    shifts = refs.code(c["shifts"], "shifts", 2)
+    week_row = st[("site", "hours_per_week")]
+    week = refs.code(c["hours_per_week"], "week", None, unit="h")
     hour_conditions = [order_cond,
-                       K.Condition(w["c_crew"], w["c_people"].format(
-                           n=crew, people=w["person_one"] if crew == 1 else w["person_many"])),
+                       (w["c_crew"], Live(w["c_people"], n=crew, people=Pick(crew, w["person_one"], w["person_many"])),
+                        [], False),
                        setting("site", "plotters", w["c_plotters"]), setting("site", "tables", w["c_tables"]),
                        setting("site", "shift_hours", w["c_shift"]), setting("site", "efficiency_pct", w["c_eff"]),
-                       K.Condition(w["c_week"], f'{c["hours_per_week"]:g} h',
-                                   [] if st[("site", "hours_per_week")]["value"] not in (None, "")
-                                   else [w["legal"].format(year=c["plan_year"])]),
-                       K.Condition(w["c_horizon"], w["c_shifts"].format(n=hz, s=_plural(hz))),
-                       K.Condition(w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece"
-                                   else w["per_stack"])]
+                       (w["c_week"], week, [] if week_row["value"] not in (None, "")
+                        else [w["legal"].format(year=c["plan_year"])], False),
+                       (w["c_horizon"], Live(w["c_shifts"], n=hz, s=plural(hz)), [], False),
+                       (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
+                        [], False)]
     for name in ("spread_fixed_min", "spread_per_yd_min", "cut_min_per_in", "drill_min_per_hole", "bundling_min",
                  "numbering_min", "racking_min", "roll_loading_min", "plotter_min_per_yd", "plotter_handling_min"):
         hour_conditions.append(setting("site", name))
@@ -426,60 +629,62 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
                                                                      c["shifts_plotter"])]
     if c["relaxation_on"]:
         hour_parts.append((w["table_h"], c["table_hours"], c["shifts_table"]))
-    picked = max(range(len(hour_parts)), key=lambda k: hour_parts[k][2])
+    picked = max(range(len(hour_parts)), key=lambda j: hour_parts[j][2])
     crew_total = mi["crew"] + mi["marker_making"]
-    activity = [(k, mi[k]) for k in ("spreading", "roll_loading", "cutting", "handling", "plotter_handling",
-                                     "marker_making") if mi[k] > 0]
+    activity = [(key, mi[key]) for key in ("spreading", "roll_loading", "cutting", "handling", "plotter_handling",
+                                           "marker_making") if mi[key] > 0]
     colors = [K.CHART_1, K.CHART_2, "9AA2B1", "DDE1E8", "5E6779", "B0B6C2"]
-    hours = K.Section(
-        "hours", "clock", w["hours"], w["q_hours"].format(crew=crew), hour_conditions,
-        answer=K.Answer(w["hours_label"], _num(c["cutting_hours"], 1), w["h"],
-                        [w["hours_line"].format(shifts=_num(c["shifts"], 2), shift=f'{c["shift_hours"]:g}', crew=crew,
-                                           shift_word=w["shift_one"] if c["shifts"] == 1 else w["shift_many"],
-                                                by=by), fit,
-                         w["capacity_line"].format(pw=_int(c["pieces_per_week"]), plw=_int(c["plies_per_week"]),
-                                                   ph=_int(c["pieces_per_hour"]))],
-                        ticks=(c["cutting_hours"], c["horizon_hours"])),
+    hours_part = Part(
+        "hours", "clock", w["hours"], Live(w["q_hours"], crew=crew), hour_conditions, w["hours_label"], hours, w["h"],
+        [Live(w["hours_line"], shifts=shifts, shift_word=Pick(shifts, w["shift_one"], w["shift_many"]), shift=shift,
+              crew=crew, by=by), fit,
+         Live(w["capacity_line"], pw=refs.code(c["pieces_per_week"], "pieces_week"),
+              plw=refs.code(c["plies_per_week"], "plies_week"), ph=refs.code(c["pieces_per_hour"], "pieces_hour"))],
         visuals=[K.BarChart(w["chart_hours"], w["chart_hours_caption"], [p[0] for p in hour_parts],
                             [p[1] for p in hour_parts], [_num(p[1], 2) for p in hour_parts], picked, "",
                             w["hours_axis"]),
                  K.Split(w["chart_minutes"], w["chart_minutes_caption"].format(total=_num(crew_total, 1)),
-                         [(w[k], v, f"{_num(v, 1)} min", colors[i % len(colors)]) for i, (k, v) in enumerate(activity)],
+                         [(w[key], v, f"{_num(v, 1)} min", colors[i % len(colors)])
+                          for i, (key, v) in enumerate(activity)],
                          [(w["printing"], f'{_num(mi["printing"], 2)} min')])],
+        ticks=(c["cutting_hours"], c["horizon_hours"]),
     )
 
     # 2. Lay plan and marker list
     table_len = float(st[("site", "table_length_yd")]["value"])
     n_markers = len(out["markers"])
     lay_conditions = [order_cond,
-                      K.Condition(w["c_optimize"], w[choices.get("optimize", "fewest_spreads")]),
-                      K.Condition(w["c_styles"], w["on"] if choices.get("keep_styles_together", True) else w["off"]),
-                      K.Condition(w["c_over"], w["yes"] if choices.get("overproduction_allowed") else w["no"]),
+                      (w["c_optimize"], w[choices.get("optimize", "fewest_spreads")], [], False),
+                      (w["c_styles"], w["on"] if choices.get("keep_styles_together", True) else w["off"], [], False),
+                      (w["c_over"], w["yes"] if choices.get("overproduction_allowed") else w["no"], [], False),
                       setting("site", "table_length_yd", w["c_table"]),
                       setting("site", "ply_floor", w["c_floor"])]
     for f in fabrics:
         lay_conditions += [setting(f"fabric:{f}", "max_plies", w["c_max_plies"].format(fabric=f)),
                            setting(f"fabric:{f}", "end_allowance_in", w["c_end"].format(fabric=f)),
                            setting(f"fabric:{f}", "splice_allowance", w["c_splice"].format(fabric=f))]
-    marker_rows = tables(view, lang, units)[w["t_markers"]]
-    layplan = K.Section(
-        "layplan", "table", w["layplan"], w["q_layplan"], lay_conditions,
-        answer=K.Answer(w["layplan_label"], _int(out["counts"]["spreads"]),
-                        w["spread_unit"] if out["counts"]["spreads"] == 1 else w["spreads_unit"],
-                        [w["layplan_line"].format(plies=_int(out["counts"]["plies"]),
-                                                  pieces=_int(out["order"]["pieces_cut"]), ordered=_int(order_q),
-                                                  over=_int(out["order"]["over"])),
-                         w["markers_line"].format(markers=n_markers, s=_plural(n_markers))]),
+    spreads = refs.code(out["counts"]["spreads"], refs.first("spreads_all") or refs.spreads(out["markers"][0]["number"])
+                        if n_markers == 1 or refs.has("spreads_all") else None)
+    pieces = refs.code(out["order"]["pieces_cut"], refs.first("pieces_all") or (
+        refs.cut(out["markers"][0]["items"][0]["row"], out["markers"][0]["number"])
+        if len(out["lines"]) == 1 and n_markers == 1 else None))
+    plies = refs.code(out["counts"]["plies"], refs.first("plies_all_order") or (
+        f'plies_all_m{out["markers"][0]["number"]}' if n_markers == 1 else None))
+    markers_line = Live(w["markers_line"], markers=n_markers, s=_plural(n_markers))
+    spreads_unit = Pick(spreads, w["spread_unit"], w["spreads_unit"])
+    marker_rows = tables(view, lang, units, True, refs)[w["t_markers"]]
+    layplan_part = Part(
+        "layplan", "table", w["layplan"], w["q_layplan"], lay_conditions, w["layplan_label"], spreads, spreads_unit,
+        [Live(w["layplan_line"], plies=plies, pieces=pieces, ordered=ordered, over=pieces - ordered), markers_line],
+        tables=[(w["marker_list"], marker_rows, [10, 34, 26, 14, 14, 16, 14, 20, 20], {0, 4, 5, 6, 7, 8})],
         visuals=[K.BarChart(w["chart_lays"],
                             w["chart_lays_caption"].format(table=f"{(table_len * YD_TO_M if metric else table_len):.4g}",
                                                            u=lu),
                             [str(m["number"]) for m in out["markers"]],
-                            [m["lay_length_yd"] * (YD_TO_M if metric else 1) for m in out["markers"]],
-                            [L(m["lay_length_yd"], 2) for m in out["markers"]], None, w["marker"], lu)]
+                            [m["lay_length_yd"] * k for m in out["markers"]],
+                            [_num(m["lay_length_yd"] * k, 2) for m in out["markers"]], None, w["marker"], lu)]
         if n_markers > 1 else [],
     )
-    layplan.tables = [K.Table(w["marker_list"], marker_rows[0], [[str(v) for v in r] for r in marker_rows[1:]],
-                              [10, 34, 26, 14, 14, 16, 14, 20, 20], {0, 4, 5, 6, 7, 8})]
 
     # 3. Fabric and rolls
     groups = bom["groups"]
@@ -488,67 +693,104 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
         mat_conditions += [setting(f"fabric:{f}", "roll_length_yd", w["c_roll"].format(fabric=f)),
                            setting(f"fabric:{f}", "end_allowance_in", w["c_end"].format(fabric=f)),
                            setting(f"fabric:{f}", "splice_allowance", w["c_splice"].format(fabric=f))]
-    tiles = [K.Tile("stack", w["tile_fabric"], f'{L(bom["fabric_yd"])} {lu}',
-                    f'{L(bom["fabric_yd_per_piece"], 4)} {lu} {w["per_piece"]}'),
-             K.Tile("package", w["tile_rolls"], _int(bom["rolls"]),
-                    w["groups"].format(n=len(groups), s=_plural(len(groups))))]
+    bom_rows = {r[0]: r for r in tables(view, lang, units, True, refs)[w["t_bom"]][1:]}
+    if len(groups) == 1:
+        one = bom_rows[groups[0]["group"]][1]
+        fabric = X(one.value, one.expr, 1)
+    else:
+        fabric = refs.code(bom["fabric_yd"] * k, "fabric_all", 1, k)
+    ypp = refs.code(bom["fabric_yd_per_piece"] * k, "fabric_piece", 4, k)
+    rolls = refs.code(bom["rolls"], refs.first("rolls") if len(groups) > 1
+                      else f'rolls_group_{refs.group(groups[0]["group"])}')
+    materials_line = Live(w["materials_line"], ypp=ypp, u=lu, rolls=rolls, s=plural(rolls))
+    tiles = [("stack", w["tile_fabric"], X(fabric.value, fabric.expr, 1, lu),
+              Live("{v} {u} {pp}", v=ypp, u=lu, pp=w["per_piece"])),
+             ("package", w["tile_rolls"], rolls, w["groups"].format(n=len(groups), s=_plural(len(groups))))]
     for g in groups:
-        tiles.append(K.Tile("package", g["group"], w["roll_n"].format(n=_int(g["rolls"]), s=_plural(g["rolls"])),
-                            f'{L(g["fabric_yd"])} {lu}'))
-    materials = K.Section(
-        "materials", "stack", w["materials"], w["q_materials"], mat_conditions,
-        answer=K.Answer(w["materials_label"], L(bom["fabric_yd"]), lu,
-                        [w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), u=lu, rolls=_int(bom["rolls"]),
-                                                   s=_plural(bom["rolls"]))]),
-        tiles=tiles,
-    )
+        row = bom_rows[g["group"]]
+        tiles.append(("package", g["group"], Live(w["roll_n"], n=row[2], s=plural(row[2])),
+                      X(row[1].value, row[1].expr, 1, lu)))
+    materials_part = Part("materials", "stack", w["materials"], w["q_materials"], mat_conditions,
+                          w["materials_label"], fabric, lu, [materials_line], tiles=tiles)
 
-    sections = [hours, layplan, materials]
-    cover = [
-        K.CoverLine("clock", w["hours"], _num(c["cutting_hours"], 1), w["h"], fit, "hours"),
-        K.CoverLine("table", w["layplan"], _int(out["counts"]["spreads"]),
-                    w["spread_unit"] if out["counts"]["spreads"] == 1 else w["spreads_unit"],
-                    w["markers_line"].format(markers=n_markers, s=_plural(n_markers)), "layplan"),
-        K.CoverLine("stack", w["materials"], L(bom["fabric_yd"]), lu,
-                    w["materials_line"].format(ypp=L(bom["fabric_yd_per_piece"], 4), u=lu, rolls=_int(bom["rolls"]),
-                                                   s=_plural(bom["rolls"])),
-                    "materials"),
-    ]
+    parts = [hours_part, layplan_part, materials_part]
+    cover = [Cover("clock", w["hours"], hours, w["h"], fit, "hours"),
+             Cover("table", w["layplan"], spreads, spreads_unit, markers_line, "layplan"),
+             Cover("stack", w["materials"], fabric, lu, materials_line, "materials")]
     if costs:
         cost = out["cost"]
         labor = cost["labor_by_activity"]
         cost_conditions = [order_cond] + [setting("site", n) for n in ("rate_spreading", "rate_cutting",
                                                                        "rate_handling", "rate_marker_making",
                                                                        "marker_cost_per_yd")]
-        parts = [(w[k], v) for k, v in labor.items() if v > 0] + [(w["marker_paper"], cost["marker"])]
-        sections.append(K.Section(
-            "cost", "coin", w["cost"], w["q_cost"], cost_conditions,
-            answer=K.Answer(w["cost_label"], _num(cost["per_piece"], 4), "$",
-                            [w["cost_line"].format(labor=_num(cost["labor"], 2), marker=_num(cost["marker"], 2),
-                                                   total=_num(cost["total"], 2))]),
+        split = [(w[key], v) for key, v in labor.items() if v > 0] + [(w["marker_paper"], cost["marker"])]
+        line = Live(w["cost_line"], labor=refs.code(cost["labor"], "labor", 2),
+                    marker=refs.code(cost["marker"], "marker_cost", 2), total=refs.code(cost["total"], "order_cost", 2))
+        per_piece = refs.code(cost["per_piece"], "cost_piece", 4)
+        parts.append(Part(
+            "cost", "coin", w["cost"], w["q_cost"], cost_conditions, w["cost_label"], per_piece, "$", [line],
             visuals=[K.Split(w["chart_cost"], w["chart_cost_caption"],
-                             [(lab, v, _num(v, 2), colors[i % len(colors)]) for i, (lab, v) in enumerate(parts)])],
-        ))
-        cover.append(K.CoverLine("coin", w["cost"], _num(cost["per_piece"], 4), "$ " + w["per_piece"],
-                                 w["cost_line"].format(labor=_num(cost["labor"], 2), marker=_num(cost["marker"], 2),
-                                                       total=_num(cost["total"], 2)), "cost"))
+                             [(lab, v, _num(v, 2), colors[i % len(colors)]) for i, (lab, v) in enumerate(split)])]))
+        cover.append(Cover("coin", w["cost"], per_piece, "$ " + w["per_piece"], line, "cost"))
+    return cover, parts, refs
+
+
+def _local_time(stamp, tz: str | None) -> str:
+    """A stored time (UTC) as the reader's local time with its zone; UTC, named, when the zone is not known."""
+    if not stamp:
+        return ""
+    when = stamp if isinstance(stamp, datetime) else datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    try:
+        zone = ZoneInfo(tz) if tz else timezone.utc
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = timezone.utc
+    local = when.astimezone(zone)
+    offset = local.utcoffset() or timedelta(0)
+    minutes = int(offset.total_seconds() // 60)
+    sign = "+" if minutes >= 0 else "−"
+    return f"{local:%Y-%m-%d %H:%M} UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d}"
+
+
+def _meta(view: dict, lang: str, units: str, tz: str | None) -> str:
+    w = W[lang]
+    run_at = _local_time(view.get("created_at"), tz) or w["preview"]
+    # Solo mode has no accounts: the run was made by whoever uses this computer.
+    template = w["meta_solo"] if view.get("created_by") == "solo" else w["meta"]
+    return template.format(result=view["name"], by=view.get("created_by") or "—", at=run_at,
+                           profile=view.get("profile", ""), version=view.get("settings_version", ""),
+                           units=w["units_metric"] if units == "metric" else w["units_us"])
+
+
+def pdf_report(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> report_kit.Report:
+    K, w = report_kit, W[lang]
+    costs = _shows_cost(view)
+    cover_live, parts, refs = layout(view, lang, units)
+    T = live.text_of
+
+    sections = []
+    for p in parts:
+        s = K.Section(p.key, p.icon, p.title, T(p.question),
+                      [K.Condition(label, T(value), tags, warn=warn) for label, value, tags, warn in p.conditions],
+                      answer=K.Answer(p.label, p.value.text, T(p.unit), [T(x) for x in p.lines], ticks=p.ticks),
+                      tiles=[K.Tile(icon, label, T(value), T(detail)) for icon, label, value, detail in p.tiles],
+                      visuals=p.visuals)
+        s.tables = [K.Table(title, [str(v) for v in rows[0]], [[T(v) for v in r] for r in rows[1:]], widths, numeric)
+                    for title, rows, widths, numeric in p.tables]
+        sections.append(s)
+    cover = [K.CoverLine(cv.icon, cv.label, cv.value.text, T(cv.unit), T(cv.detail), cv.section) for cv in cover_live]
 
     # Each section carries its own math, from the tree the page shows.
-    math = mathview.build(view, lang, units)
     by_key = {s.key: s for s in sections}
-    for step in math.steps:
+    for step in refs.math.steps:
         groups_of: dict[str, list] = {}
         for f in step["formulas"]:
             groups_of.setdefault(section_of(step["key"], f.code, costs), []).append(f.parts(lang))
-        for key, parts in groups_of.items():
+        for key, fparts in groups_of.items():
             if key in by_key:
-                by_key[key].math.append(K.MathStep(step["title"], step["result"], parts))
+                by_key[key].math.append(K.MathStep(step["title"], step["result"], fparts))
 
-    run_at = str(view.get("created_at") or "")[:16].replace("T", " ") or w["preview"]
-    # Solo mode has no accounts: the run was made by whoever uses this computer, as embroidery says it.
-    meta = (w["meta_solo"] if view.get("created_by") == "solo" else w["meta"]).format(result=view["name"], by=view.get("created_by") or "—", at=run_at,
-                            profile=view.get("profile", ""), version=view.get("settings_version", ""),
-                            units=w["units_metric"] if metric else w["units_us"])
     words = K.Words(report=w["report"], answers=w["answers"], section_of=w["section_of"], go_to=w["go_to"],
                     conditions=w["conditions"], answer=w["answer"], math=w["math"], math_lead=w["math_lead"],
                     appendix=w["appendix"], appendix_lead=w["appendix_lead"], defaults=w["defaults"],
@@ -559,39 +801,60 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us") -> report_kit.Re
               w["t_markers"]: [10, 34, 26, 14, 14, 16, 14, 20, 20],
               w["t_spreads"]: [18, 18, 34, 12, 16, 18, 62, 16], w["t_bom"]: [50, 30, 20, 30, 30],
               w["t_settings"]: [60, 22, 20, 30, 38], w["t_notes"]: [26, 144]}
-    for name, rows in tables(view, lang, units).items():
+    for name, rows in tables(view, lang, units, refs=refs).items():
         width = widths.get(name, [70, 50, 50])
-        numeric = {k for k, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float))}
+        numeric = {j for j, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float))}
         appendix.append(K.Table(name, [str(v) for v in rows[0]], [[str(v) for v in r] for r in rows[1:]], width,
                                 numeric))
-    return K.Report(w["app"], view["name"], meta, words, cover, [], sections, appendix)
+    return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix)
 
 
-def to_pdf(view: dict, lang: str = "en", units: str = "us") -> bytes:
-    return report_kit.render(pdf_report(view, lang, units))
+def to_pdf(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
+    return report_kit.render(pdf_report(view, lang, units, tz))
 
 
 # ----------------------------------------------------------------------------------------------- the workbook
-ANSWER_CODE = {"hours": "hours", "layplan": None, "materials": None, "cost": "cost_piece"}
-NUMBER_FORMAT = {"hours": "#,##0.0", "layplan": "#,##0", "materials": "#,##0.0", "cost": "#,##0.0000"}
-
-
 def _source(q, w: dict) -> str:
+    if q.src.startswith("input:choice"):
+        return w["src_choice"]
     kind = q.src.split(":", 1)[0]
     return {"input": w["src_input"], "setting": w["src_setting"], "plan": w["src_plan"]}.get(kind, "")
 
 
-def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
+def _put(ws, row: int, col: int, value, font=None, formulas: bool = True):
+    """A cell: a live figure as its formula (number format and all), anything else as its value."""
+    f = live.formula(value) if formulas else None
+    if f is not None:
+        cell = ws.cell(row, col, f)
+        fmt = live.number_format(value)
+        if fmt:
+            cell.number_format = fmt
+    else:
+        # A number keeps its whole value; its format shows the places, as a formula's would.
+        shown = live.tidy(value.value) if isinstance(value, live.X) else (
+            value.text if isinstance(value, (live.Live, live.Pick, live.Cond)) else value)
+        cell = ws.cell(row, col, _cell(shown))
+        fmt = live.number_format(value)
+        if fmt:
+            cell.number_format = fmt
+    if font is not None:
+        cell.font = font
+    return cell
+
+
+def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = None, formulas: bool = True) -> bytes:
     """The report as a workbook, in the PDF's order: a summary with one line per answer and a link to its sheet, a
-    sheet per section (question, conditions, answer, and its math as live formulas on named cells), the inputs those
-    formulas start from, then the full tables. Change an input on the Inputs sheet and every section recalculates."""
+    sheet per section (question, conditions, answer, and its math), the inputs, then the full tables. Every figure is
+    a formula on the named cells of the Inputs sheet, so changing an input recalculates every sheet; only the flags
+    and warnings stay as the run found them. With `formulas` off every cell holds its value instead: what the tests
+    hold the formulas against."""
     from openpyxl.styles import Alignment, Border, PatternFill, Side
     from openpyxl.workbook.defined_name import DefinedName
     from openpyxl.worksheet.hyperlink import Hyperlink
 
     K, w = report_kit, W[lang]
-    layout = pdf_report(view, lang, units)
-    math = mathview.build(view, lang, units)
+    cover_live, parts, refs = layout(view, lang, units)
+    math = refs.math
     costs = _shows_cost(view)
     wb = Workbook()
     sans, display, mono = "Source Sans 3", "Archivo", "Consolas"
@@ -610,9 +873,12 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
     wrap = Alignment(wrap_text=True, vertical="top")
     widths = {"A": 6, "B": 44, "C": 24, "D": 16, "E": 14, "F": 66, "G": 58}
 
+    def put(ws, row, col, value, font=None):
+        return _put(ws, row, col, value, font, formulas)
+
     def header_row(ws, row: int, values: list, start: int = 1):
-        for k, v in enumerate(values, start=start):
-            cell = ws.cell(row, k, v)
+        for j, v in enumerate(values, start=start):
+            cell = ws.cell(row, j, v)
             cell.font, cell.fill, cell.border = head, band, boxed
 
     names = {code: code for code in math.inputs}
@@ -623,7 +889,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
 
     summary = wb.active
     summary.title = w["summary"][:31]
-    sheets = {s.key: wb.create_sheet(s.title[:31]) for s in layout.sections}
+    sheets = {p.key: wb.create_sheet(p.title[:31]) for p in parts}
     inputs = wb.create_sheet(w["inputs_sheet"][:31])
 
     inputs.cell(1, 1, w["inputs_sheet"]).font = title_font
@@ -640,60 +906,56 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
     for col, width in widths.items():
         inputs.column_dimensions[col].width = width
 
-    total = len(layout.sections)
-    for n, section in enumerate(layout.sections, start=1):
-        ws = sheets[section.key]
+    total = len(parts)
+    for n, p in enumerate(parts, start=1):
+        ws = sheets[p.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
         ws.cell(1, 1, f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {view["name"]}').font = muted
-        ws.cell(2, 1, section.title).font = title_font
-        q = ws.cell(3, 1, _cell(section.question))
-        q.font, q.alignment = Font(name=sans, size=12, color=K.INK), wrap
+        ws.cell(2, 1, p.title).font = title_font
+        q = put(ws, 3, 1, p.question, Font(name=sans, size=12, color=K.INK))
+        q.alignment = wrap
         ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=6)
         ws.row_dimensions[3].height = 32
         row = 5
         ws.cell(row, 1, w["conditions"]).font = heading
         row += 1
         header_row(ws, row, [w["condition"], w["value"], "", w["marks"]], start=2)
-        for cond in section.conditions:
+        for label, value, tags, warn in p.conditions:
             row += 1
-            ws.cell(row, 2, cond.label).font = body
-            ws.cell(row, 3, _cell(cond.value)).font = strong
-            tag = ws.cell(row, 5, ", ".join(cond.tags))
-            tag.font = Font(name=sans, size=10, color=K.WARN if cond.warn else K.MUTED)
-            if cond.warn:
+            ws.cell(row, 2, label).font = body
+            put(ws, row, 3, value, strong).alignment = Alignment(horizontal="left")
+            tag = ws.cell(row, 5, ", ".join(tags))
+            tag.font = Font(name=sans, size=10, color=K.WARN if warn else K.MUTED)
+            if warn:
                 tag.fill = warn_fill
         row += 2
         ws.cell(row, 1, w["answer"]).font = heading
         row += 1
-        a = section.answer
         for cc in range(2, 7):
-            for rr in range(row, row + 2 + len(a.lines)):
+            for rr in range(row, row + 2 + len(p.lines)):
                 ws.cell(rr, cc).fill = answer_fill
-        ws.cell(row, 2, a.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
-        code = ANSWER_CODE.get(section.key)
-        big = ws.cell(row + 1, 2, f"={code}" if code in names else a.value)
-        big.font = Font(name=display, bold=True, size=24, color=K.INK)
-        big.number_format = NUMBER_FORMAT[section.key]
+        ws.cell(row, 2, p.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        big = put(ws, row + 1, 2, p.value, Font(name=display, bold=True, size=24, color=K.INK))
         big.alignment = Alignment(horizontal="left", vertical="center")
-        ws.cell(row + 1, 3, a.unit).font = Font(name=display, bold=True, size=12, color=K.MUTED)
+        put(ws, row + 1, 3, p.unit, Font(name=display, bold=True, size=12, color=K.MUTED))
         ws.row_dimensions[row + 1].height = 30
-        for k, text in enumerate(a.lines):
-            ws.cell(row + 2 + k, 2, _cell(text)).font = Font(name=sans, bold=k == 0, size=10.5, color=K.MUTED)
-        row += 3 + len(a.lines)
-        for table in getattr(section, "tables", []):
-            ws.cell(row, 1, table.title).font = heading
+        for j, text in enumerate(p.lines):
+            put(ws, row + 2 + j, 2, text, Font(name=sans, bold=j == 0, size=10.5, color=K.MUTED))
+        row += 3 + len(p.lines)
+        for title, rows, _, _ in p.tables:
+            ws.cell(row, 1, title).font = heading
             row += 1
-            header_row(ws, row, table.columns, start=2)
-            for r_ in table.rows:
+            header_row(ws, row, rows[0], start=2)
+            for r_ in rows[1:]:
                 row += 1
-                for k, v in enumerate(r_, start=2):
-                    ws.cell(row, k, _cell(v)).font = body
+                for j, v in enumerate(r_, start=2):
+                    put(ws, row, j, v, body)
             row += 2
-        for tile in section.tiles:
-            ws.cell(row, 2, tile.label).font = body
-            ws.cell(row, 3, _cell(tile.value)).font = strong
-            ws.cell(row, 4, _cell(tile.detail)).font = muted
+        for _, label, value, detail in p.tiles:
+            ws.cell(row, 2, label).font = body
+            put(ws, row, 3, value, strong).alignment = Alignment(horizontal="left")
+            put(ws, row, 4, detail, muted)
             row += 1
         row += 1
 
@@ -702,7 +964,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
         ws.cell(row, 1, w["math_xlsx_lead"]).font = muted
         row += 1
         for i, step in enumerate(math.steps, start=1):
-            mine = [f for f in step["formulas"] if section_of(step["key"], f.code, costs) == section.key]
+            mine = [f for f in step["formulas"] if section_of(step["key"], f.code, costs) == p.key]
             if not mine:
                 continue
             row += 1
@@ -715,12 +977,18 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
                 ws.cell(row, 1, i).font = muted
                 ws.cell(row, 2, f.label).font = body
                 ws.cell(row, 3, f.code).font = code_font
-                expr = mathview.excel(f.term, names)
-                ws.cell(row, 4, f"=ROUND({expr},{f.decimals})" if f.decimals is not None else f"={expr}").font = strong
+                value = ws.cell(row, 4, "=" + mathview.excel(f.term, names) if formulas else f.value)
+                value.font = strong
+                if f.decimals is not None:
+                    value.number_format = "0" if f.decimals == 0 else "0." + "0" * f.decimals
                 ws.cell(row, 5, f.unit).font = muted
                 ws.cell(row, 6, mathview.as_text(parts_["formula"])).font = body
-                numbers = ws.cell(row, 7, mathview.as_text(parts_["values"]))
-                numbers.data_type = "s"  # it starts with "=", and it is text to read, not a formula
+                numbers_f = mathview.excel_values(f, names, lang)
+                if formulas and len(numbers_f) <= live.EXCEL_LIMIT:
+                    numbers = ws.cell(row, 7, "=" + numbers_f)
+                else:
+                    numbers = ws.cell(row, 7, mathview.as_text(parts_["values"]))
+                    numbers.data_type = "s"  # it starts with "=", and it is text to read, not a formula
                 numbers.font = muted
                 for col in (6, 7):
                     ws.cell(row, col).alignment = wrap
@@ -730,24 +998,21 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
     ws = summary
     ws.cell(1, 1, w["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
     ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
-    ws.cell(3, 1, _cell(layout.meta)).font = muted
+    ws.cell(3, 1, _cell(_meta(view, lang, units, tz))).font = muted
     ws.cell(5, 1, w["answers"]).font = heading
     header_row(ws, 6, [w["answer_col"], w["value"], w["unit"], w["detail"], w["go_to_sheet"]])
-    keys = [s.key for s in layout.sections]
+    keys = [p.key for p in parts]
     row = 6
-    for cover in layout.cover:
+    for cv in cover_live:
         row += 1
         for cc in range(1, 6):
             ws.cell(row, cc).fill = answer_fill
-        ws.cell(row, 1, cover.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
-        code = ANSWER_CODE.get(cover.section)
-        value = ws.cell(row, 2, f"={code}" if code in names else cover.value)
-        value.font = Font(name=display, bold=True, size=16, color=K.INK)
-        value.number_format = NUMBER_FORMAT[cover.section]
-        ws.cell(row, 3, cover.unit).font = muted
-        ws.cell(row, 4, _cell(cover.detail)).font = muted
-        target = sheets[cover.section]
-        link = ws.cell(row, 5, w["section_n"].format(n=keys.index(cover.section) + 1, sheet=target.title))
+        ws.cell(row, 1, cv.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        put(ws, row, 2, cv.value, Font(name=display, bold=True, size=16, color=K.INK))
+        put(ws, row, 3, cv.unit, muted)
+        put(ws, row, 4, cv.detail, muted)
+        target = sheets[cv.section]
+        link = ws.cell(row, 5, w["section_n"].format(n=keys.index(cv.section) + 1, sheet=target.title))
         link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
         link.font = Font(name=sans, bold=True, color=K.PRIMARY, underline="single")
         ws.row_dimensions[row].height = 26
@@ -756,23 +1021,22 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us") -> bytes:
     for col, width in zip("ABCDE", (34, 18, 18, 70, 34), strict=True):
         ws.column_dimensions[col].width = width
 
-    for name, rows in tables(view, lang, units).items():
+    for name, rows in tables(view, lang, units, True, refs).items():
         sheet = wb.create_sheet(name[:31])
         header_row(sheet, 1, rows[0])
-        for r_ in rows[1:]:
-            sheet.append(_safe(r_))
-        for col in sheet.columns:
-            width = max(len(str(c_.value or "")) for c_ in col)
-            sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
-            for c_ in col[1:]:
-                c_.font = body
+        for i, r_ in enumerate(rows[1:], start=2):
+            for j, v in enumerate(r_, start=1):
+                put(sheet, i, j, v, body)
+        for j in range(len(rows[0])):
+            width = max(len(live.text_of(r_[j])) if j < len(r_) else 0 for r_ in rows)
+            sheet.column_dimensions[get_column_letter(j + 1)].width = min(max(12, width + 2), 70)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
 # ----------------------------------------------------------------------------------------------- the hand-off file
-def to_handoff(view: dict, lang: str = "en", units: str = "us") -> bytes:
+def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
     """The JSON hand-off file: minutes and quantities only, never rates or cost, whoever exports it. Always in
     English and US units: it is read by another app, not a person."""
     out = view["output"]

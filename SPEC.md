@@ -146,10 +146,10 @@ $1.00 a yard) that a configurator replaces.
 | AC14 | The last inputs used are kept per person for the next run | `test_api_team.py::test_last_inputs_are_kept_per_person` |
 | AC16 | Lines that share a marker are cut from one marker: its repeats are the largest its lines need, one line gives the length, markers are shared only inside one fabric type and color, and the marker list shows it once | `test_engine_markers.py` |
 | AC17 | The splice allowance is off by default; when on, each roll joint adds one marker's sets | `test_engine_markers.py::test_the_splice_allowance_is_off_by_default`, `::test_the_splice_allowance_adds_one_marker_of_sets_at_each_roll_join` |
-| AC18 | Every formula in the math view lands on the number the page shows, in English and Spanish, yards and meters | `test_mathview.py` |
+| AC18 | Every formula in the math view lands on the number the page shows, in English and Spanish, yards and meters: each carries the calculation's own figure, whole, and rounds only where it is shown | `test_mathview.py` |
 | AC19 | Every worked example in the User Guide gives the guide's numbers through the app, in both languages, and an altered example fails | `test_guide.py` |
 | AC20 | Run again repeats a run's one-run changes; the horizon takes only 1 to 5 whole shifts; the settings a run used show exactly, never rounded | `test_api.py::test_run_again_keeps_the_one_run_changes`, `::test_the_planning_horizon_takes_only_1_to_5_whole_shifts`, `::test_the_settings_a_run_used_are_exact_not_rounded`, `frontend/tests/unit/units-format.test.ts` |
-| AC21 | The PDF report opens with a cover of one-line answers linked to stand-alone sections (hours and capacity, lay plan and marker list, materials, and cost for PowerUser and Admin) and ends with an appendix of full tables; the XLSX has the same structure with live formulas | `test_api.py::test_pdf_export_is_the_report`, `::test_xlsx_export_has_the_report_sheets_and_live_math`, `test_report_kit.py` |
+| AC21 | The PDF report opens with a cover of one-line answers linked to stand-alone sections (hours and capacity, lay plan and marker list, materials, and cost for PowerUser and Admin) and ends with an appendix of full tables; the XLSX has the same structure with live formulas: every figure in it, the sentences and full tables included, is a formula on its Inputs sheet, so a changed input moves every sheet to what a run with that input shows; only the flags and warnings stay as the run found them | `test_api.py::test_pdf_export_is_the_report`, `::test_xlsx_export_has_the_report_sheets_and_live_math`, `test_report_kit.py`, `test_xlsx_live.py` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation
@@ -456,3 +456,7 @@ D1 to D5 above were this build's questions for the owner, all answered on 2026-1
 The Dec 19 update (see the top of this file) was approved by the owner on 2026-12-19: "Approved, start both". It
 adds scenarios S6b and S6c, criteria AC16 to AC21 and the mixed-marker known answer; the calculation reference
 below the update is unchanged apart from what `docs/SETTLED.md` records.
+
+Later on 2026-12-19, a hands-on test of the thread calculator found problems its sibling calculators may share. Here
+AC18 and AC21 now say exactly what they already asked: the math keeps whole numbers and rounds only what it shows, and
+every figure in the workbook is live. No scenario, figure or known answer changed.
