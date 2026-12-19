@@ -60,17 +60,26 @@ test('settings save only a change, read Saved after it, and name solo mode as th
 })
 
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-  test(`See the math stops below the slim answer bar at ${size.width} px`, async ({ page }) => {
+  test(`See the math puts its heading in view, under nothing, at ${size.width} px`, async ({ page }) => {
     await page.setViewportSize(size)
     await firstVisit(page)
     await page.getByRole('link', { name: 'See the math' }).first().click()
-    const heading = page.locator('#math-h')
-    await expect(page.locator('.slim.show')).toBeVisible()
-    await expect.poll(async () => {
-      const bar = (await page.locator('.slim-in').boundingBox())!
-      const top = (await heading.boundingBox())!
-      return top.y - (bar.y + bar.height)
-    }).toBeGreaterThanOrEqual(0)
+    // Whatever sits at the heading's place on the screen is the heading itself: not the slim answer bar, which shows
+    // at the top of the window once the answer has scrolled away.
+    await expect.poll(() => page.evaluate(() => {
+      const h = document.getElementById('math-h')!
+      const r = h.getBoundingClientRect()
+      const slim = document.querySelector('.slim.show .slim-in')?.getBoundingClientRect()
+      const state = `scrollY ${Math.round(window.scrollY)}, heading top ${Math.round(r.top)}, bar ${slim ? `to ${Math.round(slim.bottom)}` : 'hidden'}`
+      if (r.top < 0 || r.bottom > window.innerHeight)
+        return `out of view: ${state}`
+      for (const x of [r.left + 4, r.left + r.width / 2]) {
+        const at = document.elementFromPoint(x, r.top + 2)
+        if (!at || !h.contains(at))
+          return `covered by ${at?.className}: ${state}`
+      }
+      return 'clear'
+    })).toBe('clear')
   })
 }
 
