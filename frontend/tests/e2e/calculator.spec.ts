@@ -73,7 +73,7 @@ test('two sizes on one shared marker need the length only once and make one mark
   await page.getByTestId('start-own').click()
   const fill = async (n: number, values: Record<string, string>) => {
     for (const [label, value] of Object.entries(values)) {
-      const field = page.getByTestId(`line-${n}`).getByLabel(label, { exact: true })
+      const field = page.getByTestId(`line-${n}`).getByLabel(label)
       if (label === 'Fabric type')
         await field.selectOption(value)
       else

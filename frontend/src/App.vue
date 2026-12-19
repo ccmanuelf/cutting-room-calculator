@@ -44,10 +44,10 @@ function openPlan(inputs: Fill) {
     <template #controls>
       <div class="seg" role="group" :aria-label="t('shell.units')">
         <button type="button" :aria-pressed="!metric" :aria-label="t('shell.imperial')" @click="units = 'imperial'">
-          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span>yd · in</span>
+          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">yd · in</span><span class="@min-[701px]:hidden">yd</span>
         </button>
         <button type="button" :aria-pressed="metric" :aria-label="t('shell.metric')" @click="units = 'metric'">
-          <span>m · cm</span>
+          <span class="@max-[700px]:hidden">m · cm</span><span class="@min-[701px]:hidden">m</span>
         </button>
       </div>
     </template>
