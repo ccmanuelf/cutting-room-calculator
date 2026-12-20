@@ -1,0 +1,105 @@
+{
+  "format_version": 1,
+  "conventions_version": "1.3",
+  "calculator": "cutting-room",
+  "app_version": "0.1.0",
+  "purpose": "crp",
+  "created_at": "2026-12-19T22:35:57+00:00",
+  "settings_version": 1,
+  "order": {
+    "name": "Example order 1",
+    "quantity": 4800,
+    "unit": "pieces"
+  },
+  "work_lines": [
+    {
+      "area": "Cutting",
+      "step": "Print marker",
+      "resource": "Plotter",
+      "driver": "marker yards",
+      "count": 16.0,
+      "minutes_per_unit": 2.0,
+      "minutes": 32.0,
+      "source": "default"
+    },
+    {
+      "area": "Cutting",
+      "step": "Plotter handling",
+      "resource": "Support crew",
+      "driver": "marker jobs",
+      "count": 2,
+      "minutes_per_unit": 3.0,
+      "minutes": 6.0,
+      "source": "estimated"
+    },
+    {
+      "area": "Cutting",
+      "step": "Spread",
+      "resource": "Crew",
+      "driver": "plies",
+      "count": 80,
+      "minutes_per_unit": 0.6043666666666667,
+      "minutes": 48.349333333333334,
+      "source": "estimated"
+    },
+    {
+      "area": "Cutting",
+      "step": "Load rolls",
+      "resource": "Crew",
+      "driver": "rolls",
+      "count": 5,
+      "minutes_per_unit": 8.0,
+      "minutes": 40.0,
+      "source": "default"
+    },
+    {
+      "area": "Cutting",
+      "step": "Cut",
+      "resource": "Crew",
+      "driver": "spreads",
+      "count": 2,
+      "minutes_per_unit": 172.8,
+      "minutes": 345.6,
+      "source": "default"
+    },
+    {
+      "area": "Cutting",
+      "step": "Handle stacks",
+      "resource": "Crew",
+      "driver": "stacks",
+      "count": 120,
+      "minutes_per_unit": 0.3666,
+      "minutes": 43.992,
+      "source": "estimated"
+    }
+  ],
+  "material_lines": [
+    {
+      "item": "Fabric Body · Navy",
+      "unit": "yd",
+      "quantity": 644.4444444444445,
+      "waste_percent": 0,
+      "source": "derived"
+    },
+    {
+      "item": "Fabric rolls Body · Navy",
+      "unit": "rolls",
+      "quantity": 5,
+      "waste_percent": 0,
+      "source": "derived"
+    },
+    {
+      "item": "Marker paper",
+      "unit": "yd",
+      "quantity": 16.0,
+      "waste_percent": 0,
+      "source": "derived"
+    }
+  ],
+  "flags": [
+    "Plotter handling is an estimate until timed (3 min/marker job)",
+    "Marker making is off: no value has been set yet",
+    "Spreading, fixed part (a) is an estimate until timed (0.3627 min/ply)",
+    "Spreading, per yard (b) is an estimate until timed (0.03 min/yd)"
+  ]
+}

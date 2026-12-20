@@ -1,0 +1,38 @@
+import type { Result } from '@/api'
+import { describe, expect, it } from 'vitest'
+import { createApp, h } from 'vue'
+import PlanAnswer from '@/components/cutting/PlanAnswer.vue'
+import { i18n } from '@/i18n'
+
+// The answer reads the hours past the horizon and the extra shifts from the engine, the same figures the PDF and XLSX
+// show (CLAUDE.md: a figure two features show comes from one calculation). The page works nothing out itself here.
+function render(capacity: Record<string, unknown>) {
+  const view = {
+    output: { capacity, spreads: [], markers: [], lines: [], bom: { groups: [] } },
+    settings_used: [{ scope: 'site', name: 'table_length_yd', value: 30 }],
+  } as unknown as Result
+  const host = document.createElement('div')
+  document.body.append(host)
+  createApp({ render: () => h(PlanAnswer, { view, partialLines: [], empty: '', mathId: 'm' }) }).use(i18n).mount(host)
+  return host
+}
+
+const base = {
+  crew: 2, plotters: 2, tables: 1, shift_hours: 8, horizon_shifts: 1, horizon_hours: 8, shifts: 1.5,
+  bottleneck: 'crew', crew_hours: 12, crew_hours_per_shift: 12.8, plotter_hours: 1, plotter_hours_per_shift: 12.8,
+  table_hours: 0, table_hours_per_shift: 0,
+}
+
+describe('the answer past the planning horizon', () => {
+  it('shows the engine\'s hours past the horizon and extra shifts', () => {
+    const host = render({ ...base, cutting_hours: 11.6, past_horizon_hours: 3.5, extra_shifts: 1 }) // figures as the engine gave them
+    expect(host.querySelector('[data-testid="past-horizon"]')?.textContent).toContain('3.5 h past the 8 h horizon')
+    expect(host.querySelector('[data-testid="answer-chip"]')?.textContent).toContain('about 1 more shift')
+  })
+
+  it('says the order fits when the engine finds nothing past the horizon', () => {
+    const host = render({ ...base, cutting_hours: 8.0000000001, past_horizon_hours: 0, extra_shifts: 0 })
+    expect(host.querySelector('[data-testid="past-horizon"]')).toBeNull()
+    expect(host.querySelector('[data-testid="answer-chip"]')?.textContent).toContain('Fits in')
+  })
+})

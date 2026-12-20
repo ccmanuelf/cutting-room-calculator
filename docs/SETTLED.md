@@ -1,0 +1,100 @@
+# Cutting room calculator: settled decisions
+
+Read this before changing or ranking anything. One line per decision: what was decided, why where it matters, and
+when. A review finding that conflicts with a line here goes under "Settled", not in the faults. Judge every rule and
+spec line by its purpose, not its exact words; when unsure whether something is a rule or a thought, ask the owner.
+No private values are kept here. Follows Calculator conventions note v1.3 (`docs/CONVENTIONS.md`). Public copy of the
+owner's settled list, updated Dec 19, 2026.
+
+## Shared by the portfolio's calculators
+
+1. Purpose is BOM usage or capacity planning: realistic estimates from good, configurable defaults, not the exact
+   truth (Dec 14).
+2. Only PowerUser and Admin see or change rates and costs; other settings are read-only to Creator and Reader
+   (Dec 14 and 15).
+3. Public means logic, minutes and generic names; rates are flat round placeholders; examples are made up or from
+   published studies; real values live only in a private check, never in a repository (Dec 16).
+4. Public wording is generic: no company or client names. Data that implies a process is fine. The author's name stays
+   (Dec 16).
+5. MIT licence (Dec 16).
+6. Capacity is stated in output units; hours stay visible as the working detail; each reduction is one named setting,
+   applied once (Dec 16). Why: no unknowns hidden inside stacked percentages.
+7. Hours per week default to the legal maximum for the plan year; a PowerUser can lower it, for example to 40 (Dec 16).
+8. Lengths show in yards and inches, with a metric switch (Dec 16).
+9. The visual standard's range rule is for repeated-run results, so it does not apply; estimates carry a flag and a
+   source tag instead (Dec 16).
+10. The guide carries one general note: built on published methods, checked against published studies, defaults are
+    starting points. Not a source list, not a source per value (Dec 17).
+11. Change notes are kept with each settings version and readable in the saved history; they are not shown on the main
+    screens (Dec 17).
+12. Accessibility, focus, contrast and wrong numbers are always faults; nothing here settles them.
+13. Results show their logic as named formulas with parentheses around every group (redundant ones too), bracketed
+    numerators and denominators, and long formulas split into named steps. On screen: plain-word names plus a line
+    with the run's numbers plugged in. XLSX export: code-style names with live formulas (Dec 19). Why: a reader should
+    never have to remember operator order, and anyone can redo the result by hand. The math carries whole numbers and
+    rounds only what it shows; every figure in the workbook, sentences and full tables included, is a formula on its
+    Inputs sheet (Dec 19, after the thread calculator's hands-on test).
+
+## Method and values
+
+14. Spreading is fixed minutes per ply plus minutes per yard, both estimates until a short and a long lay are timed
+    (Dec 15). Why: start, stop and end cut happen once per ply.
+15. Overproduction 3% by default, set per product or material (Dec 15).
+16. End allowance 2 in per ply by default (one inch at each end), set per fabric (Dec 15).
+17. Rolls are counted per fabric type and color group (Dec 15).
+18. Plotter time is its own resource, not crew labor; plotter handling per marker job is charged to the support crew,
+    as an estimate. Plotter count is a site setting, 2 per six 30-yd tables by default (Dec 15).
+19. Ticketing mode is chosen on the order: per stack by default; per piece adds a small time per piece, as an estimate
+    (Dec 15).
+20. "Parity" grouping is dropped; grouping is by fabric type and color, with an allow-grouping flag per product
+    (Dec 15).
+21. Two input modes from the start: known markers, and estimate mode for quotes (Dec 16). Estimate mode handles single
+    pieces (Dec 16).
+22. Marker making and relaxation are optional and off by default; relaxation occupies table capacity, it is not labor
+    (Dec 16). Why: the bottleneck can be the tables, not the cutters.
+23. Roll loading is split by yards (Dec 16).
+24. Test samples with missing data are left out, never filled with invented inputs (Dec 16).
+25. The calculator is judged by fabric per unit; within about 5% of published examples is fine (Dec 17).
+26. The lay plan may cut a fairly good approximation of the order quantity, close to it within a tolerance, rather
+    than an exact count; both over and under happen, driven by the marker (Dec 16).
+27. An order that gives more spreads when extra pieces are allowed (for example 7 instead of 6) is expected, not a
+    fault (Dec 17).
+
+## Ratio markers, step 1 (Dec 19)
+
+28. The marker list follows the cutting room's own request columns: style, size, sets, copies, color and plies.
+29. Mixed markers (several sizes on one marker) are entered in known-markers mode by giving lines of one fabric and
+    color the same marker name; one of them gives the length. The marker repeats as often as its most demanding size
+    needs.
+30. Keep a style family together is a preference, on by default: in estimate mode a spread carries one style while
+    the plan allows it.
+31. Maximum plies are set per fabric type: 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500.
+    Estimate mode prefers 16 plies or more where the spreads allow it (a soft floor, a site setting).
+32. A splice allowance per fabric is optional and off by default; when on, each roll joint on a known marker costs one
+    marker's pieces, with the rolls counted on the lay length, as the fabric rolls are (Dec 19 review).
+33. The published sample keeps its own 40 plies while it is unchanged; any edit makes the order the person's own.
+34. Step 2, a joint solver that picks the size ratios itself, is not part of this step.
+
+## The page
+
+35. A lay longer than the table does not stop the run: the number shows, labeled "if the lays fit", with the cause
+    beside it, and there is no "Exact" chip (Dec 18). The spec's "run stops" line is about a piece that cannot fit,
+    not a lay.
+36. The headline is cutting hours first, shifts second; days are not shown (Dec 18). Why: a cut ticket is good for so
+    many hours; days read as sewing days.
+37. An empty order shows the placeholder "Enter an order to see cutting hours" (Dec 18).
+38. A slim lead at the top; on wide screens the order sits beside the answer (Dec 18).
+39. Removing a line shows a 5-second undo note, not a confirm dialog (Dec 18).
+40. The sample order is a published sweatshirt case, with the on-page note "Based on a published case study from a
+    European textile journal, and checked against other published examples." Its source is kept privately and left
+    off the page on purpose (Dec 18).
+41. The first visit opens with the sample loaded and a banner; the first edited value makes it the person's own data.
+    A returning visit shows the last order (Dec 18).
+42. Guide mode is on for new users, with a clear off switch; it shows the next field inline. The guide is written for
+    PowerUser and Admin and shows that every value can be changed (Dec 18).
+43. The approved mock's look is the base, with Tabler icons; motion is 80 to 150 ms for small changes and at most
+    250 ms for large ones, with an in-app switch that starts from the device's reduce-motion setting (Dec 17 and 18).
+44. Backend messages are translated on the page in a later pull request (Dec 16).
+45. The cutting crew is fixed: a big order means longer hours, not more people. The calculator never suggests a
+    different crew size; past the horizon the page says how much longer the order takes, in hours and extra shifts
+    (Dec 19). The planning horizon is 1 to 5 shifts.

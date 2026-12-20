@@ -1,0 +1,22 @@
+[
+  ["GET", "/api/health"],
+  ["GET", "/api/session"],
+  ["POST", "/api/login"],
+  ["POST", "/api/logout"],
+  ["POST", "/api/mode"],
+  ["GET", "/api/users"],
+  ["POST", "/api/users"],
+  ["PATCH", "/api/users/{user_id}"],
+  ["GET", "/api/profiles"],
+  ["POST", "/api/profiles"],
+  ["GET", "/api/profiles/{profile_id}/settings"],
+  ["PUT", "/api/profiles/{profile_id}/settings"],
+  ["GET", "/api/profiles/{profile_id}/versions"],
+  ["POST", "/api/preview"],
+  ["GET", "/api/sample"],
+  ["POST", "/api/runs"],
+  ["GET", "/api/runs"],
+  ["GET", "/api/runs/{run_id}"],
+  ["GET", "/api/runs/{run_id}/export/{kind}"],
+  ["GET", "/api/last-inputs"]
+]

@@ -1,0 +1,44 @@
+# Judgment log
+
+What reviews changed (CLAUDE.md, *Judgment log*).
+
+- **2026-12-17 — Both tie-breaks find the fewest spreads; option labels say what they do** (pull request 1)
+  - Produced: the estimate-mode group search climbed from one starting plan, and the run choice was labelled "Fewest spreads" or "Shortest lays".
+  - Wrong: on a published five-size order, "Fewest spreads" stopped at 4 spreads while "Shortest lays" found 3, with the same fabric per piece. Both choices rank spreads first, so the label promised what the search did not deliver; and the choice only breaks ties, which neither label said.
+  - Caught by: a test against published cut-order studies, run before the owner's own test.
+  - Decision: "Wording plus search fix (your pick): the app then finds the fewest spreads it promises, and the checks get rerun."
+
+- **2026-12-19 — Four fixes from the owner's test of the page** (pull request 1)
+  - Produced: Run again rebuilt the order without its one-run changes; the planning horizon took 0; the read-only
+    settings list rounded each value to two decimals; the guide printed its worked example's fabric as 644.40.
+  - Wrong: a rerun gave a different answer from the run it repeated; a horizon of 0 shifts has no meaning; 0.3627 min
+    per ply showed as 0.36, which a reader would take as the setting; the page showed 644.44 for the same fabric.
+  - Caught by: the owner, testing the page on Dec 17.
+  - Decision: "Approved, start both" (the owner's go-ahead on Dec 19 for the rebuild that carries the four fixes, each
+    now with its test: `test_api.py` for the first three on the backend, `units-format.test.ts` for the exact value on
+    the page, and `test_guide.py`, which reads every number in the guide from its own text and checks it against the
+    app).
+
+- **2026-12-19 — Eight fixes from the separate review of the rebuild** (pull request 1)
+  - Produced: the rebuilt page and engine, with CI green.
+  - Wrong: results saved before the rebuild failed to open; an old horizon key outranked the stepper; rows were
+    numbered among the lines sent, not as the page numbers them, and a shared-marker line could reach the backend
+    without its length; in metric the math showed lengths in yards beside a page in meters; the page worked out the
+    hours past the horizon apart from the exports; splice rolls were counted on the marker length while the rolls
+    shown count the lay length; the sample's 40-ply gate had no test; and the new tests were not shown failing first.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
+    old code, and the checks rerun.
+
+- **2026-12-19 — Eight fixes carried over from the thread calculator's hands-on test** (pull request 1)
+  - Produced: the rebuilt calculator, its reports and its page, with CI green.
+  - Wrong: the workbook typed in most of its figures (sentences, conditions, tiles, full tables) and stored the lay
+    plan's and fabric's answers as text, so a changed input left them stale; the math chained rounded figures, so a
+    figure could land 0.01 off the table beside it; Save saved again on a second press, and the settings Save made a
+    version with nothing changed; at 390 px the settings and accounts tables ran off the screen with nothing to say
+    so; "See the math" stopped with its heading under the slim answer bar; the reports printed UTC times with no
+    zone; a flag could print a setting's float noise; the page named solo mode and the seed as "solo" and "seed".
+  - Caught by: the coordinator, from a hands-on test of the thread calculator that found the same problems there.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
+    old code (`test_xlsx_live.py` changes an input and holds every sheet to the run with that input, cell by cell;
+    `test_mathview.py` holds each formula to the engine's own figure), and the checks rerun.

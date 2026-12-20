@@ -1,0 +1,259 @@
+"""The HTTP routes. Every route the page calls is here, and the page calls every route here (no orphans)."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from . import APP_VERSION, exports, mathview, service
+from .sample import sample_order
+from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, find_user, hash_password, note_failed_sign_in,
+                   require, sign_in_blocked, start_session, token_hash, who)
+from .engine.settings import legal_hours_per_week
+from .store import LastInputs, Profile, Result, SettingsVersion, SignIn, User, current_version, get_mode, set_mode
+
+USERNAME = re.compile(r"^[A-Za-z0-9._-]{2,40}$")
+MIN_PASSWORD = 10
+
+
+def build_router(factory: sessionmaker[Session]) -> APIRouter:
+    router = APIRouter(prefix="/api")
+
+    def db() -> Iterator[Session]:
+        with factory() as session:
+            yield session
+
+    def person(request: Request, session: Session = Depends(db)) -> Who:
+        return who(session, request)
+
+    # ----- the app and who is asking --------------------------------------------------------------------------------
+
+    @router.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @router.get("/session")
+    def session_info(request: Request, session: Session = Depends(db)) -> dict:
+        mode = get_mode(session)
+        legal = [{"year": y, "hours": legal_hours_per_week(y)} for y in range(2027, 2031)]
+        base = {"mode": mode, "app_version": APP_VERSION, "roles": list(ROLES), "legal_hours": legal}
+        try:
+            me = who(session, request)
+        except HTTPException:
+            return {**base, "signed_in": False}
+        return {**base, "signed_in": True, "username": me.username, "role": me.role,
+                "configurator": me.configurator, "can_run": me.can_run}
+
+    @router.post("/login")
+    def login(body: dict, session: Session = Depends(db)) -> dict:
+        if get_mode(session) != "team":
+            raise HTTPException(409, "Sign-in is only used in team mode")
+        username = str(body.get("username") or "")[:80]
+        if sign_in_blocked(username):
+            raise HTTPException(429, "Too many wrong tries for this user name; wait 15 minutes and try again")
+        user = find_user(session, username)
+        password_ok = check_password(str(body.get("password") or ""), user.password_hash if user else None)
+        if user is None or not user.active or not password_ok:
+            note_failed_sign_in(username)
+            raise HTTPException(401, "Wrong user name or password")
+        clear_failed_sign_ins(username)
+        return {"token": start_session(session, user), "username": user.username, "role": user.role}
+
+    @router.post("/logout", status_code=204)
+    def logout(request: Request, session: Session = Depends(db)) -> Response:
+        header = request.headers.get("authorization", "")
+        if header.lower().startswith("bearer "):
+            row = session.get(SignIn, token_hash(header[7:].strip()))
+            if row:
+                session.delete(row)
+                session.commit()
+        return Response(status_code=204)
+
+    # ----- team mode and accounts (Admin) ---------------------------------------------------------------------------
+
+    def _check_new_user(username: str, password: str, role: str) -> None:
+        if not USERNAME.match(username):
+            raise HTTPException(422, "A user name is 2 to 40 letters, digits, dots, dashes or underscores")
+        if len(password) < MIN_PASSWORD:
+            raise HTTPException(422, f"A password needs at least {MIN_PASSWORD} characters")
+        if role not in ROLES:
+            raise HTTPException(422, "Unknown role")
+
+    @router.post("/mode")
+    def change_mode(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        require(me, admin=True)
+        mode = body.get("mode")
+        if mode == "team":
+            if get_mode(session) == "team":
+                raise HTTPException(409, "Already in team mode")
+            admin = body.get("admin") or {}
+            username, password = str(admin.get("username") or ""), str(admin.get("password") or "")
+            _check_new_user(username, password, "Admin")
+            if find_user(session, username) is None:
+                session.add(User(username=username, password_hash=hash_password(password), role="Admin"))
+            set_mode(session, "team")
+            session.commit()
+            return {"mode": "team"}
+        if mode == "solo":
+            set_mode(session, "solo")
+            for row in session.scalars(select(SignIn)).all():
+                session.delete(row)
+            session.commit()
+            return {"mode": "solo"}
+        raise HTTPException(422, "Mode is solo or team")
+
+    @router.get("/users")
+    def list_users(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+        require(me, admin=True)
+        return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active, "created_at": u.created_at}
+                for u in session.scalars(select(User).order_by(User.username)).all()]
+
+    @router.post("/users", status_code=201)
+    def add_user(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        require(me, admin=True)
+        username, password, role = str(body.get("username") or ""), str(body.get("password") or ""), body.get("role")
+        _check_new_user(username, password, role)
+        if find_user(session, username):
+            raise HTTPException(409, "That user name is taken")
+        user = User(username=username, password_hash=hash_password(password), role=role)
+        session.add(user)
+        session.commit()
+        return {"id": user.id, "username": user.username, "role": user.role, "active": user.active}
+
+    @router.patch("/users/{user_id}")
+    def change_user(user_id: int, body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        require(me, admin=True)
+        user = session.get(User, user_id)
+        if user is None:
+            raise HTTPException(404, "No such user")
+        if "role" in body:
+            if body["role"] not in ROLES:
+                raise HTTPException(422, "Unknown role")
+            user.role = body["role"]
+        if "active" in body:
+            user.active = bool(body["active"])
+        if "password" in body:
+            if len(str(body["password"])) < MIN_PASSWORD:
+                raise HTTPException(422, f"A password needs at least {MIN_PASSWORD} characters")
+            user.password_hash = hash_password(str(body["password"]))
+        admins = session.scalars(select(User).where(User.role == "Admin", User.active.is_(True))).all()
+        if not admins:
+            session.rollback()
+            raise HTTPException(422, "Keep at least one active Admin")
+        if not user.active or "password" in body:
+            for row in session.scalars(select(SignIn).where(SignIn.user_id == user.id)).all():
+                session.delete(row)
+        session.commit()
+        return {"id": user.id, "username": user.username, "role": user.role, "active": user.active}
+
+    # ----- site profiles and settings -------------------------------------------------------------------------------
+
+    @router.get("/profiles")
+    def profiles(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+        out = []
+        for p in session.scalars(select(Profile).order_by(Profile.id)).all():
+            version = current_version(session, p.id)
+            out.append({"id": p.id, "name": p.name, "version": version.number if version else 0})
+        return out
+
+    @router.post("/profiles", status_code=201)
+    def new_profile(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        row = service.add_profile(session, me, body)
+        return {"id": row.id, "name": row.name, "version": 1}
+
+    @router.get("/profiles/{profile_id}/settings")
+    def settings(profile_id: int, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        prof, version = service._profile(session, profile_id)
+        view = service.settings_view(version, prof, me)
+        year = view["settings"]["plan_year"]["value"]
+        view["legal_hours_per_week"] = legal_hours_per_week(year)
+        return view
+
+    @router.put("/profiles/{profile_id}/settings")
+    def save(profile_id: int, body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        version = service.save_settings(session, me, profile_id, body)
+        prof = session.get(Profile, profile_id)
+        return service.settings_view(version, prof, me)
+
+    @router.get("/profiles/{profile_id}/versions")
+    def versions(profile_id: int, me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+        service._profile(session, profile_id)
+        rows = session.scalars(select(SettingsVersion).where(SettingsVersion.profile_id == profile_id)
+                               .order_by(SettingsVersion.number.desc())).all()
+        out = []
+        for v in rows:
+            note = v.note
+            if not me.configurator and any(e.get("cost") for e in v.data["settings"].values()):
+                note = "; ".join(part for part in note.split("; ")
+                                 if not any(part == e["label"] for e in v.data["settings"].values() if e.get("cost")))
+            out.append({"number": v.number, "created_by": v.created_by, "created_at": v.created_at, "note": note})
+        return out
+
+    # ----- runs and saved results -----------------------------------------------------------------------------------
+
+    def with_math(view: dict, lang: str, units: str) -> dict:
+        """The view plus the math behind every number, in the page's language and units (mathview)."""
+        if lang not in ("en", "es") or units not in ("us", "metric"):
+            raise HTTPException(422, "lang is en or es; units is us or metric")
+        return {**view, "math": [] if view["older"] else mathview.steps(view, lang, units)}
+
+    @router.post("/preview")
+    def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+                session: Session = Depends(db)) -> dict:
+        """The live answer: worked out on every change, never saved."""
+        return with_math(service.preview_view(session, me, body), lang, units)
+
+    @router.get("/sample")
+    def sample(me: Who = Depends(person)) -> dict:
+        """The published sample order the page loads with its note."""
+        return sample_order()
+
+    @router.post("/runs", status_code=201)
+    def run(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+            session: Session = Depends(db)) -> dict:
+        return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units)
+
+    @router.get("/runs")
+    def runs(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+        return service.list_results(session)
+
+    @router.get("/runs/{run_id}")
+    def one_run(run_id: int, lang: str = "en", units: str = "us", me: Who = Depends(person),
+                session: Session = Depends(db)) -> dict:
+        row = session.get(Result, run_id)
+        if row is None:
+            raise HTTPException(404, "No such saved result")
+        return with_math(service.view_result(session, me, row), lang, units)
+
+    @router.get("/runs/{run_id}/export/{kind}")
+    def export(run_id: int, kind: str, lang: str = "en", units: str = "us", tz: str | None = None,
+               me: Who = Depends(person), session: Session = Depends(db)) -> Response:
+        if kind not in exports.EXPORTS:
+            raise HTTPException(404, "Export is csv, xlsx, pdf or json")
+        if lang not in ("en", "es") or units not in ("us", "metric"):
+            raise HTTPException(422, "lang is en or es; units is us or metric")
+        if tz is not None and not re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", tz):
+            raise HTTPException(422, "tz is a time zone name, such as America/Mexico_City")
+        row = session.get(Result, run_id)
+        if row is None:
+            raise HTTPException(404, "No such saved result")
+        media, make = exports.EXPORTS[kind]
+        view = service.view_result(session, me, row)
+        if view["older"]:
+            raise HTTPException(409, "This result was saved by an earlier version of the calculator: run it again to "
+                                     "export it")
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
+        suffix = "handoff.json" if kind == "json" else kind
+        return Response(make(view, lang, units, tz), media_type=media,
+                        headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
+
+    @router.get("/last-inputs")
+    def last_inputs(me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        row = session.get(LastInputs, me.username)
+        return row.inputs if row else {}
+
+    return router
