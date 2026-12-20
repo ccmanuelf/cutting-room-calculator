@@ -391,8 +391,8 @@ Its publication check (*Publication check*, above, run by the reviewer agent) al
 ## Stack
 
 From `SPEC.md` › *Stack and deployment*: a FastAPI backend with one SQLite file through SQLAlchemy (no SQLite-only
-features), and a Vue 3 page built with Vite from the personal-project web starter, which carries the visual standard
-(tokens, rules and the design-system test). Ports 8713 (backend) and 5713 (page). Defaults ship as placeholders in
+features), and a Vue 3 page built with Vite from the web starter in the owner's foundation repository, which carries
+the visual standard (tokens, rules and the design-system test). Ports 8713 (backend) and 5713 (page). Defaults ship as placeholders in
 `backend/seed/settings.json`; the store (`backend/data/`, or `CRC_DB_PATH`) is never committed. The engine is
 `backend/app/engine/` (lay plan, minutes, capacity, cost); the routes are `backend/app/api.py`; the page's calls are
 `frontend/src/api.ts`, and `frontend/src/api-routes.json` lists the routes both sides must agree on.

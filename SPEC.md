@@ -190,7 +190,7 @@ Delivery rung: 1 user space, no admin (a local backend and the page in a browser
 Licence: MIT (decided by Manuel, 2026-12-16).
 Interface language: English and Spanish on the page; US spelling.
 Platforms: tried on Linux (Python 3.13, Node 22). The browser tests are written for Chromium and wait for a run on the owner's Mac.
-Web interface: follows the visual standard, from the personal-project web starter.
+Web interface: follows the visual standard, from the web starter in the owner's foundation repository.
 
 Backend FastAPI with one SQLite file through SQLAlchemy (no SQLite-only features); page Vue 3 with Vite. Ports 8713 for
 the backend and 5713 for the page. Defaults ship as a seed of placeholders (`backend/seed/settings.json`) and load
