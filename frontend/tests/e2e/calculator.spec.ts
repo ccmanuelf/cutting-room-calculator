@@ -77,8 +77,10 @@ test('the answer leads and the working detail starts folded, each section one pr
   }
   // The minutes keep their two totals in view while folded, and the settings how many values are estimates
   await expect(page.getByTestId('minutes').locator('.ph')).toContainText(/\d+(\.\d+)? crew minutes and \d+(\.\d+)? plotter minutes/)
-  await expect(page.getByTestId('estimate-count')).toBeVisible()
-  await expect(page.getByTestId('estimate-count')).toContainText(/\d+ values? (is|are) estimated until timed/)
+  // The count in the heading agrees with the marks in the list
+  const marked = await page.locator('#p-set-body .set .mark').filter({ hasText: /^Estimated$/ }).count()
+  expect(marked).toBeGreaterThan(0)
+  await expect(page.getByTestId('estimate-count')).toHaveText(`${marked} values are estimated until timed`)
   // The button names its section for a screen reader, and opens and closes from the keyboard
   await expect(page.getByRole('button', { name: 'Show Settings this run used' })).toHaveCount(1)
   const settings = page.getByTestId('settings-used').getByTestId('fold-toggle')
@@ -97,6 +99,7 @@ test('the answer leads and the working detail starts folded, each section one pr
 
 test('with the detail folded, a warning on the answer stays in view', async ({ page }) => {
   await firstVisit(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
   // An order far past one shift
   await page.getByTestId('line-1').getByLabel('Quantity').fill('20000')
   await expect(page.getByTestId('past-horizon')).toBeVisible()
@@ -120,6 +123,7 @@ test('a setting changed for this run only opens the settings, so its mark is in 
 
 test('each saved result opens with its detail folded, whatever was open on the one before', async ({ page }) => {
   await firstVisit(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
   for (const [i, name] of ['Fold check A', 'Fold check B'].entries()) {
     // A change to an input as well as the name, so the second run is a new result to save
     await page.getByTestId('line-1').getByLabel('Quantity').fill(['2000', '2100'][i])
