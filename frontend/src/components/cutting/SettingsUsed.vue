@@ -10,8 +10,9 @@ import { shownUnit, toShown, units } from '@/lib/units'
 
 // Settings this run used, exact: the values the calculation took, never rounded for display (the Dec 17 review found
 // 0.3627 shown as 0.36). A value changed for this run only, or kept by the published sample, is marked. The list starts
-// folded under the answer (lib/folds.ts); its heading, who may change it and the guide's note stay in view. It opens by
-// itself when this run changed a setting for this run only, so that mark is in view.
+// folded under the answer (lib/folds.ts); its heading, who may change it, how many values are estimates and the
+// guide's note stay in view. It opens by itself when this run changed a setting for this run only, so that mark is in
+// view (S4, AC8).
 const props = defineProps<{ view: Result, guide: boolean }>()
 const { t } = useI18n()
 const fold = useFolds(() => ['p-set'])
@@ -34,6 +35,8 @@ watch(() => rows.value.some(s => s.one_run && s.source !== 'sample'), (changed) 
   if (changed)
     fold['p-set'] = true
 }, { immediate: true })
+// The estimate marks are flags the reader needs, so their count stays in the heading while the list is folded.
+const estimates = computed(() => rows.value.filter(s => s.estimate && !s.one_run && s.source !== 'sample').length)
 function mark(s: SettingUsed) {
   if (s.source === 'sample')
     return t('cut.settings.sample')
@@ -51,6 +54,7 @@ function mark(s: SettingUsed) {
         <IconInfoCircle v-if="power" class="ic" aria-hidden="true" /><IconLock v-else class="ic" aria-hidden="true" />
         {{ power ? t('cut.settings.power') : t('cut.settings.readOnly') }}
       </span>
+      <span v-if="estimates" class="muted small" data-testid="estimate-count">{{ t('cut.settings.estimates', { n: estimates }, estimates) }}</span>
       <FoldButton v-model:open="fold['p-set']" controls="p-set-body" :name="t('cut.settings.title')" />
     </div>
     <p v-if="guide" class="gnote"><IconCompass class="ic" aria-hidden="true" /><span>{{ power ? t('cut.settings.guidePower') : t('cut.settings.guideCreator') }}</span></p>

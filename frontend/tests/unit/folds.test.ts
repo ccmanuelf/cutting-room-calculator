@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import type { App } from 'vue'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import FoldButton from '@/components/calc/FoldButton.vue'
 import { i18n } from '@/i18n'
@@ -24,7 +25,11 @@ const Section = defineComponent({
   },
 })
 
+const mounted: App[] = []
+
 afterEach(() => {
+  for (const app of mounted.splice(0))
+    app.unmount()
   document.body.innerHTML = ''
   i18n.global.locale.value = 'en'
 })
@@ -34,6 +39,7 @@ function render(id: string, name?: string) {
   document.body.append(host)
   const app = createApp({ render: () => h(Section, { id, name }) }).use(i18n)
   app.mount(host)
+  mounted.push(app)
   const button = host.querySelector('button') as HTMLButtonElement
   const body = host.querySelector('[data-testid="body"]') as HTMLElement
   return { app, button, body }
@@ -70,6 +76,7 @@ describe('a folded section of working detail', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(reveal('not-on-the-page')).toBe(false)
     app.unmount()
+    mounted.splice(mounted.indexOf(app), 1)
     expect(reveal('p-math')).toBe(false)
   })
 

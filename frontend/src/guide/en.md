@@ -16,7 +16,7 @@ A field marked with a star is required: item, color, fabric type, quantity and p
 
 The answer is the cutting hours this order takes with your crew as it is. The crew size is fixed: a bigger order takes longer, never more people. Under it, the shifts of your shift length, and the tick bar against your planning horizon, 1 to 5 shifts. Past the horizon, the page says how many more cutting hours the order needs. The resource that sets the pace is named: the crew, the plotters, or the tables when relaxation is on.
 
-The tiles, the flow, the lay plan and the marker list follow the answer. The minutes by activity, the math and the settings this run used start folded, so the answer comes first: the math opens with Show how this was calculated, the others with Show, and each closes with Hide; See the math, or a step of the flow, opens what it points to. The settings open by themselves when a setting was changed for this run only.
+The tiles, the flow, the lay plan and the marker list follow the answer. The minutes by activity, the math and the settings this run used start folded, so the answer comes first: the math opens with Show how this was calculated, the others with Show, and each closes with Hide; See the math, or a step of the flow, opens what it points to. While folded, the minutes show their two totals and the settings say how many values are estimates; the settings open by themselves when a setting was changed for this run only.
 
 ## The lay plan, with your markers
 

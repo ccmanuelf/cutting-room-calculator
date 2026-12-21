@@ -16,7 +16,7 @@ Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y
 
 La respuesta son las horas de corte que toma esta orden con su cuadrilla tal como está. El tamaño de la cuadrilla es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla, los plotters, o las mesas cuando el reposo está encendido.
 
-Las fichas, el flujo, el plan de tendido y la lista de trazos siguen a la respuesta. Los minutos por actividad, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. La configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
+Las fichas, el flujo, el plan de tendido y la lista de trazos siguen a la respuesta. Los minutos por actividad, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
 
 ## El plan de tendidos, con sus trazos
 

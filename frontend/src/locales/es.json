@@ -337,6 +337,7 @@
       "guidePower": "Como PowerUser o Admin puede ajustar cada valor a su planta, incluidas tarifas y tiempos.",
       "power": "PowerUser y Admin",
       "estimate": "Estimado",
+      "estimates": "{n} valor es estimado hasta tomar el tiempo | {n} valores son estimados hasta tomar el tiempo",
       "oneRun": "Solo este cálculo",
       "sample": "Valor propio de la muestra",
       "notSet": "Sin valor"

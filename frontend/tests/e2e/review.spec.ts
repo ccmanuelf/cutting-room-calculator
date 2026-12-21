@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 // What a hands-on test of the thread calculator found on Dec 19, checked here in the cutting room calculator: Save
@@ -109,6 +109,15 @@ test.describe('at phone width', () => {
     expect(loose, screen).toEqual([])
   }
 
+  // Opens every folded section inside where, so the width check also covers the open math, minutes and settings.
+  async function openEveryFold(where: Locator) {
+    for (const toggle of await where.getByTestId('fold-toggle').all()) {
+      if (await toggle.getAttribute('aria-expanded') === 'false')
+        await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    }
+  }
+
   test('every screen fits, in English and in Spanish', async ({ page }) => {
     for (const lang of ['en', 'es']) {
       await page.addInitScript(l => localStorage.setItem('language', l), lang)
@@ -117,6 +126,9 @@ test.describe('at phone width', () => {
       await page.getByTestId('save').click()
       await expect(page.getByTestId('exports')).toBeVisible()
       await fitsThePhone(page, `${lang}: plan, saved`)
+      await openEveryFold(page.getByRole('tabpanel'))
+      await expect(page.getByTestId('math').getByTestId('fold-toggle')).toHaveText(lang === 'en' ? 'Hide how this was calculated' : 'Ocultar cómo se calculó')
+      await fitsThePhone(page, `${lang}: plan, every section open`)
 
       for (const [tab, name] of [['saved', lang === 'en' ? 'Saved results' : 'Resultados guardados'],
         ['settings', lang === 'en' ? 'Settings' : 'Configuración'], ['guide', lang === 'en' ? 'Guide' : 'Guía'],
@@ -128,6 +140,10 @@ test.describe('at phone width', () => {
           await expect(page.getByTestId('saved-result')).toBeVisible()
         }
         await fitsThePhone(page, `${lang}: ${tab}`)
+        if (tab === 'saved') {
+          await openEveryFold(page.getByTestId('saved-result'))
+          await fitsThePhone(page, `${lang}: saved, every section open`)
+        }
       }
     }
   })

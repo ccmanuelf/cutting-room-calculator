@@ -75,8 +75,10 @@ test('the answer leads and the working detail starts folded, each section one pr
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`)).toBeHidden()
   }
-  // The minutes keep their two totals in view while folded
-  await expect(page.getByTestId('minutes').locator('.ph')).toContainText('crew minutes')
+  // The minutes keep their two totals in view while folded, and the settings how many values are estimates
+  await expect(page.getByTestId('minutes').locator('.ph')).toContainText(/\d+(\.\d+)? crew minutes and \d+(\.\d+)? plotter minutes/)
+  await expect(page.getByTestId('estimate-count')).toBeVisible()
+  await expect(page.getByTestId('estimate-count')).toContainText(/\d+ values? (is|are) estimated until timed/)
   // The button names its section for a screen reader, and opens and closes from the keyboard
   await expect(page.getByRole('button', { name: 'Show Settings this run used' })).toHaveCount(1)
   const settings = page.getByTestId('settings-used').getByTestId('fold-toggle')
@@ -91,6 +93,18 @@ test('the answer leads and the working detail starts folded, each section one pr
   await page.getByTestId('flow').locator('a[href="#p-min"]').click()
   await expect(page.getByTestId('minutes').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('#p-min-body')).toBeVisible()
+})
+
+test('with the detail folded, a warning on the answer stays in view', async ({ page }) => {
+  await firstVisit(page)
+  // An order far past one shift
+  await page.getByTestId('line-1').getByLabel('Quantity').fill('20000')
+  await expect(page.getByTestId('past-horizon')).toBeVisible()
+  await expect(page.getByTestId('answer-chip')).toHaveClass(/warn/)
+  await expect(page.getByTestId('answer-chip')).toBeVisible()
+  for (const section of ['math', 'minutes'])
+    await expect(page.getByTestId(section).getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('estimate-count')).toBeVisible()
 })
 
 test('a setting changed for this run only opens the settings, so its mark is in view', async ({ page }) => {

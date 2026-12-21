@@ -2,13 +2,13 @@ import { onBeforeUnmount, reactive, watchEffect } from 'vue'
 
 // The sections of working detail under an answer that each app folds (the components that hold them name them) start
 // folded, so the answer leads and the detail stays one press away. A fold lasts as long as the component that holds
-// it: a new visit starts folded again, and so does another saved result, since each app mounts a saved result's
-// detail afresh. A link or button that points at a folded section opens it first (reveal), so "See the math" opens the
+// it: a new visit starts folded again, and so does another saved result, since the Saved results screen keys its
+// detail by the result (SavedScreen.vue). A link or button that points at a folded section opens it first (reveal), so "See the math" opens the
 // math before it scrolls there (tests/unit/folds.test.ts).
 
 const openers = new Map<string, () => void>()
 
-/** Opens the folded section with this id, if one is on the page. Returns whether one was found. */
+/** Opens the folded section with this id, if a component has registered it. Returns whether one had. */
 export function reveal(id: string): boolean {
   const open = openers.get(id)
   if (!open)

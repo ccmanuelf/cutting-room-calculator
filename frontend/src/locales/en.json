@@ -337,6 +337,7 @@
       "guidePower": "As a PowerUser or Admin you can set every value here to fit your own plant, rates and times included.",
       "power": "PowerUser and Admin",
       "estimate": "Estimated",
+      "estimates": "{n} value is estimated until timed | {n} values are estimated until timed",
       "oneRun": "This run only",
       "sample": "Sample's own setting",
       "notSet": "Not set"
