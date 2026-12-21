@@ -56,7 +56,8 @@ function pick(id: string | number | null) {
           {{ t('saved.rerun') }}
         </Button>
       </div>
-      <ResultView :id="selected" @loaded="r => result = r" />
+      <!-- Keyed by the result, so each saved result opens with its detail folded. -->
+      <ResultView :key="selected" :id="selected" @loaded="r => result = r" />
     </template>
   </div>
 </template>

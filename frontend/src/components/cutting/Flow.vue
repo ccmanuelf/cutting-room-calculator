@@ -3,11 +3,13 @@ import type { Result } from '@/api'
 import { IconClipboardList, IconClockHour4, IconCompass, IconRoute, IconScissors, IconStack2 } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { reveal } from '@/lib/folds'
 import { number } from '@/lib/format'
 import { crewMinutes, longSpreads } from '@/lib/result'
 import { shownUnit, toShown, units } from '@/lib/units'
 
-// How the answer was made: four steps, each feeding the next, each a link to its part of the page.
+// How the answer was made: four steps, each feeding the next, each a link to its part of the page. A link opens a folded
+// part before the page moves to it (lib/folds.ts).
 const props = defineProps<{ view: Result, lines: number, guide: boolean, note: string, mathId: string }>()
 const { t } = useI18n()
 const o = computed(() => props.view.output)
@@ -46,11 +48,11 @@ const story = computed(() => t('cut.flow.story', {
   <section class="sec" aria-labelledby="flow-h" data-testid="flow">
     <div class="sec-h">
       <h2 id="flow-h" class="hic"><IconRoute class="ic" aria-hidden="true" />{{ t('cut.flow.title') }}</h2>
-      <p>{{ t('cut.flow.lead') }} <a :href="`#${mathId}`" class="to-math">{{ t('cut.flow.toMath') }}</a></p>
+      <p>{{ t('cut.flow.lead') }} <a :href="`#${mathId}`" class="to-math" @click="reveal(mathId)">{{ t('cut.flow.toMath') }}</a></p>
     </div>
     <p v-if="guide" class="gnote"><IconCompass class="ic" aria-hidden="true" /><span>{{ note }} {{ story }}</span></p>
     <nav class="flow" :aria-label="t('cut.flow.aria')">
-      <a v-for="(s, i) in steps" :key="i" class="step" :class="{ final: i === 3 }" :href="s.href">
+      <a v-for="(s, i) in steps" :key="i" class="step" :class="{ final: i === 3 }" :href="s.href" @click="reveal(s.href.slice(1))">
         <div class="n">{{ t('cut.flow.step', { n: i + 1 }) }}</div>
         <div class="t hic"><component :is="s.icon" class="ic" aria-hidden="true" />{{ s.title }}</div>
         <div class="m num">{{ s.main }}</div>

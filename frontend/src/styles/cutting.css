@@ -129,6 +129,7 @@
   .crc .panel{padding:14px;border-radius:14px}
 }
 .crc .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.crc .folded > .ph{margin-bottom:0}
 .crc .ph h3{font-size:17px;font-weight:700;white-space:nowrap}
 .crc .ph .obtn{white-space:nowrap}
 @container app (max-width:700px){

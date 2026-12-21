@@ -53,10 +53,76 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
 
 test('the math shows the same fabric figure the tiles and the guide show', async ({ page }) => {
   await workedExample(page)
-  await page.getByRole('link', { name: 'See the math' }).first().click()
   const math = page.getByTestId('math')
+  // Folded until asked for; See the math opens it and takes the reader there
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(math.getByTestId('math-body')).toBeHidden()
+  await page.getByRole('link', { name: 'See the math' }).first().click()
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(math.getByTestId('math-body')).toBeVisible()
   await expect(math).toContainText('Fabric, yd, marker 1')
   await expect(math).toContainText('644.44')
+})
+
+test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
+  await firstVisit(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  // The answer, the tiles, the flow, the lay plan and the marker list stay in view
+  for (const shown of ['tile-yd', 'flow', 'lay-plan', 'marker-list'])
+    await expect(page.getByTestId(shown)).toBeVisible()
+  for (const section of ['math', 'minutes', 'settings-used']) {
+    const toggle = page.getByTestId(section).getByTestId('fold-toggle')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`)).toBeHidden()
+  }
+  // The minutes keep their two totals in view while folded
+  await expect(page.getByTestId('minutes').locator('.ph')).toContainText('crew minutes')
+  // The button names its section for a screen reader, and opens and closes from the keyboard
+  await expect(page.getByRole('button', { name: 'Show Settings this run used' })).toHaveCount(1)
+  const settings = page.getByTestId('settings-used').getByTestId('fold-toggle')
+  await settings.focus()
+  await page.keyboard.press('Enter')
+  await expect(settings).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#p-set-body')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide Settings this run used' })).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#p-set-body')).toBeHidden()
+  // A step of the flow that points at a folded part opens it on the way
+  await page.getByTestId('flow').locator('a[href="#p-min"]').click()
+  await expect(page.getByTestId('minutes').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#p-min-body')).toBeVisible()
+})
+
+test('a setting changed for this run only opens the settings, so its mark is in view', async ({ page }) => {
+  // The guide's worked example sets 40 maximum plies for this run only
+  await workedExample(page)
+  await expect(page.getByTestId('settings-used').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#p-set-body')).toBeVisible()
+  await expect(page.locator('#p-set-body')).toContainText('This run only')
+  // The math and the minutes stay folded
+  await expect(page.getByTestId('math').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('minutes').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('each saved result opens with its detail folded, whatever was open on the one before', async ({ page }) => {
+  await firstVisit(page)
+  for (const [i, name] of ['Fold check A', 'Fold check B'].entries()) {
+    // A change to an input as well as the name, so the second run is a new result to save
+    await page.getByTestId('line-1').getByLabel('Quantity').fill(['2000', '2100'][i])
+    await page.getByLabel('Order name').fill(name)
+    await page.getByTestId('save').click()
+    await expect(page.getByTestId('exports')).toBeVisible()
+  }
+  await page.getByRole('tab', { name: 'Saved results' }).click()
+  const saved = page.getByTestId('saved-result')
+  await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'Fold check A' }).click()
+  await expect(saved).toContainText('Fold check A')
+  await saved.getByTestId('math').getByTestId('fold-toggle').click()
+  await expect(saved.getByTestId('math-body')).toBeVisible()
+  await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'Fold check B' }).click()
+  await expect(saved).toContainText('Fold check B')
+  await expect(saved.getByTestId('math').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(saved.getByTestId('math-body')).toBeHidden()
 })
 
 test('the planning horizon goes from 1 to 5 shifts', async ({ page }) => {
