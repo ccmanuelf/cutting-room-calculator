@@ -29,7 +29,8 @@ function shown(s: SettingUsed): string {
   return `${text} ${unit === 'count' ? '' : unit}`.trim()
 }
 const rows = computed(() => props.view.settings_used.filter(s => !s.cost || power.value))
-watch(() => rows.value.some(s => s.one_run), (changed) => {
+// The published sample keeps its own setting as a one-run value marked "sample"; that one leaves the list folded.
+watch(() => rows.value.some(s => s.one_run && s.source !== 'sample'), (changed) => {
   if (changed)
     fold['p-set'] = true
 }, { immediate: true })
