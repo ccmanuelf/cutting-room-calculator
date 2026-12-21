@@ -3,14 +3,18 @@ import type { Result } from '@/api'
 import { IconClockHour4 } from '@tabler/icons-vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import FoldButton from '@/components/calc/FoldButton.vue'
+import { useFolds } from '@/lib/folds'
 import { number } from '@/lib/format'
 import { activities, crewMinutes } from '@/lib/result'
 import Sideways from '@/components/shared/Sideways.vue'
 
 // Minutes by activity: a bar chart beside the table. Picking a bar or a row links the two. Printing runs on the
-// plotters, its own resource, and is hatched apart from the crew's time.
+// plotters, its own resource, and is hatched apart from the crew's time. Its heading and the two totals stay in view; the
+// chart and the table start folded (lib/folds.ts).
 const props = defineProps<{ view: Result }>()
 const { t } = useI18n()
+const fold = useFolds(() => ['p-min'])
 const picked = ref<string | null>(null)
 const acts = computed(() => activities(props.view))
 const max = computed(() => Math.max(1, ...acts.value.map(a => a.minutes)))
@@ -19,12 +23,13 @@ const pick = (key: string) => (picked.value = picked.value === key ? null : key)
 </script>
 
 <template>
-  <section id="p-min" class="panel sec" aria-labelledby="min-h" style="margin-top:28px" data-testid="minutes">
+  <section id="p-min" class="panel sec" :class="{ folded: !fold['p-min'] }" aria-labelledby="min-h" style="margin-top:28px" data-testid="minutes">
     <div class="ph">
       <h3 id="min-h" class="hic"><IconClockHour4 class="ic" aria-hidden="true" />{{ t('cut.minutes.title') }}</h3>
       <span class="muted small">{{ t('cut.minutes.sum', { crew: number(crewMinutes(view), 2), plotter: number(view.output.minutes.printing, 1) }) }}</span>
+      <FoldButton v-model:open="fold['p-min']" controls="p-min-body" :name="t('cut.minutes.title')" />
     </div>
-    <div class="mins">
+    <div v-show="fold['p-min']" id="p-min-body" class="mins">
       <div>
         <div class="chart" role="list">
           <button

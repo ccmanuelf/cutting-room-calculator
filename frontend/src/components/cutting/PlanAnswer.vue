@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
 import TickBar from '@/components/calc/TickBar.vue'
+import { reveal } from '@/lib/folds'
 import { number } from '@/lib/format'
 import { longSpreads, tableLength } from '@/lib/result'
 
@@ -102,7 +103,7 @@ const label = computed(() => (long.value.length ? t('cut.answer.labelIfFit') : t
         <template #avail><b class="num">{{ why.avail }}</b></template>
       </i18n-t>
     </p>
-    <a v-if="mathId && !partial" class="hbtn see-math" :href="`#${mathId}`"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.seeTheMath') }}</a>
+    <a v-if="mathId && !partial" class="hbtn see-math" :href="`#${mathId}`" @click="reveal(mathId)"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.seeTheMath') }}</a>
     <span class="chip hchip" :class="{ warn: chip.tone === 'warn', info: chip.tone === 'info' }" data-testid="answer-chip">
       <component :is="chip.icon" class="ic" aria-hidden="true" /><span>{{ chip.text }}</span>
     </span>
