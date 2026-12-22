@@ -39,6 +39,9 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
   await expect(page.getByTestId('tile-yd')).toContainText('5 rolls')
   await expect(page.getByTestId('tile-markers')).toContainText('2 spreads')
   await expect(page.getByTestId('tile-people')).toContainText('8.07')
+  // Its two crews add up to it as shown: 7.23 + 0.84 (7.2325 and 0.8332 exactly), not 7.23 + 0.83.
+  await expect(page.getByTestId('tile-people')).toContainText('7.23 h')
+  await expect(page.getByTestId('tile-people')).toContainText('0.84 h')
   await expect(page.getByTestId('tile-pw')).toContainText('48,846')
   await expect(page.getByTestId('tile-cpp')).toContainText('$0.0235')
   await expect(page.getByTestId('fabric')).toContainText('644.4')

@@ -569,6 +569,30 @@ CAPACITY_CODES = ("pieces_week", "plies_all_order", "plies_week", "pieces_hour",
 COST_CODES = ("cost_", "labor", "marker_cost", "order_cost", "marker_yd")
 
 
+def shown_parts(total: live.X, a: live.X, b: live.X, places: int = 2) -> tuple[live.X, live.X]:
+    """Two parts of a total, shown so they add up to the total as shown (the owner's Mac check, Dec 22: 6.49 + 0.49
+    read 6.98 beside 6.99). Each part is rounded; when the two miss the rounded total by a hundredth, the part whose
+    rounding moved it furthest the other way takes the hundredth. The figures themselves are not changed: only what
+    is shown, and the workbook's cells give the same with formulas. frontend/src/lib/format.ts shownParts() is the
+    same rule for the page."""
+    t, ra, rb = (float(mathview.half_up(x.value, places)) for x in (total, a, b))  # as a spreadsheet's ROUND
+    d = round(t - ra - rb, places)
+    ka, kb = a.value - ra, b.value - rb
+    to_a = (ka >= kb) if d > 0 else (ka <= kb)
+    av = round(ra + (d if d and to_a else 0.0), places)
+    bv = round(rb + (d if d and not to_a else 0.0), places)
+    if total.expr is None or a.expr is None or b.expr is None:
+        return live.X(av, None, places, a.unit), live.X(bv, None, places, b.unit)
+
+    def r(e: str) -> str:
+        return f"ROUND({e},{places})"
+    gap = f"ROUND({r(total.expr)}-{r(a.expr)}-{r(b.expr)},{places})"
+    ka_e, kb_e = f"(({a.expr})-{r(a.expr)})", f"(({b.expr})-{r(b.expr)})"
+    a_e = f"{r(a.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},{gap},0),IF({gap}<0,IF({ka_e}<={kb_e},{gap},0),0))"
+    b_e = f"{r(b.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},0,{gap}),IF({gap}<0,IF({ka_e}<={kb_e},0,{gap}),0))"
+    return live.X(av, a_e, places, a.unit), live.X(bv, b_e, places, b.unit)
+
+
 def section_of(step_key: str, code: str, costs: bool) -> str:
     """Which report section shows a formula: each section carries the math behind its own answer."""
     if code.startswith(MATERIAL_CODES):
@@ -717,6 +741,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
                          refs.vals[crew_min] / 60 if crew_min else None)
     support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
                             refs.vals[support_min] / 60 if support_min else None)
+    crew_work, support_work = shown_parts(work, crew_work, support_work)
     people_conditions = [order_cond, hour_conditions[1], hour_conditions[2],
                          (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
                           [], False)]

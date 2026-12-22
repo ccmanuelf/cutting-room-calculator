@@ -71,3 +71,12 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     (`test_face.py`), and the checks rerun. Translating messages in the backend in the page's language rather than
     by keys on the page (D4's option A) is the agent's call: the reports need the same Spanish, and the backend
     already writes the math in the page's language.
+
+- **2026-12-22 — The crew hours tile's parts add up to its total** (pull request 6)
+  - Produced: the crew hours tile and the reports' people section, each crew's hours rounded on its own.
+  - Wrong: the tile read 6.99 h with its parts at 6.49 + 0.49 = 6.98, so a reader adding them saw a gap.
+  - Caught by: the owner's Mac check.
+  - Decision: "Fix rounding, then merge". The parts are shown so they add up to the total as shown (the part whose
+    rounding moved it furthest the other way takes the missing hundredth), on the page, in the PDF and in the
+    workbook's formulas; no calculated figure changes. Tests: `test_face.py` (report and workbook) and
+    `shown-parts.test.ts` (page), on the same cases.

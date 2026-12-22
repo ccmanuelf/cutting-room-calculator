@@ -3,7 +3,7 @@ import type { Result } from '@/api'
 import { IconAlertTriangle, IconChartBar, IconClockHour4, IconCoin, IconListDetails, IconRulerMeasure, IconUsers } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { number } from '@/lib/format'
+import { number, shownParts } from '@/lib/format'
 import { longSpreads } from '@/lib/result'
 import { shownUnit, toShown, units } from '@/lib/units'
 
@@ -18,6 +18,11 @@ const yd = (v: number) => toShown(v, 'yd', units.value) as number
 const lu = computed(() => shownUnit('yd', units.value))
 const nGroups = computed(() => o.value.bom.groups.length)
 const ifFit = computed(() => longSpreads(props.view).length > 0)
+// The two crews' hours, shown so they add up to the tile's total as shown.
+function peopleSub() {
+  const [crew, support] = shownParts(c.value.work_hours, c.value.crew_hours, c.value.support_hours)
+  return t('cut.tiles.peopleSub', { crew: number(crew, 2), support: number(support, 2) })
+}
 const tiles = computed(() => {
   const markers = o.value.markers.length
   const list = [
@@ -25,7 +30,7 @@ const tiles = computed(() => {
     { key: 'pw', icon: IconChartBar, label: t('cut.tiles.capacity'), value: number(c.value.pieces_per_week, 0), unit: t('cut.tiles.pcsWk'), sub: t('cut.tiles.capacitySub', { plies: number(c.value.plies_per_week, 0), ph: number(c.value.pieces_per_hour, 0) }), tag: 'CRP' },
     { key: 'yd', icon: IconRulerMeasure, label: t('cut.tiles.fabric'), value: number(yd(o.value.bom.fabric_yd), 1), unit: lu.value, sub: t('cut.tiles.fabricSub', { v: number(yd(o.value.bom.fabric_yd_per_piece), 4), u: lu.value, rolls: t('cut.count.rolls', { n: number(o.value.bom.rolls, 0) }, o.value.bom.rolls), groups: t('cut.tiles.groups', { n: nGroups.value }, nGroups.value) }), tag: 'BOM' },
     { key: 'markers', icon: IconListDetails, label: t('cut.tiles.markers'), value: number(markers, 0), unit: '', sub: t('cut.tiles.markersSub', { spreads: t('cut.count.spreads', { n: number(o.value.counts.spreads, 0) }, o.value.counts.spreads), plies: t('cut.count.plies', { n: number(o.value.counts.plies, 0) }, o.value.counts.plies) }), tag: 'BOM' },
-    { key: 'people', icon: IconUsers, label: t('cut.tiles.people'), value: number(c.value.work_hours, 2), unit: 'h', sub: c.value.support_crew > 0 ? t('cut.tiles.peopleSub', { crew: number(c.value.crew_hours, 2), support: number(c.value.support_hours, 2) }) : t('cut.tiles.peopleOne', { crew: number(c.value.crew_hours, 2) }), tag: 'CRP' },
+    { key: 'people', icon: IconUsers, label: t('cut.tiles.people'), value: number(c.value.work_hours, 2), unit: 'h', sub: c.value.support_crew > 0 ? peopleSub() : t('cut.tiles.peopleOne', { crew: number(c.value.crew_hours, 2) }), tag: 'CRP' },
   ]
   if (props.view.shows_cost && o.value.cost)
     list.push({ key: 'cpp', icon: IconCoin, label: t('cut.tiles.cost'), value: `$${number(o.value.cost.per_piece, 4)}`, unit: '', sub: t('cut.tiles.costSub', { labor: number(o.value.cost.labor, 2), marker: number(o.value.cost.marker, 2), total: number(o.value.cost.total, 2) }), tag: 'PowerUser' })

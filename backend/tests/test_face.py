@@ -48,10 +48,12 @@ def test_the_people_section_answers_each_crews_work_hours(db):
     assert people.value.value == c["work_hours"]  # the one figure the page's tile shows too
     assert c["work_hours"] == pytest.approx(c["crew_hours"] + c["support_hours"])
     assert [t[1] for t in people.tiles] == ["Cutting crew", "Support crew"]
-    assert [t[2].value for t in people.tiles] == pytest.approx([c["crew_hours"], c["support_hours"]])
+    crew, support = (t[2].value for t in people.tiles)
+    assert crew == pytest.approx(c["crew_hours"], abs=0.01) and support == pytest.approx(c["support_hours"], abs=0.01)
+    assert round(crew + support, 2) == round(c["work_hours"], 2)  # the parts add up to the total as shown
     texts = [exports.live.text_of(x) for x in people.lines]
-    assert texts[0].startswith(f"Cutting crew: {c['crew_hours']:.2f} h of work for 2 people")
-    assert texts[1].startswith(f"Support crew: {c['support_hours']:.2f} h of work for 1 person")
+    assert texts[0].startswith(f"Cutting crew: {crew:.2f} h of work for 2 people")
+    assert texts[1].startswith(f"Support crew: {support:.2f} h of work for 1 person")
 
 
 def test_with_no_support_crew_the_cutting_crew_carries_it_all(db):
@@ -83,3 +85,35 @@ def test_per_piece_ticketing_names_its_time_where_the_hours_depend_on_it(db):
         assert "Ticketing per piece" in [c[0] for c in parts[key].conditions], key
     stack = {p.key: p for p in exports.layout(view(db))[1]}
     assert "Ticketing per piece" not in [c[0] for c in stack["people"].conditions]
+
+
+class _Names:
+    """Named cells for the workbook evaluator (tests/xlsx_eval.py)."""
+
+    def __init__(self, **values):
+        self.values = values
+
+    def name(self, name):
+        return self.values[name]
+
+
+# (total, cutting crew, support crew) hours: the owner's Mac check (6.99 shown beside 6.49 + 0.49), a gap the other
+# way, ties, a support crew of 0, and parts that already add up.
+# The page's frontend/tests/unit/shown-parts.test.ts holds the same cases and parts, so both show the same.
+CASES = [(6.9861, 6.4936, 0.4925, 6.5, 0.49), (2.012, 1.006, 1.006, 1.0, 1.01), (2.0, 1.005, 0.995, 1.0, 1.0),
+         (7.2325, 7.2325, 0.0, 7.23, 0.0), (8.07, 7.23, 0.84, 7.23, 0.84), (0.0149, 0.0074, 0.0075, 0.0, 0.01),
+         (10.996, 5.498, 5.498, 5.5, 5.5)]
+
+
+@pytest.mark.parametrize(("t", "a", "b", "want_a", "want_b"), CASES)
+def test_the_shown_crew_hours_add_up_to_the_shown_total_in_the_report_and_the_workbook(t, a, b, want_a, want_b):
+    from .xlsx_eval import Parser
+    X = exports.live.X
+    sa, sb = exports.shown_parts(X(t, "t", 2), X(a, "a", 2), X(b, "b", 2))
+    assert (sa.value, sb.value) == (want_a, want_b)
+    shown_total = float(exports.mathview.half_up(t, 2))
+    assert round(sa.value + sb.value, 2) == shown_total
+    assert abs(sa.value - a) <= 0.0100001 and abs(sb.value - b) <= 0.0100001
+    names = _Names(t=t, a=a, b=b)
+    assert Parser(names, sa.expr).run() == pytest.approx(sa.value)  # the workbook's cell gives the same
+    assert Parser(names, sb.expr).run() == pytest.approx(sb.value)
