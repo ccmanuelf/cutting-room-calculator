@@ -1,5 +1,6 @@
-"""scripts/private_check.py on made-up values (Dec 22): a PASS line prints no value; a FAIL line prints the expected
-value, the app's value and their difference, so a failing line can be traced in the owner's terminal."""
+"""scripts/private_check.py on made-up values (Dec 22): a PASS line prints no value; in a terminal a FAIL line prints the
+expected value, the app's value and their difference, so a failing line can be traced; anywhere else (an agent's
+shell, a pipe, a log) it keeps them hidden."""
 
 import importlib.util
 import json
@@ -46,9 +47,18 @@ def test_a_pass_prints_no_value(tmp_path, capsys):
     assert lines == ["PASS  check-made-up.json  capacity.cutting_hours"]
 
 
-def test_a_fail_prints_expected_the_apps_value_and_the_difference(tmp_path, capsys):
+def test_a_fail_in_a_terminal_prints_expected_the_apps_value_and_the_difference(tmp_path, capsys, monkeypatch):
     hours = actual_hours()
+    monkeypatch.setattr(private_check.sys.stdout, "isatty", lambda: True)
     ok, lines = run(tmp_path, capsys, {"capacity.cutting_hours": 7.3})
     assert not ok
-    assert lines == [f"FAIL  check-made-up.json  capacity.cutting_hours  expected 7.3, app {hours:.6g}, "
-                     f"difference {hours - 7.3:+.6g}"]
+    assert lines == [f"FAIL  check-made-up.json  capacity.cutting_hours  expected 7.3, app {hours!r}, "
+                     f"difference {hours - 7.3:+.10g}"]
+
+
+def test_a_fail_outside_a_terminal_keeps_the_values_hidden(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(private_check.sys.stdout, "isatty", lambda: False)
+    ok, lines = run(tmp_path, capsys, {"capacity.cutting_hours": 7.3})
+    assert not ok
+    assert lines == ["FAIL  check-made-up.json  capacity.cutting_hours  (values hidden: not a terminal)"]
+    assert "7.3" not in lines[0]

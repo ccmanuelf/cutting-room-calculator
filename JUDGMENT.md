@@ -80,3 +80,13 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     rounding moved it furthest the other way takes the missing hundredth), on the page, in the PDF and in the
     workbook's formulas; no calculated figure changes. Tests: `test_face.py` (report and workbook) and
     `shown-parts.test.ts` (page), on the same cases.
+
+- **2026-12-22 — A private check's values show only in the owner's own terminal** (pull request 7)
+  - Produced: a private check FAIL line that printed the expected value, the app's value and their difference.
+  - Wrong: it printed them wherever the output went, so a check run by an agent, piped or logged would have carried
+    private values into a transcript or a log; the comment's "never written to a file" said more than the code made
+    true; and six significant digits could hide a cent.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: the values print only when the output is a
+    terminal, and otherwise the line says they are hidden (`test_private_check_script.py` tests both); the comment
+    says what the script does; the values print in full.
