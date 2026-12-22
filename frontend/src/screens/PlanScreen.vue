@@ -29,6 +29,8 @@ import { fromShown, toShown, units } from '@/lib/units'
 /** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
 export interface Fill {
   name: string
+  product?: string
+  description?: string
   lines: RunBody['lines']
   choices: Partial<RunChoices>
   profile_id?: number
@@ -50,6 +52,9 @@ const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const settings = ref<SettingsView | null>(null)
 const name = ref('')
+// What the numbers are for (Dec 22): optional, never calculated with, named on the answer and every export.
+const product = ref('')
+const description = ref('')
 const lines = ref<Line[]>([blankLine()])
 const mode = ref<Mode>('known')
 const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
@@ -79,6 +84,8 @@ function apply(fill: Partial<Fill>, isSample = false) {
   if (fill.profile_id && profiles.value.some(p => p.id === fill.profile_id))
     profileId.value = fill.profile_id
   name.value = fill.name ?? ''
+  product.value = fill.product ?? ''
+  description.value = fill.description ?? ''
   const saved = fill.lines ?? []
   mode.value = modeOf(saved)
   lines.value = saved.length ? saved.map(l => fromSaved(l, toShownUnit)) : [blankLine()]
@@ -101,6 +108,8 @@ async function loadSample(remember = true) {
   const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
   apply(await api.sample(), true)
   name.value = t('cut.sample.name')
+  product.value = t('cut.sample.product')
+  description.value = t('cut.sample.description')
   if (remember && hadOwn)
     undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
@@ -173,6 +182,8 @@ function body(only: Line[]): RunBody {
   return {
     profile_id: profileId.value!,
     name: name.value,
+    product: product.value,
+    description: description.value,
     // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
     lines: only.map(l => ({ ...toSend(l, mode.value, toStored, configurator.value), line_no: lines.value.indexOf(l) + 1 })),
     choices: { ...choices, sample: sample.value },
@@ -185,10 +196,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A saved result stays saved while only the language or the units change; any change to what is planned starts a
 // new, unsaved answer, and Save works again.
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId], () => {
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId, product, description], () => {
   savedId.value = null
 }, { deep: true })
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId], () => {
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId, product, description], () => {
   clearTimeout(timer)
   if (!canRun.value || !profileId.value || !counted.value.length) {
     asked++
@@ -319,6 +330,8 @@ const snapshot = () => ({
   mode: mode.value,
   sample: sample.value,
   name: name.value,
+  product: product.value,
+  description: description.value,
   choices: { ...choices },
 })
 function copyLineKeepId(l: Line): Line {
@@ -329,6 +342,8 @@ function restore(saved: ReturnType<typeof snapshot>) {
   mode.value = saved.mode
   sample.value = saved.sample
   name.value = saved.name
+  product.value = saved.product
+  description.value = saved.description
   Object.assign(choices, saved.choices)
 }
 
@@ -339,6 +354,8 @@ function startOwn() {
   const wasSample = sample.value
   lines.value = [blankLine()]
   name.value = ''
+  product.value = ''
+  description.value = ''
   sample.value = false
   Object.assign(choices, { ...DEFAULT_CHOICES, horizon_shifts: choices.horizon_shifts })
   if (!wasSample)
@@ -557,6 +574,14 @@ const fabricLabel = (fabric: string, key: string) => {
             <div class="f save-name">
               <label for="run-name">{{ t('cut.order.name') }}</label>
               <input id="run-name" v-model="name" maxlength="120">
+            </div>
+            <div class="f">
+              <label for="run-product">{{ t('cut.order.product') }}</label>
+              <input id="run-product" v-model="product" maxlength="120" :placeholder="t('cut.order.productHint')">
+            </div>
+            <div class="f">
+              <label for="run-description">{{ t('cut.order.description') }}</label>
+              <input id="run-description" v-model="description" maxlength="240">
             </div>
           </template>
         </OrderPanel>

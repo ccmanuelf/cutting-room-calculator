@@ -10,7 +10,7 @@ A first visit opens a sample order, a sweatshirt from a published case study, wi
 
 ## Enter an order
 
-A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line.
+A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and nothing is calculated with them.
 
 ## Read the answer
 

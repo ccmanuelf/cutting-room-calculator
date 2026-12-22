@@ -339,11 +339,32 @@ def plan(db: Session, person: Who, body: dict) -> dict:
         raise HTTPException(422, str(err)) from None
     output["flags"] = _flags(data, choices)
     name = str(body.get("name") or "").strip() or "Untitled order"
+    product = _about(body, "product", "Product or style", MAX_PRODUCT)
+    description = _about(body, "description", "Description", MAX_DESCRIPTION)
     # One-run changes are kept with the inputs, so a rerun repeats them (the Dec 17 review found they were dropped).
-    inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name,
-              "one_run": {k: v for k, v in one_run.items() if v}}
+    inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name, "product": product,
+              "description": description, "one_run": {k: v for k, v in one_run.items() if v}}
     return {"profile": prof, "version": version, "data": data, "inputs": inputs, "name": name, "changes": changes,
             "output": output, "base": complete(copy.deepcopy(version.data), prof.name)}
+
+
+# What the numbers are for, as the order names it (the owner, Dec 22): optional text, never calculated with.
+MAX_PRODUCT = 120
+MAX_DESCRIPTION = 240
+
+
+def _about(body: dict, key: str, label: str, limit: int) -> str:
+    """The product or style the order is for, or a line describing it, trimmed, carried into the result and every
+    report as typed. One line of text: a line break would break the PDF footer and the sheet headings."""
+    value = body.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in value.strip()):
+        raise HTTPException(422, f"{label} is one line of text")
+    value = value.strip()
+    if len(value) > limit:
+        raise HTTPException(422, f"{label} is longer than {limit} characters")
+    return value
 
 
 def preview_view(db: Session, person: Who, body: dict) -> dict:

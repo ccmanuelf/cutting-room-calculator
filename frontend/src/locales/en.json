@@ -202,7 +202,9 @@
       "longMany": "{n} spreads are longer than the {table} yd table",
       "cap": "{hours} h past the {cap} h horizon",
       "capAtLeast": "At least {hours} h past the {cap} h horizon",
-      "why": "Set by the {by}: {used} h of work against {avail} h a shift"
+      "why": "Set by the {by}: {used} h of work against {avail} h a shift",
+      "product": "Product: {product}",
+      "noProduct": "The order names no product"
     },
     "horizon": {
       "adj": "a {n}-shift horizon",
@@ -358,6 +360,9 @@
     "order": {
       "title": "Order",
       "name": "Order name",
+      "product": "Product or style",
+      "productHint": "What the numbers are for",
+      "description": "Description",
       "line": "Line {n}",
       "add": "Add line",
       "copy": "Duplicate line {n}",
@@ -421,6 +426,8 @@
     },
     "sample": {
       "name": "Sample order",
+      "product": "Crew-neck sweatshirt, style S-100",
+      "description": "Made-up product for the published sample order",
       "loaded": "Sample order loaded",
       "undo": "Bring my order back",
       "source": "Based on a published case study from a European textile journal, and checked against other published examples."

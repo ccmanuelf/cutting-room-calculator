@@ -165,6 +165,8 @@ export interface OneRun {
 export interface RunBody {
   profile_id: number
   name: string
+  product?: string
+  description?: string
   lines: Partial<OrderLine>[]
   choices: Partial<RunChoices>
   one_run?: OneRun
@@ -182,7 +184,7 @@ export interface Result {
   created_by: string
   profile: string
   settings_version: number
-  inputs: { profile_id: number, lines: Partial<OrderLine>[], choices: RunChoices, name: string, one_run?: OneRun }
+  inputs: { profile_id: number, lines: Partial<OrderLine>[], choices: RunChoices, name: string, product?: string, description?: string, one_run?: OneRun }
   one_run_changes: Change[]
   settings_used: SettingUsed[]
   math: MathStepView[]

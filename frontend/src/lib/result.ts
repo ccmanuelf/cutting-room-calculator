@@ -90,3 +90,10 @@ export function activities(view: Result): Activity[] {
 export function crewMinutes(view: Result): number {
   return view.output.minutes.crew + view.output.minutes.marker_making
 }
+
+/** What the numbers are for: "Product: <product> · <description>", or a plain note that the order names none. A
+ * result saved before the fields existed names none. */
+export function subjectLine(view: Result, t: (key: string, values?: Record<string, unknown>) => string): string {
+  const named = [view.inputs?.product, view.inputs?.description].map(v => (v ?? '').trim()).filter(Boolean).join(' · ')
+  return named ? t('cut.answer.product', { product: named }) : t('cut.answer.noProduct')
+}

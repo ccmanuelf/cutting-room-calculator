@@ -202,7 +202,9 @@
       "longMany": "{n} tendidos son más largos que la mesa de {table} yd",
       "cap": "{hours} h más allá del horizonte de {cap} h",
       "capAtLeast": "Al menos {hours} h más allá del horizonte de {cap} h",
-      "why": "Lo marca {by}: {used} h de trabajo contra {avail} h por turno"
+      "why": "Lo marca {by}: {used} h de trabajo contra {avail} h por turno",
+      "product": "Producto: {product}",
+      "noProduct": "La orden no nombra un producto"
     },
     "horizon": {
       "adj": "un horizonte de {n} turno | un horizonte de {n} turnos",
@@ -358,6 +360,9 @@
     "order": {
       "title": "Orden",
       "name": "Nombre de la orden",
+      "product": "Producto o estilo",
+      "productHint": "Para qué son los números",
+      "description": "Descripción",
       "line": "Línea {n}",
       "add": "Agregar línea",
       "copy": "Duplicar la línea {n}",
@@ -421,6 +426,8 @@
     },
     "sample": {
       "name": "Orden de muestra",
+      "product": "Sudadera de cuello redondo, estilo S-100",
+      "description": "Producto inventado para la orden de muestra publicada",
       "loaded": "Orden de muestra cargada",
       "undo": "Recuperar mi orden",
       "source": "Basada en un caso de estudio publicado en una revista textil europea y comparada con otros ejemplos publicados."

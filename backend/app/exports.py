@@ -41,6 +41,9 @@ def _int(value) -> str:
 W = {
     "en": {
         "app": "Cutting room calculator", "by": "By Manuel Campos", "page": "Page {n}",
+        "result": "Result", "product": "Product or style", "description": "Description",
+        "product_line": "Product: {product}", "no_product": "The order names no product",
+        "not_named": "not named in the order",
         "report": "Report", "answers": "What this report answers", "section_of": "Section {n} of {total}",
         "go_to": "Section {n}, page {page}", "conditions": "Conditions", "answer": "Answer",
         "math": "The math behind it",
@@ -130,6 +133,9 @@ W = {
     },
     "es": {
         "app": "Calculadora de sala de corte", "by": "Por Manuel Campos", "page": "Página {n}",
+        "result": "Resultado", "product": "Producto o estilo", "description": "Descripción",
+        "product_line": "Producto: {product}", "no_product": "La orden no nombra un producto",
+        "not_named": "no se nombra en la orden",
         "report": "Reporte", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
         "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "answer": "Respuesta",
         "math": "Las cuentas detrás",
@@ -507,9 +513,29 @@ def _safe(row: list) -> list:
     return [_cell(v) for v in row]
 
 
+def about(view: dict) -> tuple[str, str]:
+    """The product or style and the description the order names, as typed; a result saved before the fields existed
+    names none."""
+    inputs = view.get("inputs") or {}
+    return (inputs.get("product") or "").strip(), (inputs.get("description") or "").strip()
+
+
+def subject_line(view: dict, lang: str) -> str:
+    """What the numbers are for: "Product: <product> · <description>", or a plain note that the order names none."""
+    w = W[lang]
+    named = " · ".join(part for part in about(view) if part)
+    return w["product_line"].format(product=named) if named else w["no_product"]
+
+
 def to_csv(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf)
+    w = W[lang]
+    product, description = about(view)
+    writer.writerows(_safe(r) for r in ([w["result"], view["name"]],
+                                        [w["product"], product or ("" if description else w["not_named"])],
+                                        [w["description"], description]))
+    writer.writerow([])
     for name, rows in tables(view, lang, units).items():
         writer.writerow([_cell(name)])
         writer.writerows(_safe(r) for r in rows)
@@ -821,7 +847,8 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us", tz: str | None =
         numeric = {j for j, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float))}
         appendix.append(K.Table(name, [str(v) for v in rows[0]], [[str(v) for v in r] for r in rows[1:]], width,
                                 numeric))
-    return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix)
+    return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix,
+                    subject=subject_line(view, lang), product=about(view)[0])
 
 
 def to_pdf(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
@@ -926,7 +953,8 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         ws = sheets[p.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        ws.cell(1, 1, f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {view["name"]}').font = muted
+        named = f'{view["name"]} · {about(view)[0]}' if about(view)[0] else view["name"]
+        ws.cell(1, 1, _cell(f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {named}')).font = muted
         ws.cell(2, 1, p.title).font = title_font
         q = put(ws, 3, 1, p.question, Font(name=sans, size=12, color=K.INK))
         q.alignment = wrap
@@ -1014,6 +1042,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
     ws.cell(1, 1, w["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
     ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
     ws.cell(3, 1, _cell(_meta(view, lang, units, tz))).font = muted
+    ws.cell(4, 1, _cell(subject_line(view, lang))).font = Font(name=sans, bold=True, size=12, color=K.INK)
     ws.cell(5, 1, w["answers"]).font = heading
     header_row(ws, 6, [w["answer_col"], w["value"], w["unit"], w["detail"], w["go_to_sheet"]])
     keys = [p.key for p in parts]

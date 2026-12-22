@@ -6,8 +6,9 @@ import { i18n } from '@/i18n'
 
 // The answer reads the hours past the horizon and the extra shifts from the engine, the same figures the PDF and XLSX
 // show (CLAUDE.md: a figure two features show comes from one calculation). The page works nothing out itself here.
-function render(capacity: Record<string, unknown>) {
+function render(capacity: Record<string, unknown>, inputs: Record<string, unknown> = {}) {
   const view = {
+    inputs,
     output: { capacity, spreads: [], markers: [], lines: [], bom: { groups: [] } },
     settings_used: [{ scope: 'site', name: 'table_length_yd', value: 30 }],
   } as unknown as Result
@@ -46,5 +47,17 @@ describe('the crew that sets the pace', () => {
   it('names the cutting crew with its own hours', () => {
     const host = render({ ...base, support_crew: 1, support_hours: 1, support_hours_per_shift: 6.4, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 })
     expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the cutting crew: 12.00 h of work against 12.8 h a shift')
+  })
+})
+
+describe('what the numbers are for', () => {
+  it('names the product and description the order gives', () => {
+    const host = render({ ...base, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 }, { product: ' Polo P-200 ', description: 'Navy jersey' })
+    expect(host.querySelector('[data-testid="answer-product"]')?.textContent).toBe('Product: Polo P-200 · Navy jersey')
+  })
+
+  it('says the order names no product when it gives none', () => {
+    const host = render({ ...base, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 })
+    expect(host.querySelector('[data-testid="answer-product"]')?.textContent).toBe('The order names no product')
   })
 })

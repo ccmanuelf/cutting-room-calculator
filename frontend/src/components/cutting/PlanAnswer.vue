@@ -7,7 +7,7 @@ import AnswerCard from '@/components/calc/AnswerCard.vue'
 import TickBar from '@/components/calc/TickBar.vue'
 import { reveal } from '@/lib/folds'
 import { number } from '@/lib/format'
-import { longSpreads, tableLength } from '@/lib/result'
+import { longSpreads, subjectLine, tableLength } from '@/lib/result'
 
 // The answer: cutting hours for the order with the crews as they are (crews are fixed, Dec 19), shifts under it, the
 // tick bar against the horizon, the resource that sets the pace, and one chip that says whether it fits. While a line
@@ -108,6 +108,7 @@ const label = computed(() => (long.value.length ? t('cut.answer.labelIfFit') : t
         <template #avail><b class="num">{{ why.avail }}</b></template>
       </i18n-t>
     </p>
+    <p v-if="view" class="small muted ans-product" data-testid="answer-product">{{ subjectLine(view, t) }}</p>
     <a v-if="mathId && !partial" class="hbtn see-math" :href="`#${mathId}`" @click="reveal(mathId)"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.seeTheMath') }}</a>
     <span class="chip hchip" :class="{ warn: chip.tone === 'warn', info: chip.tone === 'info' }" data-testid="answer-chip">
       <component :is="chip.icon" class="ic" aria-hidden="true" /><span>{{ chip.text }}</span>
@@ -118,6 +119,7 @@ const label = computed(() => (long.value.length ? t('cut.answer.labelIfFit') : t
 
 <style scoped>
 .tk-cap { margin: 0 0 12px; font-size: 14px; color: var(--warning); font-weight: 600; }
+.ans-product { margin: 8px 0 0; overflow-wrap: anywhere; }
 .ans-why { font-size: 16px; line-height: 1.45; color: var(--foreground); margin: 0; }
 .see-math { margin-top: 12px; margin-right: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--primary); background: var(--card); color: var(--primary); border-radius: 9px; min-height: 40px; padding: 0 12px; font-weight: 600; font-size: 14px; }
 .see-math:hover { background: var(--primary-soft); }
