@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import FoldButton from '@/components/calc/FoldButton.vue'
 import { useFolds } from '@/lib/folds'
 import { exactNumber } from '@/lib/format'
+import { unitWord } from '@/lib/settingWords'
 import { shownUnit, toShown, units } from '@/lib/units'
 
 // Settings this run used, exact: the values the calculation took, never rounded for display (the Dec 17 review found
@@ -27,7 +28,7 @@ function shown(s: SettingUsed): string {
   const text = exactNumber(toShown(Number(s.value), s.unit, units.value) as number)
   if (unit.startsWith('$/'))
     return `$${text}${unit.slice(1)}`
-  return `${text} ${unit === 'count' ? '' : unit}`.trim()
+  return `${text} ${unit === 'count' ? '' : unitWord(unit)}`.trim()
 }
 const rows = computed(() => props.view.settings_used.filter(s => !s.cost || power.value))
 // The published sample keeps its own setting as a one-run value marked "sample"; that one leaves the list folded.

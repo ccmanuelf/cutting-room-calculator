@@ -47,7 +47,7 @@ def skipped(sheet, coord: str) -> bool:
     if sheet.title == "Inputs":
         return col == "F"
     return col == "E" and sheet.title in ("Cutting hours and capacity", "Lay plan and marker list",
-                                          "Fabric and rolls", "Cost")
+                                          "Fabric and rolls", "People and crew hours", "Cost")
 
 
 @pytest.mark.parametrize("units", ["us", "metric"])

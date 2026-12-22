@@ -32,6 +32,7 @@ export interface Group {
   over_past_splice: number
   splice: number
   tolerance: number
+  roll_length: number
   spreads: Spread[]
 }
 
@@ -43,6 +44,7 @@ export function groups(view: Result): Group[] {
     color: g.color,
     fabric_yd: g.fabric_yd,
     rolls: g.rolls,
+    roll_length: g.roll_length_yd,
     ordered: g.ordered,
     cut: g.pieces,
     over_past_splice: g.over_past_splice,
@@ -89,4 +91,11 @@ export function activities(view: Result): Activity[] {
 /** Both crews' minutes, marker making included: everything people do for this order. */
 export function crewMinutes(view: Result): number {
   return view.output.minutes.crew + view.output.minutes.marker_making
+}
+
+/** What the numbers are for: "Product: <product> · <description>", or a plain note that the order names none. A
+ * result saved before the fields existed names none. */
+export function subjectLine(view: Result, t: (key: string, values?: Record<string, unknown>) => string): string {
+  const named = [view.inputs?.product, view.inputs?.description].map(v => (v ?? '').trim()).filter(Boolean).join(' · ')
+  return named ? t('cut.answer.product', { product: named }) : t('cut.answer.noProduct')
 }

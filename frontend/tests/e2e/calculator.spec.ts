@@ -24,6 +24,7 @@ test('a first visit opens the published sample order with its answer and its not
   await firstVisit(page)
   await expect(page.getByTestId('sample-note')).toContainText('published case study')
   await expect(page.getByTestId('answer-value')).toHaveText('4.1')
+  await expect(page.getByTestId('answer-product')).toHaveText('Product: Crew-neck sweatshirt, style S-100 · Made-up product for the published sample order')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   await page.getByTestId('line-1').getByLabel('Quantity').fill('2000')
   await expect(page.getByTestId('sample-note')).toContainText('configurable')
@@ -32,18 +33,29 @@ test('a first visit opens the published sample order with its answer and its not
 test('the worked example from the guide gives the guide\'s numbers, and a saved run keeps its one-run change', async ({ page }) => {
   await workedExample(page)
   await expect(page.getByTestId('one-run')).toBeVisible()
+  // The tiles in the order a cutting room plans (the owner, Dec 22): the shift, fabric, markers, people, cost.
+  await expect(page.getByTestId('tiles').locator('[data-testid^="tile-"]')).toHaveText([/shift/i, /pieces a week/, /644\.4/, /Markers to request/, /Crew work hours/, /Cost per piece/])
   await expect(page.getByTestId('tile-yd')).toContainText('644.4')
-  await expect(page.getByTestId('tile-rolls')).toContainText('5')
+  await expect(page.getByTestId('tile-yd')).toContainText('5 rolls')
+  await expect(page.getByTestId('tile-markers')).toContainText('2 spreads')
+  await expect(page.getByTestId('tile-people')).toContainText('8.07')
+  // Its two crews add up to it as shown: 7.23 + 0.84 (7.2325 and 0.8332 exactly), not 7.23 + 0.83.
+  await expect(page.getByTestId('tile-people')).toContainText('7.23 h')
+  await expect(page.getByTestId('tile-people')).toContainText('0.84 h')
   await expect(page.getByTestId('tile-pw')).toContainText('48,846')
   await expect(page.getByTestId('tile-cpp')).toContainText('$0.0235')
+  await expect(page.getByTestId('fabric')).toContainText('644.4')
 
   await page.getByLabel('Order name').fill('E2E order')
+  await page.getByLabel('Product or style').fill('Polo shirt P-200')
+  await expect(page.getByTestId('answer-product')).toHaveText('Product: Polo shirt P-200')
   await page.getByTestId('save').click()
   await expect(page.getByTestId('exports')).toBeVisible()
 
   await page.getByRole('tab', { name: 'Saved results' }).click()
   await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()
   await expect(page.getByTestId('saved-result')).toContainText('E2E order')
+  await expect(page.getByTestId('saved-result').getByTestId('answer-product')).toHaveText('Product: Polo shirt P-200')
   await expect(page.getByTestId('one-run-changes')).toContainText('40')
   await page.getByTestId('rerun').click()
   // The Dec 17 review: Run again dropped the one-run change; with it kept, the answer is the same

@@ -29,6 +29,26 @@ export function number(value: number | null | undefined, places = 2): string {
   return value.toLocaleString(locale, { minimumFractionDigits: places, maximumFractionDigits: places })
 }
 
+/** Rounded as a spreadsheet rounds: on the number's first 15 digits, halves away from zero. */
+export function halfUp(value: number, places: number): number {
+  const f = 10 ** places
+  return Math.sign(value) * Math.round(Number((Math.abs(value) * f).toPrecision(15))) / f
+}
+
+/**
+ * Two parts of a total, shown so they add up to the total as shown (the owner's Mac check, Dec 22: 6.49 + 0.49 read
+ * 6.98 beside 6.99). Each part is rounded; when the two miss the rounded total by a hundredth, the part whose rounding
+ * moved it furthest the other way takes it. Only what is shown changes. backend/app/exports.py shown_parts() is the
+ * same rule for the reports.
+ */
+export function shownParts(total: number, a: number, b: number, places = 2): [number, number] {
+  const ra = halfUp(a, places)
+  const rb = halfUp(b, places)
+  const gap = halfUp(halfUp(total, places) - ra - rb, places)
+  const toA = gap > 0 ? a - ra >= b - rb : a - ra <= b - rb
+  return [halfUp(ra + (gap && toA ? gap : 0), places), halfUp(rb + (gap && !toA ? gap : 0), places)]
+}
+
 // Unit names that are words, so they follow the language switch. Symbols (yd, m, min, h, $) stay as they are.
 const UNIT_KEYS: Record<string, string> = {
   'pieces/week': 'piecesPerWeek',

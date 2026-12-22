@@ -8,6 +8,7 @@ import { toast } from 'vue-sonner'
 import GuideSwitch from '@/components/calc/GuideSwitch.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
 import ExportLinks from '@/components/cutting/ExportLinks.vue'
+import Fabric from '@/components/cutting/Fabric.vue'
 import Flow from '@/components/cutting/Flow.vue'
 import LayPlan from '@/components/cutting/LayPlan.vue'
 import MarkerList from '@/components/cutting/MarkerList.vue'
@@ -24,11 +25,14 @@ import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { session } from '@/lib/session'
+import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
 
 /** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
 export interface Fill {
   name: string
+  product?: string
+  description?: string
   lines: RunBody['lines']
   choices: Partial<RunChoices>
   profile_id?: number
@@ -50,6 +54,9 @@ const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const settings = ref<SettingsView | null>(null)
 const name = ref('')
+// What the numbers are for (Dec 22): optional, read by no calculation (test_product.py), named on the answer and every export.
+const product = ref('')
+const description = ref('')
 const lines = ref<Line[]>([blankLine()])
 const mode = ref<Mode>('known')
 const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
@@ -79,6 +86,8 @@ function apply(fill: Partial<Fill>, isSample = false) {
   if (fill.profile_id && profiles.value.some(p => p.id === fill.profile_id))
     profileId.value = fill.profile_id
   name.value = fill.name ?? ''
+  product.value = fill.product ?? ''
+  description.value = fill.description ?? ''
   const saved = fill.lines ?? []
   mode.value = modeOf(saved)
   lines.value = saved.length ? saved.map(l => fromSaved(l, toShownUnit)) : [blankLine()]
@@ -101,6 +110,8 @@ async function loadSample(remember = true) {
   const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
   apply(await api.sample(), true)
   name.value = t('cut.sample.name')
+  product.value = t('cut.sample.product')
+  description.value = t('cut.sample.description')
   if (remember && hadOwn)
     undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
@@ -173,6 +184,8 @@ function body(only: Line[]): RunBody {
   return {
     profile_id: profileId.value!,
     name: name.value,
+    product: product.value,
+    description: description.value,
     // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
     lines: only.map(l => ({ ...toSend(l, mode.value, toStored, configurator.value), line_no: lines.value.indexOf(l) + 1 })),
     choices: { ...choices, sample: sample.value },
@@ -185,10 +198,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A saved result stays saved while only the language or the units change; any change to what is planned starts a
 // new, unsaved answer, and Save works again.
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId], () => {
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId, product, description], () => {
   savedId.value = null
 }, { deep: true })
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId], () => {
+watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId, product, description], () => {
   clearTimeout(timer)
   if (!canRun.value || !profileId.value || !counted.value.length) {
     asked++
@@ -319,6 +332,8 @@ const snapshot = () => ({
   mode: mode.value,
   sample: sample.value,
   name: name.value,
+  product: product.value,
+  description: description.value,
   choices: { ...choices },
 })
 function copyLineKeepId(l: Line): Line {
@@ -329,6 +344,8 @@ function restore(saved: ReturnType<typeof snapshot>) {
   mode.value = saved.mode
   sample.value = saved.sample
   name.value = saved.name
+  product.value = saved.product
+  description.value = saved.description
   Object.assign(choices, saved.choices)
 }
 
@@ -339,6 +356,8 @@ function startOwn() {
   const wasSample = sample.value
   lines.value = [blankLine()]
   name.value = ''
+  product.value = ''
+  description.value = ''
   sample.value = false
   Object.assign(choices, { ...DEFAULT_CHOICES, horizon_shifts: choices.horizon_shifts })
   if (!wasSample)
@@ -404,9 +423,9 @@ const settingOptions = computed(() => {
   const s = settings.value
   if (!s)
     return []
-  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: e.label }))
+  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
   const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${(e as { label: string }).label}` })))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${settingFabricLabel(k, e as { label: string })}` })))
   return [...site, ...fab]
 })
 function addOverride() {
@@ -436,9 +455,13 @@ function removeFabric(fabric: string, key: string) {
     delete oneRunFabrics[fabric]
   edited()
 }
+const oneRunLabel = (key: string) => {
+  const entry = settings.value?.settings[key]
+  return entry ? siteLabel(key, entry) : key
+}
 const fabricLabel = (fabric: string, key: string) => {
   const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${fabric}: ${typeof entry === 'object' ? entry.label : key}`
+  return `${fabric}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -529,10 +552,10 @@ const fabricLabel = (fabric: string, key: string) => {
               <p class="legend">{{ t('cut.oneRun.lead') }}</p>
               <div v-for="(value, key) in oneRunSite" :key="`s-${key}`" class="orow">
                 <div class="f">
-                  <label :for="`one-${key}`">{{ settings?.settings[key]?.label }}</label>
+                  <label :for="`one-${key}`">{{ oneRunLabel(String(key)) }}</label>
                   <input :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="edited">
                 </div>
-                <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: settings?.settings[key]?.label })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
+                <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: oneRunLabel(String(key)) })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
               </div>
               <template v-for="(changes, fabric) in oneRunFabrics" :key="`f-${fabric}`">
                 <div v-for="(value, key) in changes" :key="`${fabric}-${key}`" class="orow">
@@ -558,6 +581,14 @@ const fabricLabel = (fabric: string, key: string) => {
               <label for="run-name">{{ t('cut.order.name') }}</label>
               <input id="run-name" v-model="name" maxlength="120">
             </div>
+            <div class="f">
+              <label for="run-product">{{ t('cut.order.product') }}</label>
+              <input id="run-product" v-model="product" maxlength="120" :placeholder="t('cut.order.productHint')">
+            </div>
+            <div class="f">
+              <label for="run-description">{{ t('cut.order.description') }}</label>
+              <input id="run-description" v-model="description" maxlength="240">
+            </div>
           </template>
         </OrderPanel>
         <Meters v-if="view" :view="view" :partial="partialLines.length > 0" />
@@ -567,8 +598,11 @@ const fabricLabel = (fabric: string, key: string) => {
         <div class="wrap tiles-wrap"><Tiles :view="view" /></div>
         <div class="wrap">
           <Flow :view="view" :lines="counted.length" :guide="guide.isOn.value" :note="sample ? `${t('calc.sample.label')} ${sampleSource}` : t('calc.sample.own')" :math-id="MATH_ID" />
+          <!-- The order a cutting room plans in (the owner, Dec 22): the answer and tiles say whether it fits the
+               shift; then the fabric to issue, the markers to request, the people, and the math and settings. -->
           <div class="sec">
-            <LayPlan :view="view" />
+            <Fabric :view="view" />
+            <LayPlan :view="view" style="margin-top:16px" />
             <MarkerList :view="view" />
           </div>
           <Minutes :view="view" />

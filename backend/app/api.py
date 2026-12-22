@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import APP_VERSION, exports, mathview, service
+from . import APP_VERSION, exports, mathview, service, words
 from .sample import sample_order
 from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, find_user, hash_password, note_failed_sign_in,
                    require, sign_in_blocked, start_session, token_hash, who)
@@ -180,7 +180,9 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return service.settings_view(version, prof, me)
 
     @router.get("/profiles/{profile_id}/versions")
-    def versions(profile_id: int, me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+    def versions(profile_id: int, request: Request, me: Who = Depends(person),
+                 session: Session = Depends(db)) -> list[dict]:
+        lang = words.request_language(None, request.headers.get("accept-language"))
         service._profile(session, profile_id)
         rows = session.scalars(select(SettingsVersion).where(SettingsVersion.profile_id == profile_id)
                                .order_by(SettingsVersion.number.desc())).all()
@@ -190,7 +192,8 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
             if not me.configurator and any(e.get("cost") for e in v.data["settings"].values()):
                 note = "; ".join(part for part in note.split("; ")
                                  if not any(part == e["label"] for e in v.data["settings"].values() if e.get("cost")))
-            out.append({"number": v.number, "created_by": v.created_by, "created_at": v.created_at, "note": note})
+            out.append({"number": v.number, "created_by": v.created_by, "created_at": v.created_at,
+                        "note": words.say(note, lang)})
         return out
 
     # ----- runs and saved results -----------------------------------------------------------------------------------
@@ -199,7 +202,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         """The view plus the math behind every number, in the page's language and units (mathview)."""
         if lang not in ("en", "es") or units not in ("us", "metric"):
             raise HTTPException(422, "lang is en or es; units is us or metric")
-        return {**view, "math": [] if view["older"] else mathview.steps(view, lang, units)}
+        return {**words.localize(view, lang), "math": [] if view["older"] else mathview.steps(view, lang, units)}
 
     @router.post("/preview")
     def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
@@ -248,7 +251,9 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
                                      "export it")
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
         suffix = "handoff.json" if kind == "json" else kind
-        return Response(make(view, lang, units, tz), media_type=media,
+        # The hand-off file is read by another app, so it stays in English whatever the page's language.
+        shown = view if kind == "json" else words.localize(view, lang)
+        return Response(make(shown, lang, units, tz), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 
     @router.get("/last-inputs")

@@ -80,8 +80,10 @@
 .crc .hbtn{border:1px solid var(--primary);background:var(--card);color:var(--primary);border-radius:9px;min-height:40px;padding:0 12px;font-weight:600;font-size:14px;cursor:pointer}
 .crc .hbtn:hover{background:var(--primary-soft)}
 .crc .mt.off .track{background:repeating-linear-gradient(45deg,var(--border) 0 6px,transparent 6px 12px)}
-.crc .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-top:-1px}
-.crc .tile{background:var(--card);padding:16px 18px}
+/* Each tile draws the line on its left and top, over the tile before it, so a short last row leaves no grey hole;
+   the lines along the outside fall under the border and are clipped. */
+.crc .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-top:-1px}
+.crc .tile{background:var(--card);padding:16px 18px;box-shadow:-1px 0 0 var(--border),0 -1px 0 var(--border)}
 .crc .tile .k{font-size:14px;color:var(--muted-foreground);font-weight:500;display:flex;gap:6px;align-items:center}
 .crc .tile .v{font:700 28px/1.15 var(--font-display);letter-spacing:-.02em;margin-top:4px}
 .crc .tile .v small{font:500 16px var(--font-sans);color:var(--muted-foreground);letter-spacing:0}

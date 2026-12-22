@@ -3,6 +3,7 @@ import type { Lang, Result } from '@/api'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ExportLinks from '@/components/cutting/ExportLinks.vue'
+import Fabric from '@/components/cutting/Fabric.vue'
 import LayPlan from '@/components/cutting/LayPlan.vue'
 import MarkerList from '@/components/cutting/MarkerList.vue'
 import MathView from '@/components/cutting/MathView.vue'
@@ -46,7 +47,8 @@ watch([() => props.id, locale, units], async () => {
       <Meters :view="view" :partial="false" />
     </div>
     <div class="sec">
-      <LayPlan :view="view" />
+      <Fabric :view="view" />
+      <LayPlan :view="view" style="margin-top:16px" />
       <MarkerList :view="view" />
     </div>
     <Minutes :view="view" />

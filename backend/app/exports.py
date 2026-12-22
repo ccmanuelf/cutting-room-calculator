@@ -22,7 +22,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
-from . import APP_VERSION, live, mathview, report_kit
+from . import APP_VERSION, live, mathview, report_kit, words
 
 FORMAT_VERSION = 1
 CONVENTIONS_VERSION = "1.3"
@@ -41,6 +41,9 @@ def _int(value) -> str:
 W = {
     "en": {
         "app": "Cutting room calculator", "by": "By Manuel Campos", "page": "Page {n}",
+        "result": "Result", "product": "Product or style", "description": "Description",
+        "product_line": "Product: {product}", "no_product": "The order names no product",
+        "not_named": "not named in the order",
         "report": "Report", "answers": "What this report answers", "section_of": "Section {n} of {total}",
         "go_to": "Section {n}, page {page}", "conditions": "Conditions", "answer": "Answer",
         "math": "The math behind it",
@@ -63,6 +66,13 @@ W = {
         "q_materials": "How much fabric does the order use, and how many rolls does each fabric and color group "
                        "need?",
         "q_cost": "What does cutting this order cost, by activity, and per piece?",
+        "people": "People and crew hours",
+        "q_people": "Who does the work, and how many hours of work does each crew put into this order?",
+        "people_label": "Crew work hours for this order",
+        "people_cutting": "Cutting crew: {h} h of work for {n} {people}, who spread, load rolls and cut.",
+        "people_support": "Support crew: {h} h of work for {n} {people}, who handle the stacks, the plotter and new "
+                          "markers.",
+        "people_none": "No support crew: the cutting crew also handles the stacks, the plotter and new markers.",
         "hours_label": "Cutting hours for this order", "h": "h",
         "hours_line": "{shifts} {shift_word} of {shift} h, set by the {by}.",
         "shift_one": "shift", "shift_many": "shifts",
@@ -130,6 +140,9 @@ W = {
     },
     "es": {
         "app": "Calculadora de sala de corte", "by": "Por Manuel Campos", "page": "Página {n}",
+        "result": "Resultado", "product": "Producto o estilo", "description": "Descripción",
+        "product_line": "Producto: {product}", "no_product": "La orden no nombra un producto",
+        "not_named": "no se nombra en la orden",
         "report": "Reporte", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
         "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "answer": "Respuesta",
         "math": "Las cuentas detrás",
@@ -151,6 +164,15 @@ W = {
         "q_layplan": "¿Cómo se tiende y se corta la orden, y qué trazos dibuja el equipo de trazado?",
         "q_materials": "¿Cuánta tela usa la orden, y cuántos rollos necesita cada grupo de tela y color?",
         "q_cost": "¿Cuánto cuesta cortar esta orden, por actividad y por pieza?",
+        "people": "Personas y horas de cuadrilla",
+        "q_people": "¿Quién hace el trabajo, y cuántas horas de trabajo pone cada cuadrilla en esta orden?",
+        "people_label": "Horas de trabajo de las cuadrillas en esta orden",
+        "people_cutting": "Cuadrilla de corte: {h} h de trabajo para {n} {people}, que tienden, cargan rollos y "
+                          "cortan.",
+        "people_support": "Cuadrilla de apoyo: {h} h de trabajo para {n} {people}, que manejan los bultos, el plotter "
+                          "y los trazos nuevos.",
+        "people_none": "Sin cuadrilla de apoyo: la cuadrilla de corte también maneja los bultos, el plotter y los "
+                       "trazos nuevos.",
         "hours_label": "Horas de corte de esta orden", "h": "h",
         "hours_line": "{shifts} {shift_word} de {shift} h, marcados por {by}.",
         "shift_one": "turno", "shift_many": "turnos",
@@ -276,8 +298,9 @@ class Refs:
     """The workbook's named cells for one run, found by what they stand for. A figure gets a cell's name only when
     that cell holds the figure itself (checked here), so a name can never stand for a different number."""
 
-    def __init__(self, view: dict, units: str, math=None):
+    def __init__(self, view: dict, units: str, math=None, lang: str = "en"):
         self.math = math or mathview.build(view, "en", units)
+        self.lang = lang
         self.vals = {code: q.value for code, q in self.math.inputs.items()}
         for step in self.math.steps:
             for f in step["formulas"]:
@@ -342,6 +365,7 @@ def setting_x(refs: Refs, row: dict, metric: bool, value=None) -> live.X | None:
     if metric and unit in METRIC_UNITS:
         factor, unit = METRIC_UNITS[unit]
     code = refs.by_src.get(f'setting:{row["scope"]}:{row["name"]}')
+    unit = words.unit(unit, refs.lang)
     scale = factor
     if code is not None and refs.vals[code] and abs(refs.vals[code] - float(v)) > 1e-12 * max(1.0, abs(float(v))):
         scale = factor * float(v) / refs.vals[code]  # a percentage kept as a decimal: efficiency 80 % is 0.8
@@ -370,7 +394,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
     out = view["output"]
     metric = units == "metric"
     lu = "m" if metric else "yd"
-    refs = refs or Refs(view, units)
+    refs = refs or Refs(view, units, lang=lang)
     k = refs.k
     markers = {m["number"]: m for m in out["markers"]}
     rows_of_group = {}
@@ -483,7 +507,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
                 value = w["on"] if value else w["off"]
             elif value is None or value == "":
                 value = "—"
-        settings.append([row["label"], value, unit, _source_word(row, w), ", ".join(_tags(row, w))])
+        settings.append([row["label"], value, words.unit(unit, lang), _source_word(row, w), ", ".join(_tags(row, w))])
     result[w["t_settings"]] = settings
     notes = [[w["kind"], w["message"]]] + [[w["flag"], f] for f in out.get("flags", [])] + [
         [w["warning"], x] for x in out["warnings"]]
@@ -507,9 +531,29 @@ def _safe(row: list) -> list:
     return [_cell(v) for v in row]
 
 
+def about(view: dict) -> tuple[str, str]:
+    """The product or style and the description the order names, as typed; a result saved before the fields existed
+    names none."""
+    inputs = view.get("inputs") or {}
+    return (inputs.get("product") or "").strip(), (inputs.get("description") or "").strip()
+
+
+def subject_line(view: dict, lang: str) -> str:
+    """What the numbers are for: "Product: <product> · <description>", or a plain note that the order names none."""
+    w = W[lang]
+    named = " · ".join(part for part in about(view) if part)
+    return w["product_line"].format(product=named) if named else w["no_product"]
+
+
 def to_csv(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf)
+    w = W[lang]
+    product, description = about(view)
+    writer.writerows(_safe(r) for r in ([w["result"], view["name"]],
+                                        [w["product"], product or ("" if description else w["not_named"])],
+                                        [w["description"], description]))
+    writer.writerow([])
     for name, rows in tables(view, lang, units).items():
         writer.writerow([_cell(name)])
         writer.writerows(_safe(r) for r in rows)
@@ -519,9 +563,34 @@ def to_csv(view: dict, lang: str = "en", units: str = "us", tz: str | None = Non
 
 # ----------------------------------------------------------------------------------------------- the report
 LAYPLAN_STEPS = {"order", "layplan"}
+PLOTTER_CODES = ("printing",)  # plotter minutes: the plotters' hours, not a crew's
 MATERIAL_CODES = ("fabric_marker", "fabric_group", "rolls", "fabric_all", "fabric_piece", "fabric_m")
 CAPACITY_CODES = ("pieces_week", "plies_all_order", "plies_week", "pieces_hour", "pieces_all")
 COST_CODES = ("cost_", "labor", "marker_cost", "order_cost", "marker_yd")
+
+
+def shown_parts(total: live.X, a: live.X, b: live.X, places: int = 2) -> tuple[live.X, live.X]:
+    """Two parts of a total, shown so they add up to the total as shown (the owner's Mac check, Dec 22: 6.49 + 0.49
+    read 6.98 beside 6.99). Each part is rounded; when the two miss the rounded total by a hundredth, the part whose
+    rounding moved it furthest the other way takes the hundredth. The figures themselves are not changed: only what
+    is shown, and the workbook's cells give the same with formulas. frontend/src/lib/format.ts shownParts() is the
+    same rule for the page."""
+    t, ra, rb = (float(mathview.half_up(x.value, places)) for x in (total, a, b))  # as a spreadsheet's ROUND
+    d = round(t - ra - rb, places)
+    ka, kb = a.value - ra, b.value - rb
+    to_a = (ka >= kb) if d > 0 else (ka <= kb)
+    av = round(ra + (d if d and to_a else 0.0), places)
+    bv = round(rb + (d if d and not to_a else 0.0), places)
+    if total.expr is None or a.expr is None or b.expr is None:
+        return live.X(av, None, places, a.unit), live.X(bv, None, places, b.unit)
+
+    def r(e: str) -> str:
+        return f"ROUND({e},{places})"
+    gap = f"ROUND({r(total.expr)}-{r(a.expr)}-{r(b.expr)},{places})"
+    ka_e, kb_e = f"(({a.expr})-{r(a.expr)})", f"(({b.expr})-{r(b.expr)})"
+    a_e = f"{r(a.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},{gap},0),IF({gap}<0,IF({ka_e}<={kb_e},{gap},0),0))"
+    b_e = f"{r(b.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},0,{gap}),IF({gap}<0,IF({ka_e}<={kb_e},0,{gap}),0))"
+    return live.X(av, a_e, places, a.unit), live.X(bv, b_e, places, b.unit)
 
 
 def section_of(step_key: str, code: str, costs: bool) -> str:
@@ -532,6 +601,8 @@ def section_of(step_key: str, code: str, costs: bool) -> str:
         return "cost" if costs else "hours"
     if step_key in LAYPLAN_STEPS or code == "spreads_all":
         return "layplan"
+    if step_key == "minutes" and not code.startswith(PLOTTER_CODES):
+        return "people"
     return "hours"
 
 
@@ -573,7 +644,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     choices = view["inputs"].get("choices", {})
     metric = units == "metric"
     lu = "m" if metric else "yd"
-    refs = Refs(view, units, mathview.build(view, lang, units))
+    refs = Refs(view, units, mathview.build(view, lang, units), lang)
     k = refs.k
     X, Live, Pick, Cond = live.X, live.Live, live.Pick, live.Cond
 
@@ -634,6 +705,8 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     for name in ("spread_fixed_min", "spread_per_yd_min", "cut_min_per_in", "drill_min_per_hole", "bundling_min",
                  "numbering_min", "racking_min", "roll_loading_min", "plotter_min_per_yd", "plotter_handling_min"):
         hour_conditions.append(setting("site", name))
+    if choices.get("ticketing") == "piece":  # stack time then counts a ticket per piece too
+        hour_conditions.append(setting("site", "ticket_per_piece_min"))
     for f in fabrics:
         relax = st.get((f"fabric:{f}", "relaxation_h"))
         if relax and relax["value"]:
@@ -657,12 +730,47 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
               plw=refs.code(c["plies_per_week"], "plies_week"), ph=refs.code(c["pieces_per_hour"], "pieces_hour"))],
         visuals=[K.BarChart(w["chart_hours"], w["chart_hours_caption"], [p[0] for p in hour_parts],
                             [p[1] for p in hour_parts], [_num(p[1], 2) for p in hour_parts], picked, "",
-                            w["hours_axis"]),
-                 K.Split(w["chart_minutes"], w["chart_minutes_caption"].format(total=_num(crew_total, 1)),
+                            w["hours_axis"])],
+        ticks=(c["cutting_hours"], c["horizon_hours"]),
+    )
+
+    # 4. People: who does the work and how many hours each crew puts in (the owner's order, Dec 22)
+    crew_min, support_min = refs.first("crew_min"), refs.first("support_min")
+    work = refs.code(c["work_hours"], "work_h", 2)
+    crew_work = refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
+                         refs.vals[crew_min] / 60 if crew_min else None)
+    support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
+                            refs.vals[support_min] / 60 if support_min else None)
+    crew_work, support_work = shown_parts(work, crew_work, support_work)
+    people_conditions = [order_cond, hour_conditions[1], hour_conditions[2],
+                         (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
+                          [], False)]
+    for name in ("spread_fixed_min", "spread_per_yd_min", "roll_loading_min", "cut_min_per_in", "drill_min_per_hole",
+                 "bundling_min", "numbering_min", "racking_min", "plotter_handling_min"):
+        people_conditions.append(setting("site", name))
+    if choices.get("ticketing") == "piece":
+        people_conditions.append(setting("site", "ticket_per_piece_min"))
+    if c["marker_making_on"]:
+        people_conditions.append(setting("site", "marker_making_min"))
+    people_lines = [Live(w["people_cutting"], h=crew_work, n=crew,
+                         people=Pick(crew, w["person_one"], w["person_many"]))]
+    # A live choice, so the workbook's line follows a support crew changed on its Inputs sheet.
+    people_lines.append(Cond("(support)>0" if refs.has("support") else None, c["support_crew"] > 0,
+                             Live(w["people_support"], h=support_work, n=support,
+                                  people=Pick(support, w["person_one"], w["person_many"])), w["people_none"]))
+    # One tile a crew, both always there (a support crew of 0 reads 0 h), so the workbook keeps its layout when a
+    # support crew is changed on its Inputs sheet.
+    crew_tiles = [("users", w["crew_h"], X(crew_work.value, crew_work.expr, 2, w["h"]),
+                   Live(w["c_people"], n=crew, people=Pick(crew, w["person_one"], w["person_many"]))),
+                  ("users", w["support_h"], X(support_work.value, support_work.expr, 2, w["h"]),
+                   Live(w["c_people"], n=support, people=Pick(support, w["person_one"], w["person_many"])))]
+    people_part = Part(
+        "people", "users", w["people"], w["q_people"], people_conditions, w["people_label"], work, w["h"],
+        people_lines, tiles=crew_tiles,
+        visuals=[K.Split(w["chart_minutes"], w["chart_minutes_caption"].format(total=_num(crew_total, 1)),
                          [(w[key], v, f"{_num(v, 1)} min", colors[i % len(colors)])
                           for i, (key, v) in enumerate(activity)],
                          [(w["printing"], f'{_num(mi["printing"], 2)} min')])],
-        ticks=(c["cutting_hours"], c["horizon_hours"]),
     )
 
     # 2. Lay plan and marker list
@@ -728,10 +836,13 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     materials_part = Part("materials", "stack", w["materials"], w["q_materials"], mat_conditions,
                           w["materials_label"], fabric, lu, [materials_line], tiles=tiles)
 
-    parts = [hours_part, layplan_part, materials_part]
+    # The order a cutting room plans in (the owner, Dec 22): does it fit the shift, the fabric to issue, the markers
+    # to request, the people, then the cost.
+    parts = [hours_part, materials_part, layplan_part, people_part]
     cover = [Cover("clock", w["hours"], hours, w["h"], fit, "hours"),
+             Cover("stack", w["materials"], fabric, lu, materials_line, "materials"),
              Cover("table", w["layplan"], spreads, spreads_unit, markers_line, "layplan"),
-             Cover("stack", w["materials"], fabric, lu, materials_line, "materials")]
+             Cover("users", w["people"], work, w["h"], people_lines[0], "people")]
     if costs:
         cost = out["cost"]
         labor = cost["labor_by_activity"]
@@ -821,7 +932,8 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us", tz: str | None =
         numeric = {j for j, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float))}
         appendix.append(K.Table(name, [str(v) for v in rows[0]], [[str(v) for v in r] for r in rows[1:]], width,
                                 numeric))
-    return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix)
+    return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix,
+                    subject=subject_line(view, lang), product=about(view)[0])
 
 
 def to_pdf(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
@@ -926,7 +1038,8 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         ws = sheets[p.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        ws.cell(1, 1, f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {view["name"]}').font = muted
+        named = f'{view["name"]} · {about(view)[0]}' if about(view)[0] else view["name"]
+        ws.cell(1, 1, _cell(f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {named}')).font = muted
         ws.cell(2, 1, p.title).font = title_font
         q = put(ws, 3, 1, p.question, Font(name=sans, size=12, color=K.INK))
         q.alignment = wrap
@@ -1014,6 +1127,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
     ws.cell(1, 1, w["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
     ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
     ws.cell(3, 1, _cell(_meta(view, lang, units, tz))).font = muted
+    ws.cell(4, 1, _cell(subject_line(view, lang))).font = Font(name=sans, bold=True, size=12, color=K.INK)
     ws.cell(5, 1, w["answers"]).font = heading
     header_row(ws, 6, [w["answer_col"], w["value"], w["unit"], w["detail"], w["go_to_sheet"]])
     keys = [p.key for p in parts]

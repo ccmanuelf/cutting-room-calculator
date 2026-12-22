@@ -10,13 +10,13 @@ La primera visita abre una orden de muestra, una sudadera de un caso de estudio 
 
 ## Capture una orden
 
-Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea.
+Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea. El producto o estilo y una descripción son opcionales: dicen para qué son los números en la respuesta y en cada exportación, y son etiquetas: el cálculo no los usa.
 
 ## Lea la respuesta
 
 La respuesta son las horas de corte que toma esta orden con sus cuadrillas tal como están. El tamaño de las cuadrillas es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla de corte, la cuadrilla de apoyo, los plotters, o las mesas cuando el reposo está encendido.
 
-Las fichas, el flujo, el plan de tendido y la lista de trazos siguen a la respuesta. Los minutos por actividad, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
+Las fichas siguen a la respuesta en el orden en que planea una sala de corte: si la orden cabe en el turno, la tela por entregar, los trazos por pedir, las personas y luego el costo. Después vienen el flujo, la tela por entregar, el plan de tendido y los trazos por pedir. Personas y minutos, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
 
 ## El plan de tendidos, con sus trazos
 
@@ -40,13 +40,14 @@ Capas máximas para esta corrida: 40
 => Rollos, Body · Navy: 5
 => Minutos de la cuadrilla de corte: 433.9493
 => Minutos de la cuadrilla de apoyo: 49.992
+=> Horas de trabajo de las cuadrillas: 8.0657 h
 => Horas de corte: 4.52 h
 => Piezas por semana: 48846
 ```
 
 ## Tallas en un mismo trazo
 
-Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. La lista de trazos muestra cada trazo con sus tallas, juegos, copias, color y capas.
+Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. Trazos por pedir muestra cada trazo con sus tallas, juegos, copias, color y capas.
 
 Con el margen de empalme encendido para una tela, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
 
@@ -93,7 +94,7 @@ Línea 1, Perímetro por pieza: 60
 
 ## Minutos y horas de corte
 
-Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo.
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Capacidad y costo
 

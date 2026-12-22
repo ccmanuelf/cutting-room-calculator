@@ -54,4 +54,5 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
 
 def sample_order() -> dict:
     return {"lines": [dict(line) for line in SAMPLE_LINES], "choices": dict(SAMPLE_CHOICES) | {"sample": True},
-            "name": "Sample order"}
+            "name": "Sample order", "product": "Crew-neck sweatshirt, style S-100",
+            "description": "Made-up product for the published sample order"}

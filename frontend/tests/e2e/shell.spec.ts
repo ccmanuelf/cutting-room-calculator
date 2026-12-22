@@ -335,3 +335,46 @@ test.describe('at phone width', () => {
     expect(status.y + status.height).toBeLessThanOrEqual(header.y + header.height)
   })
 })
+
+// The app's own mark: beside its name in the app bar, as the browser tab's icon, and on the sign-in page, all from
+// one file the backend serves.
+test('the app\'s logo shows in the app bar and is the tab\'s icon', async ({ page, request }) => {
+  await page.goto('/')
+  const logo = page.locator('header').getByTestId('app-logo')
+  await expect(logo).toBeVisible()
+  expect(await logo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(logo).toHaveAttribute('alt', '')
+  // The SVG is declared last, so a browser that reads SVG icons takes it; one that does not takes the PNG.
+  await expect(page.locator('link[rel="icon"]').last()).toHaveAttribute('href', '/logo.svg')
+  await expect(page.locator('link[rel="icon"][type="image/png"]')).toHaveAttribute('href', '/logo-32.png')
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/logo-180.png')
+  for (const png of ['/logo-32.png', '/logo-180.png']) {
+    const raster = await request.get(png)
+    expect(raster.status()).toBe(200)
+    expect(raster.headers()['content-type']).toContain('image/png')
+  }
+  const served = await request.get('/logo.svg')
+  expect(served.status()).toBe(200)
+  expect(served.headers()['content-type']).toContain('image/svg+xml')
+  expect(await served.text()).toContain('<title>Cutting room calculator</title>')
+})
+
+test('the sign-in page shows the app\'s logo above its fields', async ({ page }) => {
+  await page.route('**/api/session', route => route.fulfill({ json: { mode: 'team', signed_in: false } }))
+  await page.goto('/')
+  const logo = page.locator('form').getByTestId('app-logo')
+  await expect(logo).toBeVisible()
+  expect(await logo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+})
+
+test('the settings read in Spanish, with their notes and units', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'es'))
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Configuración' }).click()
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByText('Cuadrilla de apoyo', { exact: true })).toBeVisible()
+  await expect(panel.getByText(/^Hace los bultos, los numera/)).toBeVisible()
+  await expect(panel.getByText('min/bulto').first()).toBeVisible()
+  await expect(panel.getByText('Support crew')).toHaveCount(0)
+  await expect(panel.getByText('min/stack')).toHaveCount(0)
+})

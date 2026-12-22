@@ -10,13 +10,13 @@ A first visit opens a sample order, a sweatshirt from a published case study, wi
 
 ## Enter an order
 
-A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line.
+A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and they are labels: the calculation does not use them.
 
 ## Read the answer
 
 The answer is the cutting hours this order takes with your crews as they are. The crew sizes are fixed: a bigger order takes longer, never more people. Under it, the shifts of your shift length, and the tick bar against your planning horizon, 1 to 5 shifts. Past the horizon, the page says how many more cutting hours the order needs. The resource that sets the pace is named: the cutting crew, the support crew, the plotters, or the tables when relaxation is on.
 
-The tiles, the flow, the lay plan and the marker list follow the answer. The minutes by activity, the math and the settings this run used start folded, so the answer comes first: the math opens with Show how this was calculated, the others with Show, and each closes with Hide; See the math, or a step of the flow, opens what it points to. While folded, the minutes show their two totals and the settings say how many values are estimates; the settings open by themselves when a setting was changed for this run only.
+The tiles follow the answer in the order a cutting room plans: whether the order fits the shift, the fabric to issue, the markers to request, the people, then the cost. The flow, the fabric to issue, the lay plan and the markers to request come next. People and minutes, the math and the settings this run used start folded, so the answer comes first: the math opens with Show how this was calculated, the others with Show, and each closes with Hide; See the math, or a step of the flow, opens what it points to. While folded, the minutes show their two totals and the settings say how many values are estimates; the settings open by themselves when a setting was changed for this run only.
 
 ## The lay plan, with your markers
 
@@ -40,13 +40,14 @@ Maximum plies for this run: 40
 => Rolls, Body · Navy: 5
 => Cutting crew minutes: 433.9493
 => Support crew minutes: 49.992
+=> Crew work hours: 8.0657 h
 => Cutting hours: 4.52 h
 => Pieces per week: 48846
 ```
 
 ## Sizes on one marker
 
-Lines of one fabric and color that name the same shared marker are cut from one marker, each size with its own pieces per marker. Give the marker length on one of them. The marker is repeated as often as its most demanding size needs: marker repeats = larger of (each line's marker repeats); the other sizes come out with a few extra pieces. The marker request list shows each marker with its sizes, sets, copies, color and plies.
+Lines of one fabric and color that name the same shared marker are cut from one marker, each size with its own pieces per marker. Give the marker length on one of them. The marker is repeated as often as its most demanding size needs: marker repeats = larger of (each line's marker repeats); the other sizes come out with a few extra pieces. Markers to request shows each marker with its sizes, sets, copies, color and plies.
 
 With the splice allowance on for a fabric, each roll join on a known marker costs one marker's pieces, so the plan adds them: rolls before the allowance = round up of (((marker repeats before the allowance) × (lay length)) ÷ (roll length)), and roll joins = (rolls before the allowance) − (1). Estimated markers get no splice allowance.
 
@@ -93,7 +94,7 @@ Line 1, Perimeter per piece: 60
 
 ## Minutes and cutting hours
 
-Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. Cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it.
+Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. Cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Capacity and cost
 

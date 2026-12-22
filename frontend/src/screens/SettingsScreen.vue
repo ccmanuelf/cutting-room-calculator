@@ -11,10 +11,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { exactNumber, savedBy, when } from '@/lib/format'
 import { parseNumber } from '@/lib/order'
+import { fabricLabel, siteLabel, siteNote, unitWord } from '@/lib/settingWords'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
 import Sideways from '@/components/shared/Sideways.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const view = ref<SettingsView | null>(null)
@@ -56,6 +57,11 @@ onMounted(async () => {
   profileId.value = profiles.value[0]?.id ?? null
 })
 watch(profileId, load)
+// A version's note is written by the backend in the page's language, so it is read again when the language changes.
+watch(locale, async () => {
+  if (profileId.value)
+    versions.value = await api.versions(profileId.value)
+})
 
 function groups(entries: Record<string, SettingEntry>) {
   const out: Record<string, [string, SettingEntry][]> = {}
@@ -175,9 +181,9 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
               <tbody>
                 <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top">
                   <th scope="row" class="py-2 pr-4 text-left font-normal">
-                    <div>{{ entry.label }}</div>
+                    <div>{{ siteLabel(String(key), entry) }}</div>
                     <div v-if="entry.note" class="text-muted-foreground">
-                      {{ entry.note }}
+                      {{ siteNote(String(key), entry) }}
                     </div>
                   </th>
                   <td class="w-28 py-2 sm:w-48">
@@ -186,13 +192,13 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                       :model-value="shown(key in site ? site[key] : entry.value, entry.unit)"
                       inputmode="decimal"
                       :placeholder="t('settings.notSet')"
-                      :aria-label="entry.label"
+                      :aria-label="siteLabel(String(key), entry)"
                       @update:model-value="v => site[key] = fromShown(parseNumber(v), entry.unit, units)"
                     />
                     <span v-else class="tabular-nums">{{ readOnly(entry) }}</span>
                   </td>
                   <td class="py-2 pl-2 text-muted-foreground">
-                    {{ shownUnit(entry.unit) }}
+                    {{ unitWord(shownUnit(entry.unit)) }}
                   </td>
                   <td class="py-2 pl-2">
                     <div class="flex flex-wrap gap-1">
@@ -226,7 +232,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
               </Button>
             </div>
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Field v-for="[key, entry] in fabricEntries(fabric)" :key="key" v-slot="{ id }" :label="`${entry.label} (${shownUnit(entry.unit)})`">
+              <Field v-for="[key, entry] in fabricEntries(fabric)" :key="key" v-slot="{ id }" :label="`${fabricLabel(key, entry)} (${unitWord(shownUnit(entry.unit))})`">
                 <label v-if="editable && entry.kind === 'bool'" class="flex min-h-11 items-center gap-2 text-body">
                   <input
                     :id="id"

@@ -311,6 +311,7 @@ N = {
     "marker_making": ("Marker making, min", "Trazado, min"),
     "crew_min": ("Cutting crew minutes", "Minutos de la cuadrilla de corte"),
     "support_min": ("Support crew minutes", "Minutos de la cuadrilla de apoyo"),
+    "work_h": ("Crew work hours", "Horas de trabajo de las cuadrillas"),
     "shift": ("Shift, h", "Turno, h"),
     "crew": ("Cutting crew, people", "Cuadrilla de corte, personas"),
     "support": ("Support crew, people", "Cuadrilla de apoyo, personas"),
@@ -619,7 +620,9 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     crew_min = b.f("crew_min", add(t_spread, load.result, t_cut, if_above_0(support, zero, rest)), DM,
                    m_out["cutting_crew"])
     support_min = b.f("support_min", if_above_0(support, rest, zero), DM, m_out["support_crew"])
-    min_f += [load, crew_min, support_min]
+    # The crews' hours of work on the order, both crews together (the people section, Dec 22).
+    work_h = b.f("work_h", div(add(crew_min.result, support_min.result), SIXTY), DM, cap["work_hours"], unit="h")
+    min_f += [load, crew_min, support_min, work_h]
 
     # Cutting hours.
     shift = b.q("shift", site("shift_hours"), src="setting:site:shift_hours")

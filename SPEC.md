@@ -24,6 +24,17 @@ Cutting hours come from whichever runs out first: the cutting crew, the support 
 support crew of 0 puts all the work on the cutting crew, as before. Minutes and cost do not change; the worked
 example's cutting hours do (AC1, AC23, AC24; `docs/SETTLED.md` 46).
 
+**Dec 22, the calculator's own face (approved by the owner that day):** the app carries its own mark, one of a family of
+four, one per calculator, each in its own color: scissors over a ruler on a teal tile (`frontend/public/logo.svg`,
+AC25). It shows beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon. The
+app's name always shows beside or near it, so screen readers skip the mark. The order takes an optional product or
+style and description, named on the answer and every export (AC26); the hand-off file is left as it is, since its
+fields are versioned with the other calculators (`docs/CONVENTIONS.md`). The answer follows the order a cutting room
+plans in: does the order fit the shift, the fabric to issue, the markers to request, the people, then the cost
+(AC28). The tiles, the page's sections, the PDF's sections and the XLSX's section sheets keep that order; a new
+section on the people answers the hours of work each crew puts into the order, with each crew's own tile. Every
+Spanish screen and report reads in Spanish (AC27, closing D4).
+
 ## Problem
 
 【M】 A production sequence usually treats cutting as one line with one time. In practice cutting is five activities
@@ -160,6 +171,10 @@ $1.00 a yard) that a configurator replaces.
 | AC22 | The minutes by activity (their two totals stay in view), the math and the settings this run used start folded, each behind its own button that opens and closes by mouse or keyboard, reports its state (`aria-expanded`) and names its section; the answer, the tiles, the flow, the lay plan and the marker list stay in view; See the math and the flow's links open what they point to; no number and no export changes; warnings and flags the reader needs stay in view, so the settings' heading counts the values that are estimates, and the settings open by themselves when a setting was changed for this run only, so S4 and AC8's mark shows (【M】 Dec 21). 【C】 A fold lasts while a complete result is shown: an edit that leaves no complete answer folds it again; each saved result opens folded | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC23 | The cutting crew carries spreading, roll loading and cutting; the support crew carries handling, plotter handling and marker making; cutting hours are set by whichever of the cutting crew, the support crew, the plotters or the tables runs out first, the page, the math and the PDF and XLSX name the one that sets the pace, and the CSV and the hand-off name the two crews; a support crew of 0 gives the worked example's earlier answer, 5.04 h and 43,800 pieces a week | `test_engine_worked_example.py::test_no_support_crew_puts_all_the_work_on_the_cutting_crew`, `::test_the_support_crew_can_set_the_pace`, `test_mathview.py`, `test_xlsx_live.py`, `frontend/tests/unit/plan-answer.test.ts` |
 | AC24 | Settings saved before the support crew get it at its default of 1 person, and the crew reads as the cutting crew; a result saved before it reads it as 0, so its math, its settings used and every export give the numbers it was saved with | `test_api.py::test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs` |
+| AC25 | 【M】 (Dec 22) The app shows its own mark, scissors over a ruler on a teal tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
+| AC26 | 【M】 (Dec 22) The answer, the PDF's cover, the CSV and the XLSX summary name the product the numbers are for (the optional product or style and description, trimmed, or a line saying the order names none); a named product also follows the result's name on each PDF section's heading line, cut to the line, and the section's name in its footer, cut to its half of the footer, and atop each XLSX section sheet; a product past its length or on two lines stops the run with its name; a long one keeps the cover on its one page; the sample carries a made-up product; no number and no hand-off field changes | `backend/tests/test_product.py`, `frontend/tests/unit/plan-answer.test.ts`, e2e `calculator.spec.ts` |
+| AC27 | 【M】 (Dec 22, closing D4) On the Spanish page and in the Spanish PDF, CSV and XLSX, every setting's label, note and unit word, every message the backend writes (errors, flags, warnings, settings version notes) and every one-run change reads in Spanish; English is unchanged; a name the person typed (a fabric type, a site profile, the order's own text) stays as typed. The page holds the setting words in its locale files and the backend holds the same Spanish for the reports, kept equal by a test | `backend/tests/test_words.py`, `frontend/tests/unit/setting-words.test.ts`, e2e `shell.spec.ts` |
+| AC28 | 【M】 (Dec 22) The tiles, the page's sections, the PDF's cover and sections and the XLSX's section sheets follow the cutting room's order: does it fit the shift (shifts, capacity), the fabric to issue, the markers to request, the people, then the cost for PowerUser and Admin; the rolls show inside the fabric tile rather than in a tile of their own. The people section and its tile answer the crews' hours of work for the order, one figure from the engine (`capacity.work_hours` = ((cutting crew minutes) + (support crew minutes)) ÷ (60), 8.07 h in the worked example), with one tile a crew; the two crews' hours, wherever they show beside that total, are shown so they add up to it as shown (each rounded to the hundredth, the one whose rounding moved it furthest the other way taking a missing hundredth: 7.23 + 0.84 in the worked example; the owner's Mac check, Dec 22), with the minutes by activity and the math behind those minutes; with no support crew it says the cutting crew carries all of it, for the same hours | `backend/tests/test_face.py`, `backend/tests/test_api.py`, `backend/tests/test_xlsx_live.py`, `frontend/tests/unit/shown-parts.test.ts`, e2e `calculator.spec.ts` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation
@@ -260,6 +275,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 
 | Field | Unit | Required | Who sets it |
 |---|---|---|---|
+| Product or style, and description (【M】 Dec 22) | text, up to 120 and 240 characters, one line each | no | Everyday user; what the numbers are for, labels that the calculation does not read (`test_product.py`) |
 | Item, size, color, fabric type (picked from the list) | text | yes | Everyday user |
 | Quantity | pieces | yes | Everyday user |
 | Pieces per marker and marker length, or yards per piece if no marker exists yet | count, yd | one of the two | Everyday user |
@@ -460,7 +476,7 @@ Nothing public was found for drilling, racking, bundling per stack, or cutting t
   pieces-per-bite field · recommended: A · waits on it: nothing. · **answered 2026-12-17 by the owner: A.** "Single pieces"
 - [x] D4 — Run flags and warnings, and the seeded settings' labels and notes, come from the backend in English only;
   the page's own text is English and Spanish · options: A) send message keys and translate them on the page, in a
-  later pull request B) leave them in English · recommended: A · waits on it: a Spanish reader of flags and settings. · **answered 2026-12-17 by the owner: A, in a later pull request; this build keeps English.** "Translate later"
+  later pull request B) leave them in English · recommended: A · waits on it: a Spanish reader of flags and settings. · **answered 2026-12-17 by the owner: A, in a later pull request; this build keeps English.** "Translate later" · **done 2026-12-22 (AC27):** the page translates the settings from its locale files; the backend writes its messages in the language the page sends, because the reports need the same Spanish and it already writes the math in the page's language
 - [x] D5 — research: the lay plan notes' inputs for sample 2 and for sample 3 Items 1, 4, 5 and 6, so those checks
   can join the build · waits on it: the full sample 3 known-answer check. · **answered 2026-12-17 by the owner: leave them out; the checks cover the complete samples only.** "Yes, leave them out"
 

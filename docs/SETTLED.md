@@ -94,7 +94,11 @@ owner's settled list, updated Dec 19, 2026.
     PowerUser and Admin and shows that every value can be changed (Dec 18).
 43. The approved mock's look is the base, with Tabler icons; motion is 80 to 150 ms for small changes and at most
     250 ms for large ones, with an in-app switch that starts from the device's reduce-motion setting (Dec 17 and 18).
-44. Backend messages are translated on the page in a later pull request (Dec 16).
+44. Backend messages and settings are translated in a later pull request (Dec 16). Done Dec 22 (SPEC AC27): the page
+    shows the settings' labels, notes and units from its own locale files; the backend writes every message, flag,
+    warning and version note in the language the page sends, because the reports need the same Spanish and the
+    backend already writes the math in the page's language. Names a person typed
+    (fabric types, site profiles, the order's own text) stay as typed.
 45. The cutting crew is fixed: a big order means longer hours, not more people. The calculator never suggests a
     different crew size; past the horizon the page says how much longer the order takes, in hours and extra shifts
     (Dec 19). The planning horizon is 1 to 5 shifts.

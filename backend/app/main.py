@@ -6,9 +6,12 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from . import words
 from .api import build_router
 from .store import make_sessionmaker
 
@@ -48,6 +51,14 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None)
         for name, value in headers.items():
             response.headers.setdefault(name, value)
         return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def in_the_page_language(request: Request, exc: StarletteHTTPException):
+        """Every message the page shows, in the page's language (the owner's D4, Dec 17)."""
+        lang = words.request_language(request.query_params.get("lang"), request.headers.get("accept-language"))
+        if isinstance(exc.detail, str):
+            exc = StarletteHTTPException(exc.status_code, words.say(exc.detail, lang), exc.headers)
+        return await http_exception_handler(request, exc)
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.include_router(build_router(make_sessionmaker(db_path)))

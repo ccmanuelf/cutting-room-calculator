@@ -160,6 +160,14 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
+    # What the numbers are for: a line under the title on the cover ("Product: ..."), and the product's short name,
+    # which every section's footer repeats, so a printed page still says what it is about.
+    subject: str = ""
+    product: str = ""
+
+
+# The cover's line naming the product takes at most this many lines; past it, the last one ends in an ellipsis.
+SUBJECT_LINES = 2
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -181,8 +189,17 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.section_label)
+        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
         self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+
+    def fit(self, text: str, width: float) -> str:
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
+        name never runs into the page number beside it."""
+        if self.get_string_width(text) <= width:
+            return text
+        while text and self.get_string_width(text + "…") > width:
+            text = text[:-1]
+        return text.rstrip(" ·") + "…"
 
 
 class _Draw:
@@ -195,6 +212,18 @@ class _Draw:
         self.pages: dict[str, int] = {}
 
     # small helpers
+    def capped(self, text: str, height: float, most: int) -> str:
+        """The text as the current font wraps it to the full width, at most `most` lines, the last cut with an
+        ellipsis when more would follow."""
+        pdf = self.pdf
+        text = " ".join(text.split())
+        lines = pdf.multi_cell(0, height, text, dry_run=True, output="LINES")
+        if len(lines) <= most:
+            return text
+        kept = " ".join(lines[:most - 1])
+        rest = text[len(kept):].strip() if text.startswith(kept) else " ".join(lines[most - 1:])
+        return (kept + " " if kept else "") + pdf.fit(rest, pdf.epw)
+
     def ink(self, hex_: str):
         self.pdf.set_text_color(*rgb(hex_))
 
@@ -266,7 +295,12 @@ class _Draw:
         pdf.cell(0, 10, r.app, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
         self.font("Display", "", 15)
-        pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 8, pdf.fit(r.title, pdf.epw), new_x="LMARGIN", new_y="NEXT")
+        if r.subject:
+            self.font("Sans", "B", 11, INK)
+            pdf.multi_cell(0, 5.6, self.capped(r.subject, 5.6, SUBJECT_LINES), new_x="LMARGIN", new_y="NEXT",
+                           align="L")
+            pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
         pdf.ln(6)
@@ -348,11 +382,13 @@ class _Draw:
         pdf, w = self.pdf, self.r.words
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
-        pdf.section_label = f"{n} · {s.title}"
+        pdf.section_label = f"{n} · {s.title}" + (f" · {self.r.product}" if self.r.product else "")
         top = pdf.get_y()
         self.font("Sans", "B", 8.5, SUBTLE)
-        pdf.cell(0, 4.5, f'{w.section_of.format(n=n, total=len(self.r.sections))} · {self.r.app} · {self.r.title}',
-                 new_x="LMARGIN", new_y="NEXT")
+        heading = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {self.r.app} · {self.r.title}'
+        if self.r.product:  # the product follows the result's name, cut to the line (AC26)
+            heading += f" · {self.r.product}"
+        pdf.cell(0, 4.5, pdf.fit(heading, pdf.epw), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(2)
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)

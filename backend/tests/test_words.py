@@ -1,0 +1,223 @@
+"""Spanish everywhere the backend writes (the owner's D4, Dec 17, "Translate later", done Dec 22): every message, the
+settings' labels, notes and units on the page and in the reports, and the flags and warnings a run keeps. English
+comes back unchanged for every message the sweep below finds; a name the person typed (a fabric type, a profile)
+stays as typed."""
+
+import ast
+import csv
+import io
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app import exports, service, words
+from app.auth import Who
+from app.engine.settings import load_seed
+from app.store import Profile, make_sessionmaker, seed_if_empty
+
+from .http_client import call, ok, profile_id
+
+APP = Path(__file__).resolve().parents[1] / "app"
+LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+ADMIN = Who("solo", "Admin", "solo")
+LINE = {"item": "Tee", "size": "M", "color": "Navy", "fabric_type": "Body", "quantity": 4800, "pieces_per_marker": 60,
+        "marker_length_yd": 8.0, "perimeter_in": 72}
+
+
+# ----- every message the backend writes has its Spanish -----------------------------------------------------------
+
+def _sample(node: ast.expr, file: str) -> str:
+    """A message as it reads with plausible values in its holes."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.BinOp):
+        return _sample(node.left, file) + _sample(node.right, file)
+    if isinstance(node, ast.Call):  # ", ".join(the row numbers)
+        return "7, 8"
+    if not isinstance(node, ast.JoinedStr):
+        return ""
+    out = ""
+    for part in node.values:
+        if isinstance(part, ast.Constant):
+            out += part.value
+            continue
+        code = ast.unparse(part.value)
+        if code == "label":
+            out += "quantity" if file == "calc.py" else "Efficiency"
+        elif "['label']" in code or '["label"]' in code:
+            out += "Plotter handling"
+        elif "['name']" in code or code in ("fname", "name", "key") or "sorted(" in code:
+            out += "Body"
+        elif "['unit']" in code:
+            out += "min/marker job"
+        elif code in ("who",):
+            out += "Rows 7, 8"
+        elif code in ("group",):
+            out += "Body · Heather"
+        elif code in ("names",) or "join" in code:
+            out += "7, 8"
+        elif "marker'" in code:
+            out += "M-1"
+        else:
+            out += "7"
+    return out
+
+
+def messages() -> list[tuple[str, str]]:
+    found = []
+    for path in sorted(APP.rglob("*.py")):
+        if path.name == "words.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            name = ast.unparse(node.func)
+            if name not in ("HTTPException", "InputError", "PlanError", "warnings.append", "flags.append"):
+                continue
+            arg = node.args[-1] if name == "HTTPException" else node.args[0]
+            if ast.unparse(arg) == "str(err)":  # an engine message passed on, checked where it is written
+                continue
+            found.append((f"{path.name}:{node.lineno}", _sample(arg, path.name)))
+    return found
+
+
+def test_the_sweep_finds_the_messages():
+    assert len(messages()) > 90
+
+
+@pytest.mark.parametrize(("where", "text"), messages())
+def test_every_message_has_its_spanish(where, text):
+    assert text, where
+    spanish = words.say(text, "es")
+    assert spanish != text, f"{where}: no Spanish for {text!r}"
+    assert words.say(text, "en") == text
+    leftover = re.findall(r"\b(the|is|must|missing|than|and|or|per|Row|Rows|not)\b", spanish)
+    assert not leftover, f"{where}: {spanish!r}"
+
+
+def test_plural_fields_take_plural_verbs():
+    assert words.say("Row 3: pieces per marker must be a whole number", "es") == \
+        "Fila 3: las piezas por trazo deben ser números enteros"
+    assert words.say("Row 3: quantity is missing", "es") == "Fila 3: falta la cantidad"
+
+
+def test_a_name_the_person_typed_stays_as_typed():
+    assert words.say("Body: Maximum plies", "es") == "Body: Máximo de capas"
+    assert words.say("Body · Heather", "es") == "Body · Heather"
+    assert words.say("Not Found", "es") == "Not Found"
+
+
+# ----- the settings' words, the same on the page and in the reports -----------------------------------------------
+
+def test_every_seeded_setting_has_its_spanish_label_and_note():
+    for profile in load_seed()["site_profiles"]:
+        for key, entry in profile["settings"].items():
+            label, note = words.SITE[key]
+            assert label and words.say(entry["label"], "es") == label
+            assert bool(note) == bool(entry["note"]), key
+        for fabric in profile["fabric_types"]:
+            for key, entry in fabric.items():
+                if key == "name":
+                    continue
+                label, note = words.FABRIC[key]
+                assert label and words.say(entry["label"], "es") == label
+                assert bool(note) == bool(entry.get("note")), key
+
+
+def test_the_page_shows_the_same_words_as_the_reports():
+    en = json.loads((LOCALES / "en.json").read_text(encoding="utf-8"))["words"]
+    es = json.loads((LOCALES / "es.json").read_text(encoding="utf-8"))["words"]
+    profile = load_seed()["site_profiles"][0]
+    for key, entry in profile["settings"].items():
+        assert en["site"][key]["label"] == entry["label"]
+        assert en["site"][key].get("note", "") == entry["note"]
+        assert (es["site"][key]["label"], es["site"][key].get("note", "")) == words.SITE[key]
+    for key, entry in profile["fabric_types"][0].items():
+        if key == "name":
+            continue
+        assert en["fabric"][key]["label"] == entry["label"]
+        assert en["fabric"][key].get("note", "") == entry.get("note", "")
+        assert (es["fabric"][key]["label"], es["fabric"][key].get("note", "")) == words.FABRIC[key]
+    slug = {u.replace("/", "_").replace(" ", "_"): u for u in words.UNITS}
+    assert set(en["unit"]) == set(es["unit"]) == set(slug)
+    for key, unit in slug.items():
+        assert en["unit"][key] == unit
+        assert es["unit"][key] == words.UNITS[unit]
+
+
+def test_every_unit_that_is_a_word_has_its_spanish():
+    symbols = {"h", "%", "yd", "in", "$/h", "$/yd", "min/yd", "min/in"}
+    profile = load_seed()["site_profiles"][0]
+    used = {e["unit"] for e in profile["settings"].values()}
+    used |= {e["unit"] for k, e in profile["fabric_types"][0].items() if k != "name"}
+    assert used - symbols <= set(words.UNITS)
+
+
+# ----- through the app ---------------------------------------------------------------------------------------------
+
+def test_errors_come_in_the_language_the_page_asks_for(server):
+    body = {"profile_id": profile_id(server), "lines": [dict(LINE, quantity="many")]}
+    assert call(server, "POST", "/api/preview", body)[2]["detail"] == "Row 1: quantity must be a number"
+    assert call(server, "POST", "/api/preview", body, language="es")[2]["detail"] == \
+        "Fila 1: la cantidad debe ser un número"
+    assert call(server, "POST", "/api/preview?lang=es", body)[2]["detail"] == "Fila 1: la cantidad debe ser un número"
+    status, headers, data = call(server, "GET", "/api/runs/999", language="es")
+    assert (status, data["detail"]) == (404, "No existe ese resultado guardado")
+
+
+def test_a_version_note_reads_in_the_page_language(server):
+    pid = profile_id(server, "Site B")
+    ok(server, "PUT", f"/api/profiles/{pid}/settings", {"settings": {"crew": 3, "support_crew": 2}})
+    notes = [v["note"] for v in ok(server, "GET", f"/api/profiles/{pid}/versions")]
+    assert notes[0] == "Cutting crew; Support crew"
+    status, _, data = call(server, "GET", f"/api/profiles/{pid}/versions", language="es")
+    assert [v["note"] for v in data][:2] == ["Cuadrilla de corte; Cuadrilla de apoyo", "Cargado del archivo inicial"]
+
+
+def test_the_page_view_carries_spanish_labels_flags_and_changes(server):
+    body = {"profile_id": profile_id(server), "lines": [dict(LINE)],
+            "one_run": {"site": {"plotter_handling_min": 4}}}
+    view = ok(server, "POST", "/api/preview?lang=es", body)
+    labels = {r["name"]: r["label"] for r in view["settings_used"] if r["scope"] == "site"}
+    assert labels["support_crew"] == "Cuadrilla de apoyo"
+    assert view["one_run_changes"][0]["label"] == "Manejo del plotter"
+    assert "Manejo del plotter: estimado hasta medirlo (4 min/marker job)" not in view["output"]["flags"]
+    assert any(f.startswith("Manejo del plotter: estimado") for f in view["output"]["flags"])
+    english = ok(server, "POST", "/api/preview", body)
+    assert english["one_run_changes"][0]["label"] == "Plotter handling"
+
+
+def test_the_hand_off_file_stays_in_english_whatever_the_page_language(server):
+    body = {"profile_id": profile_id(server), "lines": [dict(LINE)], "name": "Hand-off"}
+    run = ok(server, "POST", "/api/runs?lang=es", body, status=201)
+    english = ok(server, "GET", f"/api/runs/{run['id']}/export/json?lang=en")
+    spanish = ok(server, "GET", f"/api/runs/{run['id']}/export/json?lang=es")
+    assert english["flags"] and any("estimate until timed" in f for f in english["flags"])
+    assert spanish == english
+
+
+# ----- the reports --------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def db(tmp_path_factory):
+    session = make_sessionmaker(Path(tmp_path_factory.mktemp("words")) / "words.sqlite")()
+    seed_if_empty(session)
+    session.commit()
+    yield session
+    session.close()
+
+
+def test_the_spanish_reports_name_every_setting_in_spanish(db):
+    pid = db.query(Profile).first().id
+    view = words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}), "es")
+    rows = list(csv.reader(io.StringIO(exports.to_csv(view, "es").decode("utf-8-sig"))))
+    settings = {r[0]: r for r in rows if len(r) >= 3}
+    assert settings["Cuadrilla de apoyo"][1:3] == ["1", "personas"]
+    assert settings["Manejo del plotter"][1:3] == ["3", "min/trazo impreso"]
+    assert settings["Body: Máximo de capas"][1] == "32"
+    flags = [r[1] for r in rows if r and r[0] == "Aviso"]
+    assert flags and all("estimate" not in f for f in flags)
+    english = {r[0] for r in rows if r}
+    assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies"}

@@ -54,3 +54,29 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent, as CLAUDE.md asks for review findings: the math keeps a test on the support crew in
     its formulas (`test_xlsx_live.py` sets it to 0 and back), the story names each crew (`flow-story.test.ts`), the
     source reads as the owner's estimate, a saved run marks the value "before this setting", and the checks rerun.
+
+- **2026-12-22 — The hand-off stays English, the product reaches the PDF's heading line, and crew hours come from one figure** (pull request 6)
+  - Produced: the calculator's face: Spanish throughout, the product on every export, and the cutting room's order
+    with a new people section.
+  - Wrong: the JSON hand-off exported from the Spanish page carried its flags in Spanish, though another app reads it
+    in English; the product the spec promised on each PDF section's heading line was missing there; the page's crew
+    hours tile and the reports' people answer each added the two crews' hours on their own, with no guide formula;
+    the Spanish named the relaxation setting two ways; per-piece ticketing time was left out of the conditions it
+    changes; a test used a person's first name.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: the hand-off is exported from the
+    untranslated view (`test_words.py` compares both languages), the heading line carries the product
+    (`test_product.py`), the engine gives one `work_hours` figure that the tile, the reports and a new math line read,
+    with its worked example in the guide (`test_guide.py`), "reposo" everywhere, the ticketing condition added
+    (`test_face.py`), and the checks rerun. Translating messages in the backend in the page's language rather than
+    by keys on the page (D4's option A) is the agent's call: the reports need the same Spanish, and the backend
+    already writes the math in the page's language.
+
+- **2026-12-22 — The crew hours tile's parts add up to its total** (pull request 6)
+  - Produced: the crew hours tile and the reports' people section, each crew's hours rounded on its own.
+  - Wrong: the tile read 6.99 h with its parts at 6.49 + 0.49 = 6.98, so a reader adding them saw a gap.
+  - Caught by: the owner's Mac check.
+  - Decision: "Fix rounding, then merge". The parts are shown so they add up to the total as shown (the part whose
+    rounding moved it furthest the other way takes the missing hundredth), on the page, in the PDF and in the
+    workbook's formulas; no calculated figure changes. Tests: `test_face.py` (report and workbook) and
+    `shown-parts.test.ts` (page), on the same cases.

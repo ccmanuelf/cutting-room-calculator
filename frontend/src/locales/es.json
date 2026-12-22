@@ -202,7 +202,9 @@
       "longMany": "{n} tendidos son más largos que la mesa de {table} yd",
       "cap": "{hours} h más allá del horizonte de {cap} h",
       "capAtLeast": "Al menos {hours} h más allá del horizonte de {cap} h",
-      "why": "Lo marca {by}: {used} h de trabajo contra {avail} h por turno"
+      "why": "Lo marca {by}: {used} h de trabajo contra {avail} h por turno",
+      "product": "Producto: {product}",
+      "noProduct": "La orden no nombra un producto"
     },
     "horizon": {
       "adj": "un horizonte de {n} turno | un horizonte de {n} turnos",
@@ -231,9 +233,7 @@
     },
     "tiles": {
       "fabric": "Tela",
-      "perPiece": "{v} {u} por pieza",
       "groups": "{n} grupo de tela y color | {n} grupos de tela y color",
-      "rolls": "Rollos",
       "shifts": "Turnos",
       "shiftUnit": "turno | turnos",
       "shiftsSub": "{crew} de corte + {support} de apoyo, contra un horizonte de {horizon}",
@@ -241,7 +241,13 @@
       "pcsWk": "piezas por semana",
       "capacitySub": "{plies} capas por semana · {ph} piezas por hora",
       "cost": "Costo por pieza",
-      "costSub": "mano de obra ${labor} + trazo ${marker} = ${total}"
+      "costSub": "mano de obra ${labor} + trazo ${marker} = ${total}",
+      "fabricSub": "{v} {u} por pieza · {rolls} · {groups}",
+      "markers": "Trazos por pedir",
+      "markersSub": "{spreads} · {plies}",
+      "people": "Horas de cuadrilla",
+      "peopleSub": "cuadrilla de corte {crew} h · de apoyo {support} h",
+      "peopleOne": "todo en la cuadrilla de corte, {crew} h"
     },
     "flow": {
       "title": "Cómo se obtuvo la respuesta",
@@ -289,7 +295,7 @@
       "markerOver": "{n} pieza de más ({pct}%), por el trazo; la sobreproducción está apagada | {n} piezas de más ({pct}%), por el trazo; la sobreproducción está apagada"
     },
     "markers": {
-      "title": "Lista de trazos",
+      "title": "Trazos por pedir",
       "lead": "{n} trazo por hacer o imprimir | {n} trazos por hacer o imprimir",
       "number": "Trazo",
       "style": "Estilo",
@@ -301,7 +307,7 @@
       "length": "Largo, {u}"
     },
     "minutes": {
-      "title": "Minutos por actividad",
+      "title": "Personas y minutos",
       "activity": "Actividad",
       "how": "Cómo se cuenta",
       "resource": "Recurso",
@@ -358,6 +364,9 @@
     "order": {
       "title": "Orden",
       "name": "Nombre de la orden",
+      "product": "Producto o estilo",
+      "productHint": "Para qué son los números",
+      "description": "Descripción",
       "line": "Línea {n}",
       "add": "Agregar línea",
       "copy": "Duplicar la línea {n}",
@@ -421,6 +430,8 @@
     },
     "sample": {
       "name": "Orden de muestra",
+      "product": "Sudadera de cuello redondo, estilo S-100",
+      "description": "Producto inventado para la orden de muestra publicada",
       "loaded": "Orden de muestra cargada",
       "undo": "Recuperar mi orden",
       "source": "Basada en un caso de estudio publicado en una revista textil europea y comparada con otros ejemplos publicados."
@@ -448,7 +459,16 @@
       "plies": "{n} capa | {n} capas",
       "rolls": "{n} rollo | {n} rollos"
     },
-    "savedButton": "Guardado"
+    "savedButton": "Guardado",
+    "fabric": {
+      "title": "Tela por entregar",
+      "q": "¿Cuánta tela lleva cada tela y color, y en cuántos rollos?",
+      "group": "Tela y color",
+      "yd": "Tela, {u}",
+      "rolls": "Rollos",
+      "roll": "Rollo, {u}",
+      "total": "Total"
+    }
   },
   "calc": {
     "atLeast": "Al menos",
@@ -503,5 +523,161 @@
     "seed": "como configuración inicial",
     "soloName": "Esta computadora",
     "seedName": "Configuración inicial"
+  },
+  "words": {
+    "site": {
+      "shift_hours": {
+        "label": "Horas por turno"
+      },
+      "plan_year": {
+        "label": "Año del plan",
+        "note": "Fija el máximo legal semanal cuando las horas por semana están en blanco."
+      },
+      "hours_per_week": {
+        "label": "Horas por semana",
+        "note": "En blanco usa el máximo legal del año del plan (México, Ley Federal del Trabajo art. 59): 46 h en 2027, 44 en 2028, 42 en 2029, 40 desde 2030. Puede bajarse a 40 en las áreas que trabajan 5 x 8."
+      },
+      "efficiency_pct": {
+        "label": "Eficiencia",
+        "note": "Se aplica una vez, a las horas disponibles de cuadrilla y de plotter."
+      },
+      "table_length_yd": {
+        "label": "Largo de la mesa",
+        "note": "El tendido más largo que cabe en la mesa."
+      },
+      "tables": {
+        "label": "Mesas",
+        "note": "Las horas de mesa se revisan solo cuando el reposo está encendido."
+      },
+      "crew": {
+        "label": "Cuadrilla de corte",
+        "note": "Tiende, carga los rollos y corta."
+      },
+      "support_crew": {
+        "label": "Cuadrilla de apoyo",
+        "note": "Hace los bultos, los numera, los acomoda y los etiqueta, atiende el plotter y hace los trazos nuevos. Con 0, ese trabajo pasa a la cuadrilla de corte."
+      },
+      "plotters": {
+        "label": "Plotters",
+        "note": "Estimado del propietario: dos plotters por cada seis mesas de 30 yd."
+      },
+      "plotter_min_per_yd": {
+        "label": "Velocidad del plotter",
+        "note": "Tiempo del plotter, no de la cuadrilla."
+      },
+      "plotter_handling_min": {
+        "label": "Manejo del plotter",
+        "note": "Estimado hasta medirlo: elegir el archivo y ponerlo en cola, meter y sacar el papel, llevarlo a la mesa. Se carga a la cuadrilla de apoyo."
+      },
+      "marker_making_min": {
+        "label": "Hechura de trazos (acomodo)",
+        "note": "Apagado hasta que tenga un valor. Cuenta solo en las líneas marcadas como trazo nuevo."
+      },
+      "spread_fixed_min": {
+        "label": "Tendido, parte fija (a)",
+        "note": "Estimado hasta medir un tendido corto y uno largo."
+      },
+      "spread_per_yd_min": {
+        "label": "Tendido, por yarda (b)",
+        "note": "Estimado hasta medir un tendido corto y uno largo."
+      },
+      "roll_loading_min": {
+        "label": "Carga de rollos",
+        "note": "Los rollos se cuentan por grupo de tipo de tela y color."
+      },
+      "cut_min_per_in": {
+        "label": "Corte, por pulgada de perímetro",
+        "note": "Por tendido, igual con 10 que con 40 capas."
+      },
+      "drill_min_per_hole": {
+        "label": "Perforación"
+      },
+      "bundling_min": {
+        "label": "Bultos y clasificación"
+      },
+      "numbering_min": {
+        "label": "Numeración, capa de arriba y de abajo"
+      },
+      "ticket_per_piece_min": {
+        "label": "Etiquetado por pieza",
+        "note": "Estimado hasta medirlo; se suma al tiempo por bulto solo cuando la orden elige etiquetar cada pieza."
+      },
+      "racking_min": {
+        "label": "Acomodo en racks"
+      },
+      "overproduction_pct": {
+        "label": "Tolerancia de sobreproducción",
+        "note": "Valor de la planta; un tipo de tela o un artículo puede llevar el suyo."
+      },
+      "ply_floor": {
+        "label": "Altura de capas mínima preferida",
+        "note": "Una preferencia, no una regla: el modo estimado prefiere tendidos de al menos estas capas, y una orden pequeña baja de ahí."
+      },
+      "rate_spreading": {
+        "label": "Tarifa de tendido y carga de rollos",
+        "note": "Valor público de ejemplo, igual en todo; ponga la tarifa de su planta."
+      },
+      "rate_cutting": {
+        "label": "Tarifa de corte",
+        "note": "Valor público de ejemplo, igual en todo; ponga la tarifa de su planta."
+      },
+      "rate_handling": {
+        "label": "Tarifa de manejo y de manejo del plotter",
+        "note": "Valor público de ejemplo, igual en todo; ponga la tarifa de su planta."
+      },
+      "rate_marker_making": {
+        "label": "Tarifa de hechura de trazos",
+        "note": "Valor público de ejemplo, igual en todo; se usa solo cuando la hechura de trazos está encendida."
+      },
+      "marker_cost_per_yd": {
+        "label": "Papel e impresión de trazos",
+        "note": "Valor público de ejemplo, igual en todo; ponga el costo de su planta."
+      }
+    },
+    "fabric": {
+      "max_plies": {
+        "label": "Máximo de capas",
+        "note": "El tope de capas por tendido de la tela; de 1 hasta 100 o más con tela delgada o una cortadora de cuchilla alta."
+      },
+      "roll_length_yd": {
+        "label": "Largo del rollo"
+      },
+      "width_in": {
+        "label": "Ancho útil"
+      },
+      "end_allowance_in": {
+        "label": "Margen en cada extremo de la capa",
+        "note": "1 in en cada extremo, así que 2 in por capa."
+      },
+      "overproduction_pct": {
+        "label": "Tolerancia de sobreproducción",
+        "note": "En blanco usa el de la planta."
+      },
+      "relaxation_h": {
+        "label": "Tiempo de reposo",
+        "note": "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de mesa."
+      },
+      "splice_allowance": {
+        "label": "Margen de empalme",
+        "note": "Encendido suma los juegos de un trazo en cada unión de rollos, con trazos conocidos; apagado de inicio."
+      }
+    },
+    "unit": {
+      "count": "cantidad",
+      "people": "personas",
+      "plies": "capas",
+      "year": "año",
+      "on_off": "encendido/apagado",
+      "h_spread": "h/tendido",
+      "min_hole": "min/perforación",
+      "min_marker_job": "min/trazo impreso",
+      "min_new_marker": "min/trazo nuevo",
+      "min_piece": "min/pieza",
+      "min_ply": "min/capa",
+      "min_roll": "min/rollo",
+      "min_stack": "min/bulto",
+      "yd_piece": "yd/pieza",
+      "m_piece": "m/pieza"
+    }
   }
 }
