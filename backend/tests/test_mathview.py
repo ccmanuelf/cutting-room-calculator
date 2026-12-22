@@ -32,6 +32,11 @@ CASES = {
                                                yd_per_piece=0.65, perimeter_in=94)], {"ticketing": "piece"}, {}),
     "past the horizon": ([dict(TEE, size="M", quantity=20000, pieces_per_marker=10, marker_length_yd=9)],
                          {"horizon_shifts": 2}, {}),
+    "no support crew": ([dict(TEE, size="M", quantity=4800, pieces_per_marker=60, marker_length_yd=8.0,
+                              perimeter_in=72)], {}, {"site": {"support_crew": 0}}),
+    "support crew sets the pace": ([dict(TEE, size="M", quantity=4800, pieces_per_marker=60, marker_length_yd=8.0,
+                                         perimeter_in=72, panels=6)], {"ticketing": "piece"},
+                                   {"site": {"crew": 4}}),
     "marker making and relaxation": ([dict(TEE, size="M", quantity=900, pieces_per_marker=6, marker_length_yd=7,
                                            new_marker=True)], {},
                                      {"site": {"marker_making_min": 30},
@@ -79,7 +84,11 @@ def test_the_answers_are_the_engine_s_own_figures(db, case):
     assert by_code["shifts"] == pytest.approx(out["capacity"]["shifts"], **exact)
     assert by_code["pieces_week"] == pytest.approx(out["capacity"]["pieces_per_week"], **exact)
     assert by_code["cost_piece"] == pytest.approx(out["cost"]["per_piece"], **exact)
-    assert by_code["crew_min"] == pytest.approx(out["minutes"]["crew"] + out["minutes"]["marker_making"], **exact)
+    assert by_code["crew_min"] == pytest.approx(out["capacity"]["crew_hours"] * 60, **exact)
+    assert by_code["support_min"] == pytest.approx(out["capacity"]["support_hours"] * 60, **exact)
+    assert by_code["sup_shifts"] == pytest.approx(out["capacity"]["shifts_support"], **exact)
+    if not out["capacity"]["support_crew"]:
+        assert by_code["support_min"] == 0 and by_code["sup_shifts"] == 0
 
 
 def test_the_published_sample_reads_as_the_mock_shows_it(db):
@@ -90,7 +99,7 @@ def test_the_published_sample_reads_as_the_mock_shows_it(db):
         "Spreads, marker 1 = round up of (((Marker repeats, line 1) ÷ (Maximum plies, Body)))")
     assert mathview.as_text(spreads["values"]) == "= round up of (((173) ÷ (40))) = 5"
     hours = next(s for s in steps if s["key"] == "hours")
-    assert mathview.as_text(hours["formulas"][-1]["values"]) == "= ((0.546042) × (8)) = 4.37"
+    assert mathview.as_text(hours["formulas"][-1]["values"]) == "= ((0.507417) × (8)) = 4.06"
 
 
 def test_a_mixed_marker_takes_the_larger_of_its_lines_repeats(db):

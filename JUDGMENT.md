@@ -42,3 +42,15 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent, as CLAUDE.md asks for review findings: each fixed with a test that fails on the
     old code (`test_xlsx_live.py` changes an input and holds every sheet to the run with that input, cell by cell;
     `test_mathview.py` holds each formula to the engine's own figure), and the checks rerun.
+
+- **2026-12-22 — The support crew holds at 0 in the workbook, and the story names both crews** (pull request 5)
+  - Produced: the support crew split, with the math view building the support crew's lines only when the run had a
+    support crew, a guide story that gave both crews' minutes as one total, and public text that sourced the support
+    crew's default to a real room.
+  - Wrong: in a workbook from a run with a support crew, a support crew of 0 on the Inputs sheet divided by zero and
+    broke every figure after it; the story's total did not divide into the hours it said it gave; the source line
+    pointed at a real room's staffing; a run saved before the split listed its support crew of 0 as the default.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, as CLAUDE.md asks for review findings: the math keeps a test on the support crew in
+    its formulas (`test_xlsx_live.py` sets it to 0 and back), the story names each crew (`flow-story.test.ts`), the
+    source reads as the owner's estimate, a saved run marks the value "before this setting", and the checks rerun.

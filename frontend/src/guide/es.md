@@ -14,7 +14,7 @@ Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y
 
 ## Lea la respuesta
 
-La respuesta son las horas de corte que toma esta orden con su cuadrilla tal como está. El tamaño de la cuadrilla es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla, los plotters, o las mesas cuando el reposo está encendido.
+La respuesta son las horas de corte que toma esta orden con sus cuadrillas tal como están. El tamaño de las cuadrillas es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla de corte, la cuadrilla de apoyo, los plotters, o las mesas cuando el reposo está encendido.
 
 Las fichas, el flujo, el plan de tendido y la lista de trazos siguen a la respuesta. Los minutos por actividad, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
 
@@ -38,9 +38,10 @@ Capas máximas para esta corrida: 40
 => Largo del tendido, yd, trazo 1: 8.055556
 => Tela, yd, trazo 1: 644.44
 => Rollos, Body · Navy: 5
-=> Minutos de la cuadrilla: 483.9413
-=> Horas de corte: 5.04 h
-=> Piezas por semana: 43800
+=> Minutos de la cuadrilla de corte: 433.9493
+=> Minutos de la cuadrilla de apoyo: 49.992
+=> Horas de corte: 4.52 h
+=> Piezas por semana: 48846
 ```
 
 ## Tallas en un mismo trazo
@@ -92,7 +93,7 @@ Línea 1, Perímetro por pieza: 60
 
 ## Minutos y horas de corte
 
-Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. Los minutos de la cuadrilla suman tendido, carga de rollo, corte, manejo y manejo del plotter. Turnos de cuadrilla = ((minutos de la cuadrilla) ÷ (60)) ÷ ((turno) × (cuadrilla) × (eficiencia)); los turnos de plotter se calculan igual con la impresión. Horas de corte = (el mayor de los dos) × (turno).
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo.
 
 ## Capacidad y costo
 

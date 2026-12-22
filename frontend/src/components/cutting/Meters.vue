@@ -6,8 +6,9 @@ import { useI18n } from 'vue-i18n'
 import { number } from '@/lib/format'
 import { longSpreads } from '@/lib/result'
 
-// Where the shift goes: crew, plotters and tables, each against its hours in the horizon. The one that sets the pace
-// is marked; past the horizon its bar turns amber and a line says how much longer the order takes with the same crew.
+// Where the shift goes: the cutting crew, the support crew (when the site has one), plotters and tables, each against
+// its hours in the horizon. The one that sets the pace is marked; past the horizon its bar turns amber and a line says
+// how much longer the order takes with the same crews.
 const props = defineProps<{ view: Result, partial: boolean }>()
 const { t } = useI18n()
 const c = computed(() => props.view.output.capacity)
@@ -17,6 +18,9 @@ const meters = computed<Meter[]>(() => {
   const x = c.value
   const list: Meter[] = [
     { key: 'crew', name: t('cut.meters.crew', { n: x.crew }, x.crew), used: x.crew_hours, avail: x.crew_hours_per_shift, shifts: x.shifts_crew, pace: x.bottleneck === 'crew' },
+    ...(x.support_crew > 0
+      ? [{ key: 'support', name: t('cut.meters.support', { n: x.support_crew }, x.support_crew), used: x.support_hours, avail: x.support_hours_per_shift, shifts: x.shifts_support, pace: x.bottleneck === 'support' }]
+      : []),
     { key: 'plotters', name: t('cut.meters.plotters', { n: x.plotters }), used: x.plotter_hours, avail: x.plotter_hours_per_shift, shifts: x.shifts_plotter, pace: x.bottleneck === 'plotters' },
   ]
   list.push(x.relaxation_on
@@ -62,7 +66,7 @@ const fill = (m: Meter) => Math.min(100, (m.shifts / horizon.value) * 100)
         <div v-if="!m.off" class="fill" :style="{ transform: `scaleX(${(fill(m) / 100).toFixed(4)})` }" />
       </div>
       <div v-if="m.pace && past > 0" class="fix" data-testid="meter-fix">
-        <span>{{ partial ? t('cut.meters.moreAtLeast', { hours: number(past, 1), crew: c.crew }) : t('cut.meters.more', { hours: number(past, 1), n: extra, crew: c.crew }, extra) }}</span>
+        <span>{{ partial ? t('cut.meters.moreAtLeast', { hours: number(past, 1) }) : t('cut.meters.more', { hours: number(past, 1), n: extra }, extra) }}</span>
       </div>
     </div>
   </section>

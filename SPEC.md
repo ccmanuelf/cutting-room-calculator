@@ -17,6 +17,13 @@ an optional splice allowance), the PowerUser guide with tested worked examples, 
 of 1 to 5 shifts, and the Dec 17 review's fixes. Ratio markers step 2 (a joint solver that picks size ratios) is not
 part of it.
 
+**Dec 22 update (approved by the owner that day, with roll loading kept on the cutting crew):** a support crew apart
+from the cutting crew, from the owner's Dec 20 test of the calculator. The cutting crew spreads, loads rolls and
+cuts; the support crew bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers.
+Cutting hours come from whichever runs out first: the cutting crew, the support crew, the plotters or the tables. A
+support crew of 0 puts all the work on the cutting crew, as before. Minutes and cost do not change; the worked
+example's cutting hours do (AC1, AC23, AC24; `docs/SETTLED.md` 46).
+
 ## Problem
 
 【M】 A production sequence usually treats cutting as one line with one time. In practice cutting is five activities
@@ -130,7 +137,7 @@ $1.00 a yard) that a configurator replaces.
 
 | ID | Criterion (observable) | Verified by |
 |---|---|---|
-| AC1 | The worked example's made-up order gives 644.44 yd, 5 rolls, 483.94 crew min, 5.04 cutting hours (0.63 of an 8-hour shift), 43,800 pieces or 730 plies per week at 46 h (38,087 or 635 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide.py`, `frontend/tests/e2e/calculator.spec.ts` |
+| AC1 | The worked example's made-up order gives 644.44 yd, 5 rolls, 483.94 crew min (433.95 for the cutting crew of 2, 49.99 for the support crew of 1), 4.52 cutting hours (0.565 of an 8-hour shift), 48,846 pieces or 814 plies per week at 46 h (42,475 or 708 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide.py`, `frontend/tests/e2e/calculator.spec.ts` |
 | AC2 | The private check, on a real order kept outside the repo, at a 40 h week as a one-run setting with end allowance and plotter handling at 0, matches every time and cost line to the cent | `scripts/private_check.py`, run against the private folder (never committed) |
 | AC3 | With overproduction off, every line's pieces cut equal its quantity, or the result says no exact plan fits | `test_engine_layplan.py::test_every_line_cuts_exactly_without_overproduction` |
 | AC4 | No spread holds two colors or two fabric types; a line that does not allow grouping gets its own spreads | `test_no_spread_mixes_colors_or_fabric_types`, `test_a_line_that_does_not_allow_grouping_gets_its_own_spreads` |
@@ -151,6 +158,8 @@ $1.00 a yard) that a configurator replaces.
 | AC20 | Run again repeats a run's one-run changes; the horizon takes only 1 to 5 whole shifts; the settings a run used show exactly, never rounded | `test_api.py::test_run_again_keeps_the_one_run_changes`, `::test_the_planning_horizon_takes_only_1_to_5_whole_shifts`, `::test_the_settings_a_run_used_are_exact_not_rounded`, `frontend/tests/unit/units-format.test.ts` |
 | AC21 | The PDF report opens with a cover of one-line answers linked to stand-alone sections (hours and capacity, lay plan and marker list, materials, and cost for PowerUser and Admin) and ends with an appendix of full tables; the XLSX has the same structure with live formulas: every figure in it, the sentences and full tables included, is a formula on its Inputs sheet, so a changed input moves every sheet to what a run with that input shows; only the flags and warnings stay as the run found them | `test_api.py::test_pdf_export_is_the_report`, `::test_xlsx_export_has_the_report_sheets_and_live_math`, `test_report_kit.py`, `test_xlsx_live.py` |
 | AC22 | The minutes by activity (their two totals stay in view), the math and the settings this run used start folded, each behind its own button that opens and closes by mouse or keyboard, reports its state (`aria-expanded`) and names its section; the answer, the tiles, the flow, the lay plan and the marker list stay in view; See the math and the flow's links open what they point to; no number and no export changes; warnings and flags the reader needs stay in view, so the settings' heading counts the values that are estimates, and the settings open by themselves when a setting was changed for this run only, so S4 and AC8's mark shows (【M】 Dec 21). 【C】 A fold lasts while a complete result is shown: an edit that leaves no complete answer folds it again; each saved result opens folded | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
+| AC23 | The cutting crew carries spreading, roll loading and cutting; the support crew carries handling, plotter handling and marker making; cutting hours are set by whichever of the cutting crew, the support crew, the plotters or the tables runs out first, the page, the math and the PDF and XLSX name the one that sets the pace, and the CSV and the hand-off name the two crews; a support crew of 0 gives the worked example's earlier answer, 5.04 h and 43,800 pieces a week | `test_engine_worked_example.py::test_no_support_crew_puts_all_the_work_on_the_cutting_crew`, `::test_the_support_crew_can_set_the_pace`, `test_mathview.py`, `test_xlsx_live.py`, `frontend/tests/unit/plan-answer.test.ts` |
+| AC24 | Settings saved before the support crew get it at its default of 1 person, and the crew reads as the cutting crew; a result saved before it reads it as 0, so its math, its settings used and every export give the numbers it was saved with | `test_api.py::test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation
@@ -160,7 +169,7 @@ Capacity shows in the result's headline, its capacity table, the PDF and the han
 
 | Input | Expected | Tolerance | Source |
 |---|---|---|---|
-| Worked example, made-up order (4,800 pieces, 60 per marker, 8.00 yd, 40 plies max, 72 in perimeter, crew 2, 2 plotters at 80%, flat $12/h and $1/yd) | 80 repeats, 2 spreads, 40 plies; 644.4 yd; 5 rolls; 483.94 crew min; 0.63 day; 43,800 pieces and 730 plies per week at 46 h; 38,087 and 635 at 40 h; $112.79; $0.0235 a piece | exact, at the shown decimals | approved spec, *Time, cost and capacity formulas* |
+| Worked example, made-up order (4,800 pieces, 60 per marker, 8.00 yd, 40 plies max, 72 in perimeter, cutting crew 2, support crew 1, 2 plotters at 80%, flat $12/h and $1/yd) | 80 repeats, 2 spreads, 40 plies; 644.4 yd; 5 rolls; 433.95 cutting crew min and 49.99 support crew min; 0.565 shift; 48,846 pieces and 814 plies per week at 46 h; 42,475 and 708 at 40 h; $112.79; $0.0235 a piece. With support crew 0: 483.94 crew min, 0.63 shift, 43,800 and 730 at 46 h | exact, at the shown decimals | approved spec, *Time, cost and capacity formulas* |
 | 100 pieces at 2 per marker (0.375 yd a piece) | 100 pieces cut in one spread | exact | approved spec, *Lay plan logic* |
 | Lay plan notes, sample 1: 220 pieces at 0.45 yd, 9 yd table, no end allowance | 11 plies × 20 pieces on a 9.0 yd lay, 220 cut | exact | approved spec; inputs worked back from its stated answer |
 | Sample 3, Item 3 alone: 150 pieces at 0.40 yd, 20 yd table, 20 plies max | 15 plies × 10 pieces on 4.0 yd | exact | approved spec; inputs worked back |
@@ -215,7 +224,8 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Efficiency | % | 80 | Configurator | Site setting [1] | applied to available crew and plotter hours |
 | Table length | yd | 12 | Configurator | Site setting [1] | longest lay the table takes |
 | Tables | count | 1 | Configurator | Site setting [1] | table hours are checked only when relaxation is on |
-| Crew (lumped) | people | 2 | Configurator | Site setting [1] | optional split: spreaders, cutters, handlers |
+| Cutting crew | people | 2 | Configurator | Site setting [1] | spreads, loads rolls and cuts (split from the support crew, Dec 22) |
+| Support crew | people | 1 | Configurator | Manuel, 2026-12-20: owner's estimate, one support person beside a cutting crew of two | bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers; 0 puts that work on the cutting crew |
 | Plotters | count | 2 | Configurator | Manuel, 2026-12-15: owner's estimate, two plotters per six 30 yd tables | plotter hours = plotters × shift hours × efficiency |
 | Spreading, cutting, handling rates | $/h | 12 (flat public placeholder) | Configurator only, hidden from everyday users | Manuel, 2026-12-16: the public version uses flat round rates; real rates stay private |  |
 | Marker making rate | $/h | 12 (flat public placeholder) | Configurator only, hidden | Manuel, 2026-12-16: flat round rate | used only when marker making is on |
@@ -324,7 +334,9 @@ T_{load} &= \text{Rolls} \times \text{min/roll} \\
 T_{cut} &= \textstyle\sum_i s_i \, c \times \text{min/in} + \sum_i s_i \, h \times \text{min/hole} \\
 T_{handle} &= \textstyle\sum_i s_i \, k \times (\text{bundle} + \text{number} + \text{rack}) \; [+\, N k \times \text{min/piece if ticketed per piece}] \\
 T_{crew} &= T_{spread} + T_{load} + T_{cut} + T_{handle} + T_{plot\,handle} \\
-H_{table} &= \textstyle\sum_j \big(R_j + \tfrac{T_{spread,j} + T_{load,j} + T_{cut,j}}{60 \times \text{crew}}\big) \quad (\text{only when relaxation is on};\ R_j = \text{relaxation hours of spread } j)
+T_{cutting\,crew} &= T_{spread} + T_{load} + T_{cut} \quad (\text{all of } T_{crew} + T_{nest} \text{ when the support crew is 0}) \\
+T_{support} &= T_{handle} + T_{plot\,handle} + T_{nest} \quad (\text{0 when the support crew is 0}) \\
+H_{table} &= \textstyle\sum_j \big(R_j + \tfrac{T_{spread,j} + T_{load,j} + T_{cut,j}}{60 \times \text{cutting crew}}\big) \quad (\text{only when relaxation is on};\ R_j = \text{relaxation hours of spread } j)
 \end{aligned}
 ```
 
@@ -335,10 +347,11 @@ Cutting and handling are per spread, not per ply: a knife follows the same perim
 \text{Labor cost} &= \tfrac{T_{spread} + T_{load}}{60} r_{spread} + \tfrac{T_{cut}}{60} r_{cut} + \tfrac{T_{handle} + T_{plot\,handle}}{60} r_{handle} + \tfrac{T_{nest}}{60} r_{marker} \\
 \text{Marker cost} &= \textstyle\sum_i M_i \times \text{\$/yd} \\
 \text{Cost per piece} &= (\text{Labor cost} + \text{Marker cost}) / N \\
-\text{Crew hours/day} &= \text{shift hours} \times \text{crew} \times \text{efficiency} \\
+\text{Crew hours/day} &= \text{shift hours} \times \text{cutting crew} \times \text{efficiency} \\
+\text{Support hours/day} &= \text{shift hours} \times \text{support crew} \times \text{efficiency} \\
 \text{Plotter hours/day} &= \text{shift hours} \times \text{plotters} \times \text{efficiency} \\
 \text{Table hours/day} &= \text{shift hours} \times \text{tables} \\
-\text{Days of cutting} &= \max\!\left(\tfrac{T_{crew}/60}{\text{crew hours/day}},\ \tfrac{T_{print}/60}{\text{plotter hours/day}},\ \tfrac{H_{table}}{\text{table hours/day}}\right) \\
+\text{Days of cutting} &= \max\!\left(\tfrac{T_{cutting\,crew}/60}{\text{crew hours/day}},\ \tfrac{T_{support}/60}{\text{support hours/day}},\ \tfrac{T_{print}/60}{\text{plotter hours/day}},\ \tfrac{H_{table}}{\text{table hours/day}}\right) \\
 \text{Crew needed} &= \left\lceil \dfrac{T_{crew}/60}{\text{shift hours} \times \text{horizon days} \times \text{efficiency}} \right\rceil \\
 \text{Working days/week} &= \text{hours per week} / \text{shift hours} \\
 \text{Pieces per week} &= N \times \dfrac{\text{working days/week}}{\text{Days of cutting}} \\
@@ -347,9 +360,11 @@ Cutting and handling are per spread, not per ply: a knife follows the same perim
 \end{aligned}
 ```
 
-N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12-15): its minutes are checked against plotter hours, not added to crew hours, and not labor-costed, because the marker $/yd covers the machine. The people around the plotter are counted in plotter handling, charged to the support crew. Days of cutting is set by whichever of crew, plotters or tables (when relaxation is on) runs out first. Capacity per week and per hour is stated in output units, pieces and plies, for the order’s own mix; hours stay visible as the working detail, and efficiency is the one named reduction, applied once (conventions note, section 4). *(Dec 19 update: the page and the exports show cutting hours = (the larger of the crew, plotter and table shifts) × (shift hours) in place of days of cutting, and no crew needed: the crew is fixed, and past the horizon the result says how many hours and extra shifts the order takes; `docs/SETTLED.md` 36 and 45. Pieces per week = (pieces cut) × ((hours per week) ÷ (shift hours)) ÷ (shifts needed), which gives the same figures as above.)*
+N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12-15): its minutes are checked against plotter hours, not added to crew hours, and not labor-costed, because the marker $/yd covers the machine. The people around the plotter are counted in plotter handling, charged to the support crew. Days of cutting is set by whichever of crew, plotters or tables (when relaxation is on) runs out first. Capacity per week and per hour is stated in output units, pieces and plies, for the order’s own mix; hours stay visible as the working detail, and efficiency is the one named reduction, applied once (conventions note, section 4). *(Dec 19 update: the page and the exports show cutting hours = (the larger of the crew, plotter and table shifts) × (shift hours) in place of days of cutting, and no crew needed: the crew is fixed, and past the horizon the result says how many hours and extra shifts the order takes; `docs/SETTLED.md` 36 and 45. Pieces per week = (pieces cut) × ((hours per week) ÷ (shift hours)) ÷ (shifts needed), which gives the same figures as above.)* *(Dec 22 update: the crew term is two terms, the cutting crew's
+T_cutting crew over its hours per shift and the support crew's T_support over its own; the shifts needed are the
+largest of the cutting crew, support crew, plotter and table shifts; AC23.)*
 
-**Worked example, made-up order** (4,800 pieces, 60 per marker, 8.00 yd marker, 40 plies maximum, 72 in perimeter per piece, one fabric and color group, crew of 2 and 2 plotters at 80%; today’s defaults: 1 in at each end of a ply, 3 min of plotter handling per marker, ticketing per stack, marker making and relaxation off; flat $12/h and $1/yd):
+**Worked example, made-up order** (4,800 pieces, 60 per marker, 8.00 yd marker, 40 plies maximum, 72 in perimeter per piece, one fabric and color group, cutting crew of 2, support crew of 1 (Dec 22) and 2 plotters at 80%; today’s defaults: 1 in at each end of a ply, 3 min of plotter handling per marker, ticketing per stack, marker making and relaxation off; flat $12/h and $1/yd):
 
 | Step | Result |
 |---|---|
@@ -361,10 +376,10 @@ N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12
 | Roll loading | 5 × 8 = 40 min |
 | Cutting | 2 × 60 × 72 × 0.04 = 345.6 min |
 | Handling | 120 stacks × 0.3666 = 43.99 min |
-| Crew time | 483.94 min = 8.07 h |
-| Available per day | crew 8 × 2 × 0.8 = 12.8 h; plotters 8 × 2 × 0.8 = 12.8 h |
-| Days of cutting | 0.63 of one day, set by the crew (plotters 0.04) |
-| Capacity for this mix (2027 plan year, 46 h week) | 4,800 × 5.75 / 0.6301 = 43,800 pieces or 730 plies per week; 952 pieces or 15.9 plies per shift hour. At 40 h (5 × 8): 38,087 pieces or 635 plies per week. |
+| Crew time | 483.94 min = 8.07 h: cutting crew 48.35 + 40 + 345.6 = 433.95 min; support crew 43.99 + 6 = 49.99 min *(Dec 22)* |
+| Available per day | crew 8 × 2 × 0.8 = 12.8 h; plotters 8 × 2 × 0.8 = 12.8 h; support crew 8 × 1 × 0.8 = 6.4 h *(Dec 22)* |
+| Days of cutting | 0.63 of one day, set by the crew (plotters 0.04). *Dec 22: 0.565 of a shift, 4.52 cutting hours, set by the cutting crew (support crew 0.13, plotters 0.04).* |
+| Capacity for this mix (2027 plan year, 46 h week) | 4,800 × 5.75 / 0.6301 = 43,800 pieces or 730 plies per week; 952 pieces or 15.9 plies per shift hour. At 40 h (5 × 8): 38,087 pieces or 635 plies per week. *Dec 22: 4,800 × 5.75 / 0.5650 = 48,846 pieces or 814 plies per week; 1,062 pieces or 17.7 plies per shift hour; at 40 h, 42,475 or 708. A support crew of 0 gives the figures before this note.* |
 | Crew needed, 1-day horizon | 2 *(no longer shown since Dec 19: the crew is fixed)* |
 | Cost per piece (flat $12/h, $1/yd) | 0.0235 (labor 96.79 + marker 16.00 = 112.79 over 4,800) |
 

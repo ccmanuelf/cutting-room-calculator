@@ -29,7 +29,8 @@ const steps = computed(() => [
   { href: '#p-min', icon: IconClockHour4, title: t('cut.flow.minutes'), main: t('cut.flow.crewMin', { n: number(crewMinutes(props.view), 1) }), sub: t('cut.flow.plotterMin', { n: number(o.value.minutes.printing, 1) }) },
   { href: '#answer-label', icon: IconScissors, title: t('cut.flow.hours'), main: ifFit.value ? t('cut.flow.hoursIfFit', { n: number(c.value.cutting_hours, 1) }) : t('cut.flow.hoursN', { n: number(c.value.cutting_hours, 1) }), sub: t('cut.flow.hoursSub', { shifts: shiftsText.value, by: by.value }) },
 ])
-const story = computed(() => t('cut.flow.story', {
+// With a support crew the hours come from each crew's own minutes, so the story names both (review finding, Dec 22).
+const story = computed(() => t(c.value.support_crew > 0 ? 'cut.flow.storySupport' : 'cut.flow.story', {
   pieces: number(o.value.order.quantity, 0),
   lines: count('lines', props.lines),
   spreads: count('spreads', o.value.counts.spreads),
@@ -37,7 +38,8 @@ const story = computed(() => t('cut.flow.story', {
   yd: yd.value,
   u: lu.value,
   rolls: count('rolls', o.value.bom.rolls),
-  crew: number(crewMinutes(props.view), 1),
+  crew: number(c.value.support_crew > 0 ? c.value.crew_hours * 60 : crewMinutes(props.view), 1),
+  support: number(c.value.support_hours * 60, 1),
   plotter: number(o.value.minutes.printing, 1),
   hours: number(c.value.cutting_hours, 1),
   by: by.value,

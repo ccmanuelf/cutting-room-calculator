@@ -36,3 +36,15 @@ describe('the answer past the planning horizon', () => {
     expect(host.querySelector('[data-testid="answer-chip"]')?.textContent).toContain('Fits in')
   })
 })
+
+describe('the crew that sets the pace', () => {
+  it('names the support crew and its own hours when it runs out first', () => {
+    const host = render({ ...base, bottleneck: 'support', support_crew: 1, support_hours: 9.25, support_hours_per_shift: 6.4, cutting_hours: 11.6, past_horizon_hours: 3.6, extra_shifts: 1 })
+    expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the support crew: 9.25 h of work against 6.4 h a shift')
+  })
+
+  it('names the cutting crew with its own hours', () => {
+    const host = render({ ...base, support_crew: 1, support_hours: 1, support_hours_per_shift: 6.4, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 })
+    expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the cutting crew: 12.00 h of work against 12.8 h a shift')
+  })
+})

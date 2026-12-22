@@ -1,5 +1,5 @@
 {
-  "seed_version": 2,
+  "seed_version": 3,
   "note": "Placeholder defaults for a public example. A configurator replaces them with the site's own values.",
   "site_profiles": [
     {
@@ -68,9 +68,19 @@
         "crew": {
           "value": 2,
           "unit": "people",
-          "label": "Crew",
+          "label": "Cutting crew",
           "source": "default",
-          "note": "",
+          "note": "Spreads, loads rolls and cuts.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "support_crew": {
+          "value": 1,
+          "unit": "people",
+          "label": "Support crew",
+          "source": "default",
+          "note": "Bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers. 0 puts that work on the cutting crew.",
           "estimate": false,
           "cost": false,
           "group": "capacity"
@@ -641,9 +651,19 @@
         "crew": {
           "value": 2,
           "unit": "people",
-          "label": "Crew",
+          "label": "Cutting crew",
           "source": "default",
-          "note": "",
+          "note": "Spreads, loads rolls and cuts.",
+          "estimate": false,
+          "cost": false,
+          "group": "capacity"
+        },
+        "support_crew": {
+          "value": 1,
+          "unit": "people",
+          "label": "Support crew",
+          "source": "default",
+          "note": "Bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers. 0 puts that work on the cutting crew.",
           "estimate": false,
           "cost": false,
           "group": "capacity"

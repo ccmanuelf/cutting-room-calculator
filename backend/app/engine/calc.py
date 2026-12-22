@@ -430,6 +430,16 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
     t_cut = sum(r["minutes"]["cutting"] for r in sp_rows)
     t_handle = sum(r["minutes"]["handling"] for r in sp_rows)
     t_crew = t_spread + t_load + t_cut + t_handle + t_plot_handle
+    # The cutting crew spreads, loads rolls and cuts; the support crew bundles, numbers, racks and tickets the stacks,
+    # handles the plotter and makes new markers (the owner, Dec 20 and 22). With no support crew (0) the cutting crew
+    # carries all of it, as before the split.
+    support = float(site.get("support_crew") or 0)
+    t_cutters = t_spread + t_load + t_cut
+    t_support = t_handle + t_plot_handle
+    if support > 0:
+        t_crew_work, t_support_work = t_cutters, t_support + t_nest
+    else:
+        t_crew_work, t_support_work = t_crew + t_nest, 0.0
 
     shift = float(site["shift_hours"])
     eff = float(site["efficiency_pct"]) / 100.0
@@ -446,6 +456,7 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
         warnings.append(f"Hours per week ({hours_week:g}) is above the legal maximum for {plan_year} ({legal:g})")
 
     crew_h_day = shift * crew * eff
+    support_h_day = shift * support * eff
     plotter_h_day = shift * plotters * eff
     table_h_day = shift * tables
     relaxation_on = any(r["relaxation_h"] > 0 for r in sp_rows)
@@ -453,11 +464,13 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
                                        + r["minutes"]["cutting"]) / (60 * crew) for r in sp_rows) if relaxation_on else 0.0
     # A day here is one shift of the site's shift hours. The crew is fixed (the owner's rule, Dec 19): a big order
     # takes longer hours, never more people, so the answer is the cutting hours and how far past the horizon they go.
-    shifts_crew = (t_crew + t_nest) / 60 / crew_h_day
+    shifts_crew = t_crew_work / 60 / crew_h_day
+    shifts_support = t_support_work / 60 / support_h_day if support > 0 else 0.0
     shifts_plotter = t_print / 60 / plotter_h_day
     shifts_table = h_table / table_h_day if relaxation_on else 0.0
-    shifts = max(shifts_crew, shifts_plotter, shifts_table)
-    bottleneck = "crew" if shifts == shifts_crew else ("plotters" if shifts == shifts_plotter else "tables")
+    shifts = max(shifts_crew, shifts_support, shifts_plotter, shifts_table)
+    bottleneck = "crew" if shifts == shifts_crew else "support" if shifts == shifts_support else \
+        ("plotters" if shifts == shifts_plotter else "tables")
     cutting_hours = shifts * shift
     past_horizon = cutting_hours - horizon * shift
     past_horizon = past_horizon if past_horizon > 1e-9 else 0.0  # an order that just fits is not past the horizon
@@ -522,17 +535,21 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
         "minutes": {
             "spreading": t_spread, "roll_loading": t_load, "cutting": t_cut, "handling": t_handle,
             "plotter_handling": t_plot_handle, "crew": t_crew, "printing": t_print, "marker_making": t_nest,
+            "cutting_crew": t_crew_work, "support_crew": t_support_work,
             "crew_and_plotter": t_crew + t_print,
         },
         "counts": {"spreads": len(spreads), "plies": plies_total, "marker_jobs": marker_jobs, "stacks":
                    sum(r["stacks"] for r in sp_rows), "new_markers": new_markers, "pieces": n},
         "capacity": {
             "hours_per_week": hours_week, "plan_year": plan_year, "legal_hours_per_week": legal,
-            "shift_hours": shift, "shifts_per_week": work_shifts, "crew": crew, "plotters": plotters, "tables": tables,
-            "crew_hours_per_shift": crew_h_day, "plotter_hours_per_shift": plotter_h_day,
-            "table_hours_per_shift": table_h_day,
-            "crew_hours": (t_crew + t_nest) / 60, "plotter_hours": t_print / 60, "table_hours": h_table,
-            "shifts_crew": shifts_crew, "shifts_plotter": shifts_plotter, "shifts_table": shifts_table,
+            "shift_hours": shift, "shifts_per_week": work_shifts, "crew": crew, "support_crew": support,
+            "plotters": plotters, "tables": tables,
+            "crew_hours_per_shift": crew_h_day, "support_hours_per_shift": support_h_day,
+            "plotter_hours_per_shift": plotter_h_day, "table_hours_per_shift": table_h_day,
+            "crew_hours": t_crew_work / 60, "support_hours": t_support_work / 60, "plotter_hours": t_print / 60,
+            "table_hours": h_table,
+            "shifts_crew": shifts_crew, "shifts_support": shifts_support, "shifts_plotter": shifts_plotter,
+            "shifts_table": shifts_table,
             "shifts": shifts, "cutting_hours": cutting_hours, "bottleneck": bottleneck,
             "relaxation_on": relaxation_on, "marker_making_on": marker_making_on,
             "pieces_per_week": pieces_week, "plies_per_week": plies_week,

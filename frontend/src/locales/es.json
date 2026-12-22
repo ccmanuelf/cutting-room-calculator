@@ -105,7 +105,8 @@
     "default": "Predeterminado",
     "estimated": "Estimado",
     "mapped": "Máximo legal",
-    "entered": "Capturado"
+    "entered": "Capturado",
+    "earlier": "Antes de este ajuste"
   },
   "accounts": {
     "mode": "Quién usa esta calculadora",
@@ -192,7 +193,7 @@
       "shifts": "{shifts} turnos de {shift} horas",
       "fits": "Cabe en {horizon}",
       "over": "Rebasa {horizon}: {more}",
-      "more": "{hours} h más, cerca de {n} turno más con la misma cuadrilla | {hours} h más, cerca de {n} turnos más con la misma cuadrilla",
+      "more": "{hours} h más, cerca de {n} turno más con las mismas cuadrillas | {hours} h más, cerca de {n} turnos más con las mismas cuadrillas",
       "moreAtLeast": "al menos {hours} h más",
       "partial": "{lines} sin contar todavía",
       "lineNotCounted": "Línea {n}",
@@ -208,14 +209,16 @@
       "count": "{n} turno | {n} turnos"
     },
     "pace": {
-      "crew": "la cuadrilla",
+      "crew": "la cuadrilla de corte",
+      "support": "la cuadrilla de apoyo",
       "plotters": "los plotters",
       "tables": "las mesas de corte"
     },
     "meters": {
       "title": "En qué se va el turno",
       "titleIfFit": "En qué se va el turno, si los tendidos largos caben",
-      "crew": "Cuadrilla · {n} persona | Cuadrilla · {n} personas",
+      "crew": "Cuadrilla de corte · {n} persona | Cuadrilla de corte · {n} personas",
+      "support": "Cuadrilla de apoyo · {n} persona | Cuadrilla de apoyo · {n} personas",
       "plotters": "Plotters · {n}",
       "tables": "Mesas de corte · {n}",
       "tablesOff": "El reposo está apagado, así que las mesas no se cuentan",
@@ -223,8 +226,8 @@
       "valueOne": "{used} de {avail} h en un turno · {hours} h",
       "valueMany": "{used} de {avail} h en {n} turnos · {hours} h",
       "aria": "{name}: {pct}% de {horizon} turnos",
-      "more": "{hours} h más, cerca de {n} turno más con {crew} personas | {hours} h más, cerca de {n} turnos más con {crew} personas",
-      "moreAtLeast": "Al menos {hours} h más con {crew} personas"
+      "more": "{hours} h más, cerca de {n} turno más con las mismas cuadrillas | {hours} h más, cerca de {n} turnos más con las mismas cuadrillas",
+      "moreAtLeast": "Al menos {hours} h más con las mismas cuadrillas"
     },
     "tiles": {
       "fabric": "Tela",
@@ -233,7 +236,7 @@
       "rolls": "Rollos",
       "shifts": "Turnos",
       "shiftUnit": "turno | turnos",
-      "shiftsSub": "cuadrilla de {crew}, contra un horizonte de {horizon}",
+      "shiftsSub": "{crew} de corte + {support} de apoyo, contra un horizonte de {horizon}",
       "capacity": "Capacidad, esta mezcla",
       "pcsWk": "piezas por semana",
       "capacitySub": "{plies} capas por semana · {ph} piezas por hora",
@@ -253,13 +256,14 @@
       "spreads": "{spreads} · {plies}",
       "layplanSub": "{yd} {u} de tela · {rolls} · {cut} piezas cortadas",
       "minutes": "Minutos",
-      "crewMin": "{n} min de cuadrilla",
+      "crewMin": "{n} min de las cuadrillas",
       "plotterMin": "{n} min en los plotters",
       "hours": "Horas de corte",
       "hoursN": "{n} h",
       "hoursIfFit": "{n} h, si los tendidos largos caben",
       "hoursSub": "{shifts} · lo marca {by}",
-      "story": "{pieces} piezas en {lines} dan {spreads} y {plies}, con {yd} {u} de tela en {rolls}. Son {crew} minutos de cuadrilla y {plotter} minutos de plotter, así que {hours} horas de corte; lo marca {by}."
+      "story": "{pieces} piezas en {lines} dan {spreads} y {plies}, con {yd} {u} de tela en {rolls}. Son {crew} minutos de cuadrilla y {plotter} minutos de plotter, así que {hours} horas de corte; lo marca {by}.",
+      "storySupport": "{pieces} piezas en {lines} dan {spreads} y {plies}, con {yd} {u} de tela en {rolls}. Son {crew} minutos de la cuadrilla de corte, {support} minutos de la cuadrilla de apoyo y {plotter} minutos de plotter, así que {hours} horas de corte; lo marca {by}."
     },
     "lay": {
       "title": "Plan de tendido",
@@ -303,14 +307,15 @@
       "resource": "Recurso",
       "minutes": "Minutos",
       "cost": "Costo",
-      "crew": "Cuadrilla",
+      "crew": "Cuadrilla de corte",
+      "support": "Cuadrilla de apoyo",
       "plotter": "Plotter",
-      "crewKey": "Tiempo de la cuadrilla",
+      "crewKey": "Tiempo de las cuadrillas",
       "plotterKey": "Tiempo de máquina del plotter (un recurso aparte)",
-      "crewTotal": "Total de la cuadrilla",
+      "crewTotal": "Total de las cuadrillas",
       "pickHint": "Elija una barra o una fila para enlazarlas.",
       "inPaper": "El papel de trazo se cuenta con la tela",
-      "sum": "{crew} minutos de cuadrilla y {plotter} minutos de plotter"
+      "sum": "{crew} minutos de las cuadrillas y {plotter} minutos de plotter"
     },
     "act": {
       "spreading": "Tendido",
@@ -326,7 +331,7 @@
       "roll_loading": "por rollo usado",
       "cutting": "por pulgada de perímetro cortado, más cada perforación",
       "handling": "por bulto, más por pieza al etiquetar cada pieza",
-      "plotter_handling": "por trazo impreso, a cargo del personal de apoyo",
+      "plotter_handling": "por trazo impreso",
       "printing": "por yarda de trazo, en los plotters",
       "marker_making": "por trazo nuevo a acomodar"
     },
