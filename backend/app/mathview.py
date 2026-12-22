@@ -62,6 +62,9 @@ def div(a, b): return _group("÷", (a, b))
 def round_up(t): return Term("fn", op="roundUp", terms=[_leaf(t)])
 def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
 def total(*t): return t[0] if len(t) == 1 else add(*t)
+def if_above_0(cond, then, other):
+    """`then` when `cond` is above 0, else `other`: the support crew's work goes to the cutting crew at 0."""
+    return Term("fn", op="ifAbove0", terms=[_leaf(cond), _leaf(then), _leaf(other)])
 
 
 def half_up(value: float, decimals: int) -> Decimal:
@@ -88,6 +91,8 @@ def show_number(value: float, decimals: int | None = None) -> str:
 def evaluate(term: Term) -> float:
     if term.kind == "q":
         return term.q.value  # whole: a number is rounded only where it is shown
+    if term.op == "ifAbove0":  # only the branch taken is worked out, as a spreadsheet's IF does
+        return evaluate(term.terms[1] if evaluate(term.terms[0]) > 0 else term.terms[2])
     values = [evaluate(t) for t in term.terms]
     if term.kind == "fn":
         if term.op == "roundUp":
@@ -109,8 +114,9 @@ def evaluate(term: Term) -> float:
 
 
 FN_WORDS = {
-    "en": {"roundUp": "round up of", "larger": "larger of"},
-    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de"},
+    "en": {"roundUp": "round up of", "larger": "larger of", "ifAbove0": ("if ", " is above 0, ", ", else ")},
+    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de",
+           "ifAbove0": ("si ", " es mayor que 0, ", ", si no ")},
 }
 
 
@@ -121,6 +127,10 @@ def _render(term: Term, lang: str, numbers: bool) -> list[dict]:
                 {"type": "number", "text": show_number(q.value, q.decimals)} if numbers else {"type": "name", "text": q.label},
                 {"type": "text", "text": ")"}]
     inner = [_render(t, lang, numbers) for t in term.terms]
+    if term.op == "ifAbove0":
+        first, mid, last = FN_WORDS[lang]["ifAbove0"]
+        return [{"type": "text", "text": "(" + first}, *inner[0], {"type": "text", "text": mid}, *inner[1],
+                {"type": "text", "text": last}, *inner[2], {"type": "text", "text": ")"}]
     joiner = {"type": "text", "text": f" {term.op} " if term.kind == "group" else ", "}
     parts: list[dict] = [{"type": "text", "text": f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "("}]
     for i, p in enumerate(inner):
@@ -154,6 +164,8 @@ def excel(term: Term, names: dict[str, str]) -> str:
     if term.kind == "fn":
         if term.op == "roundUp":
             return f"ROUNDUP(ROUND({inner[0]},9),0)"
+        if term.op == "ifAbove0":
+            return f"IF({inner[0]}>0,{inner[1]},{inner[2]})"
         return f"MAX({','.join(inner)})"
     return "(" + XL_OPS[term.op].join(inner) + ")"
 
@@ -172,6 +184,10 @@ def _xl_number(q: Q, names: dict[str, str]) -> str:
 def _xl_render(term: Term, lang: str, names: dict[str, str]) -> list[str]:
     if term.kind == "q":
         return [_xl_text("("), _xl_number(term.q, names), _xl_text(")")]
+    if term.op == "ifAbove0":
+        first, mid, last = FN_WORDS[lang]["ifAbove0"]
+        a, b, c = (_xl_render(t, lang, names) for t in term.terms)
+        return [_xl_text("(" + first), *a, _xl_text(mid), *b, _xl_text(last), *c, _xl_text(")")]
     joiner = _xl_text(f" {term.op} " if term.kind == "group" else ", ")
     out = [_xl_text(f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "(")]
     for i, t in enumerate(term.terms):
@@ -302,6 +318,7 @@ N = {
     "plotters": ("Plotters", "Plotters"),
     "tables": ("Tables", "Mesas"),
     "sixty": ("60 min per h", "60 min por h"),
+    "zero": ("0", "0"),
     "crew_h_shift": ("Cutting crew hours per shift", "Horas de la cuadrilla de corte por turno"),
     "crew_shifts": ("Cutting crew shifts", "Turnos de la cuadrilla de corte"),
     "sup_h_shift": ("Support crew hours per shift", "Horas de la cuadrilla de apoyo por turno"),
@@ -594,16 +611,15 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         min_f.append(nest)
     nested = [nest.result] if nest else []
     # The cutting crew spreads, loads rolls and cuts; the support crew does the rest. With no support crew (and in
-    # a run saved before it existed) the cutting crew carries it all.
-    support_on = site("support_crew") > 0
-    if support_on:
-        crew_min = b.f("crew_min", add(t_spread, load.result, t_cut), DM, m_out["cutting_crew"])
-        support_min = b.f("support_min", add(t_handle, t_ph, *nested), DM, m_out["support_crew"])
-        min_f += [load, crew_min, support_min]
-    else:
-        crew_min = b.f("crew_min", add(t_spread, load.result, t_cut, t_handle, t_ph, *nested), DM,
-                       m_out["crew"] + m_out["marker_making"])
-        min_f += [load, crew_min]
+    # a run saved before it existed) the cutting crew carries it all. The test on the support crew stays in the
+    # formulas, so a workbook whose support crew is changed to 0, or from 0, still gives what a run would.
+    support = b.q("support", site("support_crew"), 0, src="setting:site:support_crew")
+    zero = C("zero", 0)
+    rest = add(t_handle, t_ph, *nested)
+    crew_min = b.f("crew_min", add(t_spread, load.result, t_cut, if_above_0(support, zero, rest)), DM,
+                   m_out["cutting_crew"])
+    support_min = b.f("support_min", if_above_0(support, rest, zero), DM, m_out["support_crew"])
+    min_f += [load, crew_min, support_min]
 
     # Cutting hours.
     shift = b.q("shift", site("shift_hours"), src="setting:site:shift_hours")
@@ -614,16 +630,11 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     phs = b.f("plot_h_shift", mul(shift, b.q("plotters", site("plotters"), 0, src="setting:site:plotters"), eff),
               DM, cap["plotter_hours_per_shift"])
     ps = b.f("plot_shifts", div(div(t_print, SIXTY), phs.result), DS, cap["shifts_plotter"])
-    hours_f = [chs, cs]
-    parts = [cs.result]
-    if support_on:
-        shs = b.f("sup_h_shift", mul(shift, b.q("support", site("support_crew"), 0, src="setting:site:support_crew"),
-                                     eff), DM, cap["support_hours_per_shift"])
-        ss = b.f("sup_shifts", div(div(support_min.result, SIXTY), shs.result), DS, cap["shifts_support"])
-        hours_f += [shs, ss]
-        parts.append(ss.result)
-    hours_f += [phs, ps]
-    parts.append(ps.result)
+    shs = b.f("sup_h_shift", mul(shift, support, eff), DM, cap["support_hours_per_shift"])
+    ss = b.f("sup_shifts", if_above_0(support, div(div(support_min.result, SIXTY), shs.result), zero), DS,
+             cap["shifts_support"])
+    hours_f = [chs, cs, shs, ss, phs, ps]
+    parts = [cs.result, ss.result, ps.result]
     if cap["relaxation_on"]:
         ths = b.f("table_h_shift", mul(shift, b.q("tables", site("tables"), 0, src="setting:site:tables")), DM,
                   cap["table_hours_per_shift"])

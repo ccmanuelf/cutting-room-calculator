@@ -126,7 +126,7 @@ W = {
         "condition": "Condition",
         "src_input": "order line", "src_choice": "run choice", "src_plan": "lay plan", "src_setting": "setting",
         "src_default": "default", "src_estimated": "estimated", "src_mapped": "legal maximum",
-        "src_entered": "entered", "src_sample": "sample's own setting",
+        "src_entered": "entered", "src_sample": "sample's own setting", "src_earlier": "before this setting",
     },
     "es": {
         "app": "Calculadora de sala de corte", "by": "Por Manuel Campos", "page": "Página {n}",
@@ -218,6 +218,7 @@ W = {
         "src_input": "línea de la orden", "src_choice": "opción de la corrida", "src_plan": "plan de tendidos",
         "src_setting": "ajuste", "src_default": "predeterminado", "src_estimated": "estimado",
         "src_mapped": "máximo legal", "src_entered": "capturado", "src_sample": "ajuste propio del ejemplo",
+        "src_earlier": "antes de este ajuste",
     },
 }
 
@@ -611,9 +612,9 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     tested = all(refs.has(x) for x in ("shifts", "crew_shifts", "plot_shifts"))
     rest = Cond("(shifts)=(plot_shifts)" if tested else None, c["bottleneck"] == "plotters", bys["plotters"],
                 bys["tables"])
-    if c["support_crew"]:
-        rest = Cond("(shifts)=(sup_shifts)" if tested and refs.has("sup_shifts") else None,
-                    c["bottleneck"] == "support", bys["support"], rest)
+    # Tested in the workbook even with no support crew, so a support crew entered there later can set the pace.
+    rest = Cond("(shifts)=(sup_shifts)" if tested and refs.has("sup_shifts") else None,
+                c["bottleneck"] == "support", bys["support"], rest)
     by = Cond("(shifts)=(crew_shifts)" if tested else None, c["bottleneck"] == "crew", bys["crew"], rest)
     shifts = refs.code(c["shifts"], "shifts", 2)
     week_row = st[("site", "hours_per_week")]

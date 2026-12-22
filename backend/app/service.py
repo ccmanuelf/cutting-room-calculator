@@ -63,9 +63,10 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
             out[name] = {**settings[name], "label": entry["label"], "note": entry.get("note", "")}
         else:
             out[name] = copy.deepcopy(entry)
-            if name == "support_crew" and saved_output is not None \
-                    and "support_crew" not in saved_output.get("capacity", {}):
-                out[name]["value"] = 0
+            if name == "support_crew" and saved_output is not None:
+                # The value the run was worked out with: its own, or 0 for a run from before the support crew.
+                out[name]["value"] = saved_output.get("capacity", {}).get("support_crew", 0)
+                out[name]["source"] = "earlier"
     out.update({k: v for k, v in settings.items() if k not in out})
     data["settings"] = out
     return data

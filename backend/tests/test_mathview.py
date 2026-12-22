@@ -85,11 +85,10 @@ def test_the_answers_are_the_engine_s_own_figures(db, case):
     assert by_code["pieces_week"] == pytest.approx(out["capacity"]["pieces_per_week"], **exact)
     assert by_code["cost_piece"] == pytest.approx(out["cost"]["per_piece"], **exact)
     assert by_code["crew_min"] == pytest.approx(out["capacity"]["crew_hours"] * 60, **exact)
-    if out["capacity"]["support_crew"]:
-        assert by_code["support_min"] == pytest.approx(out["capacity"]["support_hours"] * 60, **exact)
-        assert by_code["sup_shifts"] == pytest.approx(out["capacity"]["shifts_support"], **exact)
-    else:
-        assert "support_min" not in by_code and "sup_shifts" not in by_code
+    assert by_code["support_min"] == pytest.approx(out["capacity"]["support_hours"] * 60, **exact)
+    assert by_code["sup_shifts"] == pytest.approx(out["capacity"]["shifts_support"], **exact)
+    if not out["capacity"]["support_crew"]:
+        assert by_code["support_min"] == 0 and by_code["sup_shifts"] == 0
 
 
 def test_the_published_sample_reads_as_the_mock_shows_it(db):

@@ -360,11 +360,15 @@ def test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_
     assert used[("site", "support_crew")] == 0
     hours = next(f for s in kept["math"] if s["key"] == "hours" for f in s["formulas"] if f["code"] == "hours")
     assert hours["value"] == pytest.approx(first["output"]["capacity"]["cutting_hours"])
-    assert not any(f["code"] == "sup_shifts" for s in kept["math"] for f in s["formulas"])
+    assert next(f for s in kept["math"] for f in s["formulas"] if f["code"] == "sup_shifts")["value"] == 0
+    assert next(s for s in kept["settings_used"] if s["name"] == "support_crew")["source"] == "earlier"
     assert kept["output"]["capacity"]["support_crew"] == 0
     for kind in ("pdf", "xlsx", "csv", "json"):
         code, _, raw = call(server, "GET", f"/api/runs/{old_id}/export/{kind}")
         assert code == 200, kind
+        if kind == "csv":
+            saved_week = str(round(first["output"]["capacity"]["pieces_per_week"]))
+            assert ["Pieces a week", saved_week, ""] in list(csv.reader(io.StringIO(raw.decode())))
     handoff = call(server, "GET", f"/api/runs/{old_id}/export/json")[2]
     assert {line["resource"] for line in handoff["work_lines"]} == {"Plotter", "Cutting crew"}
 

@@ -18,7 +18,7 @@ of 1 to 5 shifts, and the Dec 17 review's fixes. Ratio markers step 2 (a joint s
 part of it.
 
 **Dec 22 update (approved by the owner that day, with roll loading kept on the cutting crew):** a support crew apart
-from the cutting crew, from the Dec 20 test against a floor's own figures. The cutting crew spreads, loads rolls and
+from the cutting crew, from the owner's Dec 20 test of the calculator. The cutting crew spreads, loads rolls and
 cuts; the support crew bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers.
 Cutting hours come from whichever runs out first: the cutting crew, the support crew, the plotters or the tables. A
 support crew of 0 puts all the work on the cutting crew, as before. Minutes and cost do not change; the worked
@@ -158,7 +158,7 @@ $1.00 a yard) that a configurator replaces.
 | AC20 | Run again repeats a run's one-run changes; the horizon takes only 1 to 5 whole shifts; the settings a run used show exactly, never rounded | `test_api.py::test_run_again_keeps_the_one_run_changes`, `::test_the_planning_horizon_takes_only_1_to_5_whole_shifts`, `::test_the_settings_a_run_used_are_exact_not_rounded`, `frontend/tests/unit/units-format.test.ts` |
 | AC21 | The PDF report opens with a cover of one-line answers linked to stand-alone sections (hours and capacity, lay plan and marker list, materials, and cost for PowerUser and Admin) and ends with an appendix of full tables; the XLSX has the same structure with live formulas: every figure in it, the sentences and full tables included, is a formula on its Inputs sheet, so a changed input moves every sheet to what a run with that input shows; only the flags and warnings stay as the run found them | `test_api.py::test_pdf_export_is_the_report`, `::test_xlsx_export_has_the_report_sheets_and_live_math`, `test_report_kit.py`, `test_xlsx_live.py` |
 | AC22 | The minutes by activity (their two totals stay in view), the math and the settings this run used start folded, each behind its own button that opens and closes by mouse or keyboard, reports its state (`aria-expanded`) and names its section; the answer, the tiles, the flow, the lay plan and the marker list stay in view; See the math and the flow's links open what they point to; no number and no export changes; warnings and flags the reader needs stay in view, so the settings' heading counts the values that are estimates, and the settings open by themselves when a setting was changed for this run only, so S4 and AC8's mark shows (【M】 Dec 21). 【C】 A fold lasts while a complete result is shown: an edit that leaves no complete answer folds it again; each saved result opens folded | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
-| AC23 | The cutting crew carries spreading, roll loading and cutting; the support crew carries handling, plotter handling and marker making; cutting hours are set by whichever of the cutting crew, the support crew, the plotters or the tables runs out first, and the page, the math, the exports and the hand-off name it; a support crew of 0 gives the worked example's earlier answer, 5.04 h and 43,800 pieces a week | `test_engine_worked_example.py::test_no_support_crew_puts_all_the_work_on_the_cutting_crew`, `::test_the_support_crew_can_set_the_pace`, `test_mathview.py`, `test_xlsx_live.py`, `frontend/tests/unit/plan-answer.test.ts` |
+| AC23 | The cutting crew carries spreading, roll loading and cutting; the support crew carries handling, plotter handling and marker making; cutting hours are set by whichever of the cutting crew, the support crew, the plotters or the tables runs out first, the page, the math and the PDF and XLSX name the one that sets the pace, and the CSV and the hand-off name the two crews; a support crew of 0 gives the worked example's earlier answer, 5.04 h and 43,800 pieces a week | `test_engine_worked_example.py::test_no_support_crew_puts_all_the_work_on_the_cutting_crew`, `::test_the_support_crew_can_set_the_pace`, `test_mathview.py`, `test_xlsx_live.py`, `frontend/tests/unit/plan-answer.test.ts` |
 | AC24 | Settings saved before the support crew get it at its default of 1 person, and the crew reads as the cutting crew; a result saved before it reads it as 0, so its math, its settings used and every export give the numbers it was saved with | `test_api.py::test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
@@ -225,7 +225,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Table length | yd | 12 | Configurator | Site setting [1] | longest lay the table takes |
 | Tables | count | 1 | Configurator | Site setting [1] | table hours are checked only when relaxation is on |
 | Cutting crew | people | 2 | Configurator | Site setting [1] | spreads, loads rolls and cuts (split from the support crew, Dec 22) |
-| Support crew | people | 1 | Configurator | The owner's floor description, 2026-12-20: two cutting operators and one support person for printing, bundling and marker prep | bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers; 0 puts that work on the cutting crew |
+| Support crew | people | 1 | Configurator | Manuel, 2026-12-20: owner's estimate, one support person beside a cutting crew of two | bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers; 0 puts that work on the cutting crew |
 | Plotters | count | 2 | Configurator | Manuel, 2026-12-15: owner's estimate, two plotters per six 30 yd tables | plotter hours = plotters × shift hours × efficiency |
 | Spreading, cutting, handling rates | $/h | 12 (flat public placeholder) | Configurator only, hidden from everyday users | Manuel, 2026-12-16: the public version uses flat round rates; real rates stay private |  |
 | Marker making rate | $/h | 12 (flat public placeholder) | Configurator only, hidden | Manuel, 2026-12-16: flat round rate | used only when marker making is on |
@@ -336,7 +336,7 @@ T_{handle} &= \textstyle\sum_i s_i \, k \times (\text{bundle} + \text{number} + 
 T_{crew} &= T_{spread} + T_{load} + T_{cut} + T_{handle} + T_{plot\,handle} \\
 T_{cutting\,crew} &= T_{spread} + T_{load} + T_{cut} \quad (\text{all of } T_{crew} + T_{nest} \text{ when the support crew is 0}) \\
 T_{support} &= T_{handle} + T_{plot\,handle} + T_{nest} \quad (\text{0 when the support crew is 0}) \\
-H_{table} &= \textstyle\sum_j \big(R_j + \tfrac{T_{spread,j} + T_{load,j} + T_{cut,j}}{60 \times \text{crew}}\big) \quad (\text{only when relaxation is on};\ R_j = \text{relaxation hours of spread } j)
+H_{table} &= \textstyle\sum_j \big(R_j + \tfrac{T_{spread,j} + T_{load,j} + T_{cut,j}}{60 \times \text{cutting crew}}\big) \quad (\text{only when relaxation is on};\ R_j = \text{relaxation hours of spread } j)
 \end{aligned}
 ```
 
@@ -351,7 +351,7 @@ Cutting and handling are per spread, not per ply: a knife follows the same perim
 \text{Support hours/day} &= \text{shift hours} \times \text{support crew} \times \text{efficiency} \\
 \text{Plotter hours/day} &= \text{shift hours} \times \text{plotters} \times \text{efficiency} \\
 \text{Table hours/day} &= \text{shift hours} \times \text{tables} \\
-\text{Days of cutting} &= \max\!\left(\tfrac{T_{crew}/60}{\text{crew hours/day}},\ \tfrac{T_{print}/60}{\text{plotter hours/day}},\ \tfrac{H_{table}}{\text{table hours/day}}\right) \\
+\text{Days of cutting} &= \max\!\left(\tfrac{T_{cutting\,crew}/60}{\text{crew hours/day}},\ \tfrac{T_{support}/60}{\text{support hours/day}},\ \tfrac{T_{print}/60}{\text{plotter hours/day}},\ \tfrac{H_{table}}{\text{table hours/day}}\right) \\
 \text{Crew needed} &= \left\lceil \dfrac{T_{crew}/60}{\text{shift hours} \times \text{horizon days} \times \text{efficiency}} \right\rceil \\
 \text{Working days/week} &= \text{hours per week} / \text{shift hours} \\
 \text{Pieces per week} &= N \times \dfrac{\text{working days/week}}{\text{Days of cutting}} \\
@@ -364,7 +364,7 @@ N is pieces cut. Printing runs on the plotter, its own resource (decided 2026-12
 T_cutting crew over its hours per shift and the support crew's T_support over its own; the shifts needed are the
 largest of the cutting crew, support crew, plotter and table shifts; AC23.)*
 
-**Worked example, made-up order** (4,800 pieces, 60 per marker, 8.00 yd marker, 40 plies maximum, 72 in perimeter per piece, one fabric and color group, crew of 2 and 2 plotters at 80%; today’s defaults: 1 in at each end of a ply, 3 min of plotter handling per marker, ticketing per stack, marker making and relaxation off; flat $12/h and $1/yd):
+**Worked example, made-up order** (4,800 pieces, 60 per marker, 8.00 yd marker, 40 plies maximum, 72 in perimeter per piece, one fabric and color group, cutting crew of 2, support crew of 1 (Dec 22) and 2 plotters at 80%; today’s defaults: 1 in at each end of a ply, 3 min of plotter handling per marker, ticketing per stack, marker making and relaxation off; flat $12/h and $1/yd):
 
 | Step | Result |
 |---|---|

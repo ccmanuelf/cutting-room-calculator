@@ -101,6 +101,6 @@ owner's settled list, updated Dec 19, 2026.
 46. A support crew apart from the cutting crew, default 1 person (Dec 22). The cutting crew spreads, loads rolls and
     cuts; the support crew bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers.
     Cutting hours come from whichever of the two crews, the plotters or the tables runs out first; a support crew of 0
-    puts all the work on the cutting crew. Why: a floor's own figures (Dec 20) had two cutting operators and one
-    support person, and a single crew pool either charged the support work to the cutters or, with the support person
-    added, made the answer too short. Roll loading stays with the cutting crew, who load each roll at the table.
+    puts all the work on the cutting crew. Why: in the owner's Dec 20 test, a room with two cutters and one support
+    person either had the support work charged to the cutters or, with the support person added to the crew, got an
+    answer that was too short. Roll loading stays with the cutting crew, who load each roll at the table.

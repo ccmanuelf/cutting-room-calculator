@@ -85,6 +85,7 @@ def test_no_support_crew_puts_all_the_work_on_the_cutting_crew():
     assert round(c["shifts"], 4) == 0.6301
     assert round(c["cutting_hours"], 2) == 5.04
     assert round(c["pieces_per_week"]) == 43800
+    assert round(c["plies_per_week"]) == 730
 
 
 def test_the_support_crew_can_set_the_pace():

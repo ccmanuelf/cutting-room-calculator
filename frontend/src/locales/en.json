@@ -105,7 +105,8 @@
     "default": "Default",
     "estimated": "Estimated",
     "mapped": "Legal maximum",
-    "entered": "Entered"
+    "entered": "Entered",
+    "earlier": "Before this setting"
   },
   "accounts": {
     "mode": "Who uses this calculator",
@@ -261,7 +262,8 @@
       "hoursN": "{n} h",
       "hoursIfFit": "{n} h, if the long lays fit",
       "hoursSub": "{shifts} · set by the {by}",
-      "story": "{pieces} pieces on {lines} make {spreads} and {plies}, using {yd} {u} of fabric on {rolls}. That is {crew} crew minutes and {plotter} plotter minutes, so {hours} cutting hours, set by the {by}."
+      "story": "{pieces} pieces on {lines} make {spreads} and {plies}, using {yd} {u} of fabric on {rolls}. That is {crew} crew minutes and {plotter} plotter minutes, so {hours} cutting hours, set by the {by}.",
+      "storySupport": "{pieces} pieces on {lines} make {spreads} and {plies}, using {yd} {u} of fabric on {rolls}. That is {crew} cutting crew minutes, {support} support crew minutes and {plotter} plotter minutes, so {hours} cutting hours, set by the {by}."
     },
     "lay": {
       "title": "Lay plan",

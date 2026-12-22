@@ -101,6 +101,8 @@ CHANGES = [
     ("the worked example", ("site", "shift_hours", 10), "shift", 10),
     ("the worked example", ("site", "crew", 3), "crew", 3),
     ("the worked example", ("site", "support_crew", 2), "support", 2),
+    ("the worked example", ("site", "support_crew", 0), "support", 0),
+    ("no support crew", ("site", "support_crew", 1), "support", 1),
     ("support crew sets the pace", ("site", "support_crew", 2), "support", 2),
     ("the worked example", ("site", "efficiency_pct", 90), "eff", 0.9),
     ("the worked example", ("site", "rate_cutting", 15), "rate_cut", 15),
