@@ -9,7 +9,7 @@ import { reveal } from '@/lib/folds'
 import { number } from '@/lib/format'
 import { longSpreads, tableLength } from '@/lib/result'
 
-// The answer: cutting hours for the order with the crew as it is (the crew is fixed, Dec 19), shifts under it, the
+// The answer: cutting hours for the order with the crews as they are (crews are fixed, Dec 19), shifts under it, the
 // tick bar against the horizon, the resource that sets the pace, and one chip that says whether it fits. While a line
 // is not complete, the hours cover the complete lines and say "at least".
 const props = defineProps<{
@@ -49,8 +49,13 @@ const why = computed(() => {
   const c = cap.value
   if (!c)
     return null
-  const used = c.bottleneck === 'crew' ? c.crew_hours : c.bottleneck === 'plotters' ? c.plotter_hours : c.table_hours
-  const avail = c.bottleneck === 'crew' ? c.crew_hours_per_shift : c.bottleneck === 'plotters' ? c.plotter_hours_per_shift : c.table_hours_per_shift
+  const hours: Record<string, [number, number]> = {
+    crew: [c.crew_hours, c.crew_hours_per_shift],
+    support: [c.support_hours, c.support_hours_per_shift],
+    plotters: [c.plotter_hours, c.plotter_hours_per_shift],
+    tables: [c.table_hours, c.table_hours_per_shift],
+  }
+  const [used, avail] = hours[c.bottleneck]
   return { by: byWhom.value, used: number(used, 2), avail: number(avail, 1) }
 })
 const horizonText = computed(() => t('cut.horizon.adj', { n: cap.value?.horizon_shifts ?? 1 }, cap.value?.horizon_shifts ?? 1))

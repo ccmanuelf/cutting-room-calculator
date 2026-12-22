@@ -37,15 +37,20 @@ def test_minutes_by_activity(result):
     assert round(m["handling"], 2) == 43.99
     assert round(m["crew"], 2) == 483.94
     assert round(m["crew"] / 60, 2) == 8.07
+    # Spreading, roll loading and cutting go to the cutting crew; handling and plotter handling to the support crew.
+    assert round(m["cutting_crew"], 2) == 433.95
+    assert round(m["support_crew"], 2) == 49.99
 
 
 def test_shifts_and_cutting_hours(result):
     c = result["capacity"]
     assert c["crew_hours_per_shift"] == pytest.approx(12.8)
+    assert c["support_hours_per_shift"] == pytest.approx(6.4)
     assert c["plotter_hours_per_shift"] == pytest.approx(12.8)
-    assert round(c["shifts"], 4) == 0.6301
-    assert round(c["cutting_hours"], 2) == 5.04
+    assert round(c["shifts"], 4) == 0.5650
+    assert round(c["cutting_hours"], 2) == 4.52
     assert c["bottleneck"] == "crew"
+    assert round(c["shifts_support"], 4) == 0.1302
     assert round(c["shifts_plotter"], 2) == 0.04
     assert c["past_horizon_hours"] == 0
     assert c["extra_shifts"] == 0
@@ -57,17 +62,39 @@ def test_capacity_at_46_hours_in_2027(result):
     c = result["capacity"]
     assert c["hours_per_week"] == 46
     assert c["shifts_per_week"] == 5.75
-    assert round(c["pieces_per_week"]) == 43800
-    assert round(c["plies_per_week"]) == 730
-    assert round(c["pieces_per_hour"]) == 952
-    assert round(c["plies_per_hour"], 1) == 15.9
+    assert round(c["pieces_per_week"]) == 48846
+    assert round(c["plies_per_week"]) == 814
+    assert round(c["pieces_per_hour"]) == 1062
+    assert round(c["plies_per_hour"], 1) == 17.7
 
 
 def test_capacity_at_40_hours():
     site, fabrics, lines = worked_example(hours_per_week=40)
     c = calculate(site, fabrics, lines, CHOICES)["capacity"]
-    assert round(c["pieces_per_week"]) == 38087
-    assert round(c["plies_per_week"]) == 635
+    assert round(c["pieces_per_week"]) == 42475
+    assert round(c["plies_per_week"]) == 708
+
+
+def test_no_support_crew_puts_all_the_work_on_the_cutting_crew():
+    """Support crew 0 is the calculator before the split (Dec 22): the cutting crew carries handling and plotter
+    handling too, and the worked example gives its earlier answer, 5.04 h and 43,800 pieces a week."""
+    site, fabrics, lines = worked_example(support_crew=0)
+    c = calculate(site, fabrics, lines, CHOICES)["capacity"]
+    assert round(c["crew_hours"] * 60, 2) == 483.94
+    assert c["support_hours"] == 0 and c["shifts_support"] == 0
+    assert round(c["shifts"], 4) == 0.6301
+    assert round(c["cutting_hours"], 2) == 5.04
+    assert round(c["pieces_per_week"]) == 43800
+
+
+def test_the_support_crew_can_set_the_pace():
+    """With a larger cutting crew and per-piece tickets on six-panel pieces, the one support person runs out first."""
+    site, fabrics, lines = worked_example(crew=4)
+    lines[0]["panels"] = 6
+    c = calculate(site, fabrics, lines, CHOICES | {"ticketing": "piece"})["capacity"]
+    assert c["bottleneck"] == "support"
+    assert c["shifts"] == c["shifts_support"] > c["shifts_crew"]
+    assert round(c["cutting_hours"], 2) == round(c["shifts_support"] * 8, 2)
 
 
 def test_cost_at_flat_rates(result):

@@ -39,8 +39,8 @@ def test_the_worked_example_through_the_app(server) -> None:
     cap, cost = result["output"]["capacity"], result["output"]["cost"]
     assert result["output"]["counts"]["spreads"] == 2
     assert cap["hours_per_week"] == 46
-    assert round(cap["pieces_per_week"]) == 43800
-    assert round(cap["pieces_per_hour"]) == 952
+    assert round(cap["pieces_per_week"]) == 48846
+    assert round(cap["pieces_per_hour"]) == 1062
     assert round(cost["total"], 2) == 112.79
     assert result["shows_cost"] is True
 
@@ -80,7 +80,7 @@ def test_a_settings_change_makes_a_new_version_and_old_results_keep_theirs(serve
     versions = ok(server, "GET", f"/api/profiles/{pid}/versions")
     assert versions[0]["number"] == after["version"]
     assert versions[0]["created_by"] == "solo"
-    assert "Crew" in versions[0]["note"]
+    assert "Cutting crew" in versions[0]["note"]
     kept = ok(server, "GET", f"/api/runs/{run_before['id']}")
     assert kept["settings_version"] == before["version"]
     rerun = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")]},
@@ -106,7 +106,7 @@ def test_a_one_run_change_is_marked_in_the_result_and_saves_nothing(server) -> N
     version = ok(server, "GET", f"/api/profiles/{pid}/settings")["version"]
     result = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [WORKED_LINE],
                                               "one_run": {"site": {"hours_per_week": 40}}}, status=201)
-    assert round(result["output"]["capacity"]["pieces_per_week"]) == 38087
+    assert round(result["output"]["capacity"]["pieces_per_week"]) == 42475
     assert result["one_run_changes"] == [{"scope": "site", "name": "hours_per_week", "label": "Hours per week",
                                           "unit": "h", "from": None, "to": 40.0, "cost": False}]
     assert ok(server, "GET", f"/api/profiles/{pid}/settings")["version"] == version
@@ -144,7 +144,7 @@ def test_csv_export_carries_the_same_numbers_and_cost_for_an_admin(server, saved
     assert code == 200
     assert "Export-check" in headers["content-disposition"]
     rows = list(csv.reader(io.StringIO(raw.decode())))
-    assert ["Pieces a week", "43800", ""] in rows
+    assert ["Pieces a week", "48846", ""] in rows
     assert ["Total", "112.79", "$"] in rows
 
 
@@ -321,6 +321,52 @@ def test_a_result_saved_before_the_rebuild_opens_named_and_runs_again(server, si
     assert again["older"] is False
     # The old horizon_days does not override the stepper's horizon_shifts (review finding 2)
     assert again["output"]["capacity"]["horizon_shifts"] == 3
+
+
+def test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs(server, site) -> None:
+    """The support crew came on Dec 22. A store whose settings were saved before then shows it at the seed's 1 person,
+    with the crew named the cutting crew, and runs with it; a result saved before then reads it as 0, the value its
+    numbers were worked out with, so its math and its settings used still match it."""
+    from app.store import Result, SettingsVersion, make_sessionmaker
+    pid = profile_id(server, "Site B")
+    first = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")],
+                                             "one_run": {"site": {"support_crew": 0}}}, status=201)
+    Session = make_sessionmaker(site.parent / "calculator.sqlite")
+    with Session() as db:
+        version = db.query(SettingsVersion).filter_by(profile_id=pid).order_by(SettingsVersion.number.desc()).first()
+        data = dict(version.data)
+        data["settings"] = {k: dict(v, label="Crew", note="") if k == "crew" else v
+                            for k, v in data["settings"].items() if k != "support_crew"}
+        version.data = data
+        row = db.get(Result, first["id"])
+        output = dict(row.output)
+        output["capacity"] = {k: v for k, v in output["capacity"].items() if "support" not in k}
+        output["minutes"] = {k: v for k, v in output["minutes"].items() if k not in ("cutting_crew", "support_crew")}
+        old = Result(name="Saved before the support crew", profile_id=row.profile_id,
+                     settings_version_id=row.settings_version_id, inputs=row.inputs, one_run_changes=[],
+                     differs_from_default=[], output=output, created_by="solo")
+        db.add(old)
+        db.commit()
+        old_id = old.id
+    shown = ok(server, "GET", f"/api/profiles/{pid}/settings")["settings"]
+    assert shown["support_crew"]["value"] == 1
+    assert shown["crew"]["label"] == "Cutting crew"
+    fresh = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [dict(WORKED_LINE, fabric_type="Body")]},
+               status=201)
+    assert fresh["output"]["capacity"]["support_crew"] == 1
+    assert fresh["output"]["capacity"]["cutting_hours"] < first["output"]["capacity"]["cutting_hours"]
+    kept = ok(server, "GET", f"/api/runs/{old_id}")
+    used = {(s["scope"], s["name"]): s["value"] for s in kept["settings_used"]}
+    assert used[("site", "support_crew")] == 0
+    hours = next(f for s in kept["math"] if s["key"] == "hours" for f in s["formulas"] if f["code"] == "hours")
+    assert hours["value"] == pytest.approx(first["output"]["capacity"]["cutting_hours"])
+    assert not any(f["code"] == "sup_shifts" for s in kept["math"] for f in s["formulas"])
+    assert kept["output"]["capacity"]["support_crew"] == 0
+    for kind in ("pdf", "xlsx", "csv", "json"):
+        code, _, raw = call(server, "GET", f"/api/runs/{old_id}/export/{kind}")
+        assert code == 200, kind
+    handoff = call(server, "GET", f"/api/runs/{old_id}/export/json")[2]
+    assert {line["resource"] for line in handoff["work_lines"]} == {"Plotter", "Cutting crew"}
 
 
 def test_rows_are_named_by_the_page_line_number_it_sends(server) -> None:

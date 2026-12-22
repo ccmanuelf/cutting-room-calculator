@@ -192,7 +192,7 @@
       "shifts": "{shifts} shifts of {shift} hours",
       "fits": "Fits in {horizon}",
       "over": "Over {horizon}: {more}",
-      "more": "{hours} h more, about {n} more shift with the same crew | {hours} h more, about {n} more shifts with the same crew",
+      "more": "{hours} h more, about {n} more shift with the same crews | {hours} h more, about {n} more shifts with the same crews",
       "moreAtLeast": "at least {hours} h more",
       "partial": "{lines} not counted yet",
       "lineNotCounted": "Line {n}",
@@ -208,14 +208,16 @@
       "count": "{n} shift | {n} shifts"
     },
     "pace": {
-      "crew": "crew",
+      "crew": "cutting crew",
+      "support": "support crew",
       "plotters": "plotters",
       "tables": "cutting tables"
     },
     "meters": {
       "title": "Where the shift goes",
       "titleIfFit": "Where the shift goes, if the long lays fit",
-      "crew": "Crew · {n} person | Crew · {n} people",
+      "crew": "Cutting crew · {n} person | Cutting crew · {n} people",
+      "support": "Support crew · {n} person | Support crew · {n} people",
       "plotters": "Plotters · {n}",
       "tables": "Cutting tables · {n}",
       "tablesOff": "Relaxation is off, so tables are not counted",
@@ -223,8 +225,8 @@
       "valueOne": "{used} of {avail} h in a shift · {hours} h",
       "valueMany": "{used} of {avail} h in {n} shifts · {hours} h",
       "aria": "{name}: {pct}% of {horizon} shifts",
-      "more": "{hours} h more, about {n} more shift with {crew} people | {hours} h more, about {n} more shifts with {crew} people",
-      "moreAtLeast": "At least {hours} h more with {crew} people"
+      "more": "{hours} h more, about {n} more shift with the same crews | {hours} h more, about {n} more shifts with the same crews",
+      "moreAtLeast": "At least {hours} h more with the same crews"
     },
     "tiles": {
       "fabric": "Fabric",
@@ -233,7 +235,7 @@
       "rolls": "Rolls",
       "shifts": "Shifts",
       "shiftUnit": "shift | shifts",
-      "shiftsSub": "crew of {crew}, against a {horizon} horizon",
+      "shiftsSub": "{crew} cutting + {support} support, against a {horizon} horizon",
       "capacity": "Capacity, this mix",
       "pcsWk": "pieces a week",
       "capacitySub": "{plies} plies a week · {ph} pieces an hour",
@@ -303,7 +305,8 @@
       "resource": "Resource",
       "minutes": "Minutes",
       "cost": "Cost",
-      "crew": "Crew",
+      "crew": "Cutting crew",
+      "support": "Support crew",
       "plotter": "Plotter",
       "crewKey": "Crew time",
       "plotterKey": "Plotter machine time (its own resource)",
@@ -326,7 +329,7 @@
       "roll_loading": "per roll used",
       "cutting": "per inch of perimeter cut, plus each drill hole",
       "handling": "per stack, plus per piece when ticketing each piece",
-      "plotter_handling": "per marker printed, by the support crew",
+      "plotter_handling": "per marker printed",
       "printing": "per yard of marker, on the plotters",
       "marker_making": "per new marker to nest"
     },

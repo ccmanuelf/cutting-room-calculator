@@ -293,15 +293,19 @@ N = {
     "printing": ("Printing, plotter min", "Impresión, min de plotter"),
     "roll_loading": ("Roll loading, min", "Carga de rollo, min"),
     "marker_making": ("Marker making, min", "Trazado, min"),
-    "crew_min": ("Crew minutes", "Minutos de la cuadrilla"),
+    "crew_min": ("Cutting crew minutes", "Minutos de la cuadrilla de corte"),
+    "support_min": ("Support crew minutes", "Minutos de la cuadrilla de apoyo"),
     "shift": ("Shift, h", "Turno, h"),
-    "crew": ("Crew, people", "Cuadrilla, personas"),
+    "crew": ("Cutting crew, people", "Cuadrilla de corte, personas"),
+    "support": ("Support crew, people", "Cuadrilla de apoyo, personas"),
     "eff": ("Efficiency, as a decimal", "Eficiencia, en decimal"),
     "plotters": ("Plotters", "Plotters"),
     "tables": ("Tables", "Mesas"),
     "sixty": ("60 min per h", "60 min por h"),
-    "crew_h_shift": ("Crew hours per shift", "Horas de cuadrilla por turno"),
-    "crew_shifts": ("Crew shifts", "Turnos de cuadrilla"),
+    "crew_h_shift": ("Cutting crew hours per shift", "Horas de la cuadrilla de corte por turno"),
+    "crew_shifts": ("Cutting crew shifts", "Turnos de la cuadrilla de corte"),
+    "sup_h_shift": ("Support crew hours per shift", "Horas de la cuadrilla de apoyo por turno"),
+    "sup_shifts": ("Support crew shifts", "Turnos de la cuadrilla de apoyo"),
     "plot_h_shift": ("Plotter hours per shift", "Horas de plotter por turno"),
     "plot_shifts": ("Plotter shifts", "Turnos de plotter"),
     "table_hours": ("Table hours", "Horas de mesa"),
@@ -581,7 +585,6 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     rolls_all = summed("rolls", group_rolls, out["bom"]["rolls"], 0)
     load = b.f("roll_loading", mul(rolls_all, b.q("roll_min", site("roll_loading_min"),
                                                   src="setting:site:roll_loading_min")), DM, m_out["roll_loading"])
-    crew_parts = [t_spread, load.result, t_cut, t_handle, t_ph]
     nest = None
     cap = out["capacity"]
     if cap["marker_making_on"]:
@@ -589,9 +592,18 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
                                         b.q("nest", site("marker_making_min"), src="setting:site:marker_making_min")),
                    DM, m_out["marker_making"])
         min_f.append(nest)
-    crew_min = b.f("crew_min", add(*crew_parts, *([nest.result] if nest else [])), DM,
-                   m_out["crew"] + m_out["marker_making"])
-    min_f += [load, crew_min]
+    nested = [nest.result] if nest else []
+    # The cutting crew spreads, loads rolls and cuts; the support crew does the rest. With no support crew (and in
+    # a run saved before it existed) the cutting crew carries it all.
+    support_on = site("support_crew") > 0
+    if support_on:
+        crew_min = b.f("crew_min", add(t_spread, load.result, t_cut), DM, m_out["cutting_crew"])
+        support_min = b.f("support_min", add(t_handle, t_ph, *nested), DM, m_out["support_crew"])
+        min_f += [load, crew_min, support_min]
+    else:
+        crew_min = b.f("crew_min", add(t_spread, load.result, t_cut, t_handle, t_ph, *nested), DM,
+                       m_out["crew"] + m_out["marker_making"])
+        min_f += [load, crew_min]
 
     # Cutting hours.
     shift = b.q("shift", site("shift_hours"), src="setting:site:shift_hours")
@@ -602,8 +614,16 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     phs = b.f("plot_h_shift", mul(shift, b.q("plotters", site("plotters"), 0, src="setting:site:plotters"), eff),
               DM, cap["plotter_hours_per_shift"])
     ps = b.f("plot_shifts", div(div(t_print, SIXTY), phs.result), DS, cap["shifts_plotter"])
-    hours_f = [chs, cs, phs, ps]
-    parts = [cs.result, ps.result]
+    hours_f = [chs, cs]
+    parts = [cs.result]
+    if support_on:
+        shs = b.f("sup_h_shift", mul(shift, b.q("support", site("support_crew"), 0, src="setting:site:support_crew"),
+                                     eff), DM, cap["support_hours_per_shift"])
+        ss = b.f("sup_shifts", div(div(support_min.result, SIXTY), shs.result), DS, cap["shifts_support"])
+        hours_f += [shs, ss]
+        parts.append(ss.result)
+    hours_f += [phs, ps]
+    parts.append(ps.result)
     if cap["relaxation_on"]:
         ths = b.f("table_h_shift", mul(shift, b.q("tables", site("tables"), 0, src="setting:site:tables")), DM,
                   cap["table_hours_per_shift"])

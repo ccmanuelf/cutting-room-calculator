@@ -77,7 +77,7 @@ def test_a_reader_cannot_run_but_can_view_a_saved_result(server, tokens, admin_r
     seen = ok(server, "GET", f"/api/runs/{admin_run['id']}", token=tokens["Reader"])
     assert "cost" not in seen["output"]
     assert seen["shows_cost"] is False
-    assert round(seen["output"]["capacity"]["pieces_per_week"]) == 43800
+    assert round(seen["output"]["capacity"]["pieces_per_week"]) == 48846
 
 
 def test_a_creator_runs_with_run_choices_only(server, tokens) -> None:
@@ -113,7 +113,7 @@ def test_an_everyday_export_carries_no_rate_or_cost(server, tokens, admin_run, k
         text = " ".join(str(c) for ws in book for row in ws.iter_rows(values_only=True) for c in row).lower()
     elif kind == "csv":
         text = raw.decode().lower()
-        assert "43800" in text
+        assert "48846" in text
     else:
         import json
         text = json.dumps(raw).lower()
@@ -140,8 +140,8 @@ def test_a_cost_change_is_hidden_from_everyday_version_notes(server, tokens) -> 
        token=tokens["PowerUser"])
     admin_note = ok(server, "GET", f"/api/profiles/{pid}/versions", token=tokens["Admin"])[0]["note"]
     creator_note = ok(server, "GET", f"/api/profiles/{pid}/versions", token=tokens["Creator"])[0]["note"]
-    assert "Crew" in admin_note and "rate" in admin_note.lower()
-    assert "Crew" in creator_note and "rate" not in creator_note.lower()
+    assert "Cutting crew" in admin_note and "rate" in admin_note.lower()
+    assert "Cutting crew" in creator_note and "rate" not in creator_note.lower()
 
 
 def test_only_an_admin_manages_accounts(server, tokens) -> None:

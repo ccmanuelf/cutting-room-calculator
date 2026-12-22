@@ -17,13 +17,13 @@ async function workedExample(page: Page) {
   await page.getByRole('tab', { name: 'Guide' }).click()
   await page.getByTestId('guide-example').first().getByRole('button', { name: 'Try it' }).click()
   await expect(page.getByRole('tab', { name: 'Plan an order' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByTestId('answer-value')).toHaveText('5.0')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.5')
 }
 
 test('a first visit opens the published sample order with its answer and its note', async ({ page }) => {
   await firstVisit(page)
   await expect(page.getByTestId('sample-note')).toContainText('published case study')
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.1')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   await page.getByTestId('line-1').getByLabel('Quantity').fill('2000')
   await expect(page.getByTestId('sample-note')).toContainText('configurable')
@@ -34,7 +34,7 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
   await expect(page.getByTestId('one-run')).toBeVisible()
   await expect(page.getByTestId('tile-yd')).toContainText('644.4')
   await expect(page.getByTestId('tile-rolls')).toContainText('5')
-  await expect(page.getByTestId('tile-pw')).toContainText('43,800')
+  await expect(page.getByTestId('tile-pw')).toContainText('48,846')
   await expect(page.getByTestId('tile-cpp')).toContainText('$0.0235')
 
   await page.getByLabel('Order name').fill('E2E order')
@@ -48,7 +48,7 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
   await page.getByTestId('rerun').click()
   // The Dec 17 review: Run again dropped the one-run change; with it kept, the answer is the same
   await expect(page.locator('#one-Body-max_plies')).toHaveValue('40')
-  await expect(page.getByTestId('answer-value')).toHaveText('5.0')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.5')
 })
 
 test('the math shows the same fabric figure the tiles and the guide show', async ({ page }) => {
@@ -66,7 +66,7 @@ test('the math shows the same fabric figure the tiles and the guide show', async
 
 test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
   await firstVisit(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.1')
   // The answer, the tiles, the flow, the lay plan and the marker list stay in view
   for (const shown of ['tile-yd', 'flow', 'lay-plan', 'marker-list'])
     await expect(page.getByTestId(shown)).toBeVisible()
@@ -99,7 +99,7 @@ test('the answer leads and the working detail starts folded, each section one pr
 
 test('with the detail folded, a warning on the answer stays in view', async ({ page }) => {
   await firstVisit(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.1')
   // An order far past one shift
   await page.getByTestId('line-1').getByLabel('Quantity').fill('20000')
   await expect(page.getByTestId('past-horizon')).toBeVisible()
@@ -123,7 +123,7 @@ test('a setting changed for this run only opens the settings, so its mark is in 
 
 test('each saved result opens with its detail folded, whatever was open on the one before', async ({ page }) => {
   await firstVisit(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.1')
   for (const [i, name] of ['Fold check A', 'Fold check B'].entries()) {
     // A change to an input as well as the name, so the second run is a new result to save
     await page.getByTestId('line-1').getByLabel('Quantity').fill(['2000', '2100'][i])

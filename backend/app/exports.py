@@ -57,25 +57,26 @@ W = {
         # sections
         "hours": "Cutting hours and capacity", "layplan": "Lay plan and marker list", "materials": "Fabric and rolls",
         "cost": "Cost",
-        "q_hours": "How many cutting hours does this order take with the crew of {crew}, and what does the room cut "
-                   "in a week at this mix?",
+        "q_hours": "How many cutting hours does this order take with the crews as they are, and what does the room "
+                   "cut in a week at this mix?",
         "q_layplan": "How is the order spread and cut, and which markers does the nesting team draw?",
         "q_materials": "How much fabric does the order use, and how many rolls does each fabric and color group "
                        "need?",
         "q_cost": "What does cutting this order cost, by activity, and per piece?",
         "hours_label": "Cutting hours for this order", "h": "h",
-        "hours_line": "{shifts} {shift_word} of {shift} h with a crew of {crew}, set by the {by}.",
+        "hours_line": "{shifts} {shift_word} of {shift} h, set by the {by}.",
         "shift_one": "shift", "shift_many": "shifts",
-        "by_crew": "crew", "by_plotters": "plotters", "by_tables": "tables",
+        "by_crew": "cutting crew", "by_support": "support crew", "by_plotters": "plotters", "by_tables": "tables",
         "fits": "Fits your {hz}-shift horizon ({hours} h).",
         "over": "Needs {extra} more cutting hours than your {hz}-shift horizon, about {n} extra shift{s}, with the "
-                "crew of {crew}.",
+                "same crews.",
         "capacity_line": "{pw} pieces a week at this mix · {plw} plies a week · {ph} pieces per shift hour.",
         "chart_hours": "Hours by resource", "chart_hours_caption":
             "Hours each resource needs for this order; the one with most hours per shift sets the pace.",
-        "crew_h": "Crew", "plotter_h": "Plotters", "table_h": "Tables", "hours_axis": "Hours",
+        "crew_h": "Cutting crew", "support_h": "Support crew", "plotter_h": "Plotters", "table_h": "Tables",
+        "hours_axis": "Hours",
         "chart_minutes": "Crew minutes by activity", "chart_minutes_caption":
-            "Where the crew's {total} minutes go. Printing runs on the plotters, apart from the crew.",
+            "Where the crews' {total} minutes go. Printing runs on the plotters, apart from the crews.",
         "spreading": "Spreading", "roll_loading": "Roll loading", "cutting": "Cutting", "handling": "Handling",
         "plotter_handling": "Plotter handling", "marker_making": "Marker making", "printing": "Printing",
         "layplan_label": "Spreads", "spreads_unit": "spreads", "spread_unit": "spread",
@@ -93,7 +94,7 @@ W = {
         "pcs": "pieces", "pcs_week": "pieces a week", "per_piece": "per piece",
         # conditions
         "c_order": "Order", "c_lines": "{lines} line{s}, {pieces} pieces",
-        "c_crew": "Crew (fixed)", "c_people": "{n} {people}", "person_one": "person", "person_many": "people", "c_plotters": "Plotters", "c_tables": "Tables",
+        "c_crew": "Cutting crew (fixed)", "c_support": "Support crew (fixed)", "c_people": "{n} {people}", "person_one": "person", "person_many": "people", "c_plotters": "Plotters", "c_tables": "Tables",
         "legal": "legal maximum for {year}",
         "c_shift": "Shift", "c_eff": "Efficiency", "c_week": "Hours per week", "c_horizon": "Horizon",
         "c_shifts": "{n} shift{s}", "c_ticketing": "Ticketing", "per_stack": "per stack", "per_piece_t": "per piece",
@@ -145,25 +146,27 @@ W = {
         "preview": "sin guardar",
         "hours": "Horas de corte y capacidad", "layplan": "Plan de tendidos y lista de trazos",
         "materials": "Tela y rollos", "cost": "Costo",
-        "q_hours": "¿Cuántas horas de corte toma esta orden con la cuadrilla de {crew}, y cuánto corta la sala en "
+        "q_hours": "¿Cuántas horas de corte toma esta orden con las cuadrillas como están, y cuánto corta la sala en "
                    "una semana con esta mezcla?",
         "q_layplan": "¿Cómo se tiende y se corta la orden, y qué trazos dibuja el equipo de trazado?",
         "q_materials": "¿Cuánta tela usa la orden, y cuántos rollos necesita cada grupo de tela y color?",
         "q_cost": "¿Cuánto cuesta cortar esta orden, por actividad y por pieza?",
         "hours_label": "Horas de corte de esta orden", "h": "h",
-        "hours_line": "{shifts} {shift_word} de {shift} h con una cuadrilla de {crew}, marcados por {by}.",
+        "hours_line": "{shifts} {shift_word} de {shift} h, marcados por {by}.",
         "shift_one": "turno", "shift_many": "turnos",
-        "by_crew": "la cuadrilla", "by_plotters": "los plotters", "by_tables": "las mesas",
+        "by_crew": "la cuadrilla de corte", "by_support": "la cuadrilla de apoyo", "by_plotters": "los plotters",
+        "by_tables": "las mesas",
         "fits": "Cabe en su horizonte de {hz} turno{hs} ({hours} h).",
         "over": "Necesita {extra} horas de corte más que su horizonte de {hz} turno{hs}, unos {n} turno{s} extra, con "
-                "la cuadrilla de {crew}.",
+                "las mismas cuadrillas.",
         "capacity_line": "{pw} piezas por semana con esta mezcla · {plw} capas por semana · {ph} piezas por hora "
                          "de turno.",
         "chart_hours": "Horas por recurso", "chart_hours_caption":
             "Horas que necesita cada recurso para esta orden; el que más horas pide por turno marca el ritmo.",
-        "crew_h": "Cuadrilla", "plotter_h": "Plotters", "table_h": "Mesas", "hours_axis": "Horas",
-        "chart_minutes": "Minutos de la cuadrilla por actividad", "chart_minutes_caption":
-            "En qué se van los {total} minutos de la cuadrilla. La impresión corre en los plotters, aparte.",
+        "crew_h": "Cuadrilla de corte", "support_h": "Cuadrilla de apoyo", "plotter_h": "Plotters", "table_h": "Mesas",
+        "hours_axis": "Horas",
+        "chart_minutes": "Minutos de las cuadrillas por actividad", "chart_minutes_caption":
+            "En qué se van los {total} minutos de las cuadrillas. La impresión corre en los plotters, aparte.",
         "spreading": "Tendido", "roll_loading": "Carga de rollo", "cutting": "Corte", "handling": "Manejo",
         "plotter_handling": "Manejo del plotter", "marker_making": "Trazado", "printing": "Impresión",
         "layplan_label": "Tendidos", "spreads_unit": "tendidos", "spread_unit": "tendido",
@@ -181,7 +184,7 @@ W = {
         "marker_paper": "Papel de trazo",
         "pcs": "piezas", "pcs_week": "piezas por semana", "per_piece": "por pieza",
         "c_order": "Orden", "c_lines": "{lines} línea{s}, {pieces} piezas",
-        "c_crew": "Cuadrilla (fija)", "c_people": "{n} {people}", "person_one": "persona", "person_many": "personas", "c_plotters": "Plotters", "c_tables": "Mesas",
+        "c_crew": "Cuadrilla de corte (fija)", "c_support": "Cuadrilla de apoyo (fija)", "c_people": "{n} {people}", "person_one": "persona", "person_many": "personas", "c_plotters": "Plotters", "c_tables": "Mesas",
         "legal": "máximo legal de {year}",
         "c_shift": "Turno", "c_eff": "Eficiencia", "c_week": "Horas por semana", "c_horizon": "Horizonte",
         "c_shifts": "{n} turno{s}", "c_ticketing": "Etiquetado", "per_stack": "por bulto", "per_piece_t": "por pieza",
@@ -423,20 +426,23 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
     minutes = [[w["item"], w["value"], w["unit"]]] + [
         [w[key], refs.code(mi[key], minute_codes[key], 2), "min"] for key in minute_codes]
     c = out["capacity"]
-    crew_min, printing = refs.first("crew_min"), minute_codes["printing"]
+    crew_min, support_min, printing = refs.first("crew_min"), refs.first("support_min"), minute_codes["printing"]
     capacity = [[w["item"], w["value"], w["unit"]],
                 [w["hours_label"], refs.code(c["cutting_hours"], "hours", 2), "h"],
                 [w["c_shifts"].format(n="", s="s").strip().capitalize() if lang == "en" else "Turnos",
                  refs.code(c["shifts"], "shifts", 4), "shifts" if lang == "en" else "turnos"],
                 [w["crew_h"], refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
                                        refs.vals[crew_min] / 60 if crew_min else None), "h"],
+                [w["support_h"], refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
+                                          refs.vals[support_min] / 60 if support_min else None), "h"],
                 [w["plotter_h"], refs.num(c["plotter_hours"], f"({printing})/60" if printing else None, 2,
                                           refs.vals[printing] / 60 if printing else None), "h"],
                 [w["table_h"], refs.code(c["table_hours"], refs.first("table_hours"), 2), "h"],
                 [w["pcs_week"].capitalize(), refs.code(c["pieces_per_week"], "pieces_week"), ""],
                 [w["c_week"], refs.code(c["hours_per_week"], "week", None), "h"],
                 [w["c_horizon"], refs.code(c["horizon_shifts"], "horizon"), ""],
-                [w["c_crew"], refs.code(c["crew"], "crew"), ""]]
+                [w["c_crew"], refs.code(c["crew"], "crew"), ""],
+                [w["c_support"], refs.code(c["support_crew"], "support"), ""]]
     bom = [[w["group"], w["fabric_yd"].replace("yd", lu), w["rolls"], w["ordered"], w["cut"]]]
     for g in out["bom"]["groups"]:
         gc = refs.group(g["group"])
@@ -585,6 +591,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     order_cond = (w["c_order"], Live(w["c_lines"], lines=n_lines, s=_plural(n_lines), pieces=ordered), [], False)
     fabrics = list(dict.fromkeys(g["fabric_type"] for g in bom["groups"]))
     crew = refs.code(int(c["crew"]), "crew")
+    support = refs.code(int(c["support_crew"]), "support")
     hz = refs.code(c["horizon_shifts"], "horizon")
     shift = refs.code(c["shift_hours"], "shift", None)
 
@@ -596,21 +603,26 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         if c["past_horizon_hours"] > 0 else X(c["past_horizon_hours"], past_expr, 1)
     extra = X(c["extra_shifts"], f"ROUNDUP(ROUND(({past_expr})/(shift),9),0)" if past_expr else None, 0)
     fit = Cond(f"({past_expr})>0.000000001" if past_expr else None, c["past_horizon_hours"] > 0,
-               Live(w["over"], extra=past, hz=hz, hs=plural(hz), n=extra, s=plural(extra), crew=crew),
+               Live(w["over"], extra=past, hz=hz, hs=plural(hz), n=extra, s=plural(extra)),
                Live(w["fits"], hz=hz, hs=plural(hz),
                     hours=refs.num(c["horizon_hours"], "(horizon)*(shift)" if past_expr else None, 0,
                                    refs.vals["horizon"] * refs.vals["shift"] if past_expr else None)))
-    bys = {"crew": w["by_crew"], "plotters": w["by_plotters"], "tables": w["by_tables"]}
+    bys = {"crew": w["by_crew"], "support": w["by_support"], "plotters": w["by_plotters"], "tables": w["by_tables"]}
     tested = all(refs.has(x) for x in ("shifts", "crew_shifts", "plot_shifts"))
-    by = Cond("(shifts)=(crew_shifts)" if tested else None, c["bottleneck"] == "crew", bys["crew"],
-              Cond("(shifts)=(plot_shifts)" if tested else None, c["bottleneck"] == "plotters", bys["plotters"],
-                   bys["tables"]))
+    rest = Cond("(shifts)=(plot_shifts)" if tested else None, c["bottleneck"] == "plotters", bys["plotters"],
+                bys["tables"])
+    if c["support_crew"]:
+        rest = Cond("(shifts)=(sup_shifts)" if tested and refs.has("sup_shifts") else None,
+                    c["bottleneck"] == "support", bys["support"], rest)
+    by = Cond("(shifts)=(crew_shifts)" if tested else None, c["bottleneck"] == "crew", bys["crew"], rest)
     shifts = refs.code(c["shifts"], "shifts", 2)
     week_row = st[("site", "hours_per_week")]
     week = refs.code(c["hours_per_week"], "week", None, unit="h")
     hour_conditions = [order_cond,
                        (w["c_crew"], Live(w["c_people"], n=crew, people=Pick(crew, w["person_one"], w["person_many"])),
                         [], False),
+                       (w["c_support"], Live(w["c_people"], n=support,
+                                             people=Pick(support, w["person_one"], w["person_many"])), [], False),
                        setting("site", "plotters", w["c_plotters"]), setting("site", "tables", w["c_tables"]),
                        setting("site", "shift_hours", w["c_shift"]), setting("site", "efficiency_pct", w["c_eff"]),
                        (w["c_week"], week, [] if week_row["value"] not in (None, "")
@@ -625,8 +637,10 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         relax = st.get((f"fabric:{f}", "relaxation_h"))
         if relax and relax["value"]:
             hour_conditions.append(setting(f"fabric:{f}", "relaxation_h", w["c_relax"].format(fabric=f)))
-    hour_parts = [(w["crew_h"], c["crew_hours"], c["shifts_crew"]), (w["plotter_h"], c["plotter_hours"],
-                                                                     c["shifts_plotter"])]
+    hour_parts = [(w["crew_h"], c["crew_hours"], c["shifts_crew"])]
+    if c["support_crew"]:
+        hour_parts.append((w["support_h"], c["support_hours"], c["shifts_support"]))
+    hour_parts.append((w["plotter_h"], c["plotter_hours"], c["shifts_plotter"]))
     if c["relaxation_on"]:
         hour_parts.append((w["table_h"], c["table_hours"], c["shifts_table"]))
     picked = max(range(len(hour_parts)), key=lambda j: hour_parts[j][2])
@@ -635,9 +649,9 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
                                            "marker_making") if mi[key] > 0]
     colors = [K.CHART_1, K.CHART_2, "9AA2B1", "DDE1E8", "5E6779", "B0B6C2"]
     hours_part = Part(
-        "hours", "clock", w["hours"], Live(w["q_hours"], crew=crew), hour_conditions, w["hours_label"], hours, w["h"],
+        "hours", "clock", w["hours"], w["q_hours"], hour_conditions, w["hours_label"], hours, w["h"],
         [Live(w["hours_line"], shifts=shifts, shift_word=Pick(shifts, w["shift_one"], w["shift_many"]), shift=shift,
-              crew=crew, by=by), fit,
+              by=by), fit,
          Live(w["capacity_line"], pw=refs.code(c["pieces_per_week"], "pieces_week"),
               plw=refs.code(c["plies_per_week"], "plies_week"), ph=refs.code(c["pieces_per_hour"], "pieces_hour"))],
         visuals=[K.BarChart(w["chart_hours"], w["chart_hours_caption"], [p[0] for p in hour_parts],
@@ -1050,18 +1064,22 @@ def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None =
         return {"area": "Cutting", "step": step, "resource": resource, "driver": driver, "count": count,
                 "minutes_per_unit": minutes / count if count else 0.0, "minutes": minutes, "source": source}
 
+    # With no support crew the cutting crew carries the support work too, as the hours were worked out.
+    support = "Support crew" if out["capacity"].get("support_crew") else "Cutting crew"
     work = [
         line("Print marker", "Plotter", "marker yards", bom["marker_yd"], m["printing"], src("plotter_min_per_yd")),
-        line("Plotter handling", "Support crew", "marker jobs", counts["marker_jobs"], m["plotter_handling"],
+        line("Plotter handling", support, "marker jobs", counts["marker_jobs"], m["plotter_handling"],
              src("plotter_handling_min")),
-        line("Spread", "Crew", "plies", counts["plies"], m["spreading"], src("spread_fixed_min", "spread_per_yd_min")),
-        line("Load rolls", "Crew", "rolls", bom["rolls"], m["roll_loading"], src("roll_loading_min")),
-        line("Cut", "Crew", "spreads", counts["spreads"], m["cutting"], src("cut_min_per_in", "drill_min_per_hole")),
-        line("Handle stacks", "Crew", "stacks", counts["stacks"], m["handling"],
+        line("Spread", "Cutting crew", "plies", counts["plies"], m["spreading"],
+             src("spread_fixed_min", "spread_per_yd_min")),
+        line("Load rolls", "Cutting crew", "rolls", bom["rolls"], m["roll_loading"], src("roll_loading_min")),
+        line("Cut", "Cutting crew", "spreads", counts["spreads"], m["cutting"],
+             src("cut_min_per_in", "drill_min_per_hole")),
+        line("Handle stacks", support, "stacks", counts["stacks"], m["handling"],
              src("bundling_min", "numbering_min", "racking_min", "ticket_per_piece_min")),
     ]
     if out["capacity"]["marker_making_on"]:
-        work.append(line("Make marker", "Marker maker", "new markers", counts["new_markers"], m["marker_making"],
+        work.append(line("Make marker", support, "new markers", counts["new_markers"], m["marker_making"],
                          src("marker_making_min")))
     material = [{"item": f"Fabric {g['group']}", "unit": "yd", "quantity": g["fabric_yd"], "waste_percent": 0,
                  "source": "derived"} for g in bom["groups"]]

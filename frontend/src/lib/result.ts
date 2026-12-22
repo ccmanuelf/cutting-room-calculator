@@ -67,24 +67,26 @@ export function longSpreads(view: Result): Spread[] {
   return groups(view).flatMap(g => g.spreads).filter(s => table > 0 && s.lay > table + 1e-9)
 }
 
-export interface Activity { key: string, minutes: number, resource: 'crew' | 'plotter' }
+export interface Activity { key: string, minutes: number, resource: 'crew' | 'support' | 'plotter' }
 
 export function activities(view: Result): Activity[] {
   const m = view.output.minutes
+  // The support crew handles the stacks and the plotter and makes new markers; with none, the cutting crew does.
+  const support = view.output.capacity.support_crew > 0 ? 'support' : 'crew'
   const list: Activity[] = [
     { key: 'spreading', minutes: m.spreading, resource: 'crew' },
     { key: 'roll_loading', minutes: m.roll_loading, resource: 'crew' },
     { key: 'cutting', minutes: m.cutting, resource: 'crew' },
-    { key: 'handling', minutes: m.handling, resource: 'crew' },
-    { key: 'plotter_handling', minutes: m.plotter_handling, resource: 'crew' },
+    { key: 'handling', minutes: m.handling, resource: support },
+    { key: 'plotter_handling', minutes: m.plotter_handling, resource: support },
     { key: 'printing', minutes: m.printing, resource: 'plotter' },
   ]
   if (view.output.capacity.marker_making_on)
-    list.push({ key: 'marker_making', minutes: m.marker_making, resource: 'crew' })
+    list.push({ key: 'marker_making', minutes: m.marker_making, resource: support })
   return list
 }
 
-/** Crew minutes, marker making included: what the crew's shifts are worked out from. */
+/** Both crews' minutes, marker making included: everything people do for this order. */
 export function crewMinutes(view: Result): number {
   return view.output.minutes.crew + view.output.minutes.marker_making
 }

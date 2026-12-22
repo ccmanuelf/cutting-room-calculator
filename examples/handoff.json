@@ -35,7 +35,7 @@
     {
       "area": "Cutting",
       "step": "Spread",
-      "resource": "Crew",
+      "resource": "Cutting crew",
       "driver": "plies",
       "count": 80,
       "minutes_per_unit": 0.6043666666666667,
@@ -45,7 +45,7 @@
     {
       "area": "Cutting",
       "step": "Load rolls",
-      "resource": "Crew",
+      "resource": "Cutting crew",
       "driver": "rolls",
       "count": 5,
       "minutes_per_unit": 8.0,
@@ -55,7 +55,7 @@
     {
       "area": "Cutting",
       "step": "Cut",
-      "resource": "Crew",
+      "resource": "Cutting crew",
       "driver": "spreads",
       "count": 2,
       "minutes_per_unit": 172.8,
@@ -65,7 +65,7 @@
     {
       "area": "Cutting",
       "step": "Handle stacks",
-      "resource": "Crew",
+      "resource": "Support crew",
       "driver": "stacks",
       "count": 120,
       "minutes_per_unit": 0.3666,

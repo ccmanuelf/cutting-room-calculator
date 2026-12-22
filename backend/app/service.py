@@ -25,7 +25,7 @@ LINE_FIELDS = {"line_no", "item", "size", "color", "fabric_type", "quantity", "p
 MAX_PLIES_LIMIT = 500
 NULLABLE_SITE = {"hours_per_week", "marker_making_min"}
 NULLABLE_FABRIC = {"overproduction_pct"}
-WHOLE_SITE = {"plan_year", "tables", "plotters", "ply_floor"}
+WHOLE_SITE = {"plan_year", "tables", "plotters", "ply_floor", "support_crew"}
 WHOLE_FABRIC = {"max_plies"}
 
 
@@ -50,10 +50,31 @@ def seed_profile(name: str) -> dict:
     return next((p for p in seed if p["name"] == name), seed[0])
 
 
+def complete(data: dict, profile_name: str, saved_output: dict | None = None) -> dict:
+    """A settings version saved before a site setting existed gets the seed's entry for it, and every site setting
+    the seed knows takes the seed's label and note (the support crew came on Dec 22, and the crew became the cutting
+    crew). A saved run worked out before the support crew existed reads it as 0, the value its numbers were worked out
+    with, so its math and its settings used still match it."""
+    seed = seed_profile(profile_name)["settings"]
+    settings = data["settings"]
+    out = {}
+    for name, entry in seed.items():
+        if name in settings:
+            out[name] = {**settings[name], "label": entry["label"], "note": entry.get("note", "")}
+        else:
+            out[name] = copy.deepcopy(entry)
+            if name == "support_crew" and saved_output is not None \
+                    and "support_crew" not in saved_output.get("capacity", {}):
+                out[name]["value"] = 0
+    out.update({k: v for k, v in settings.items() if k not in out})
+    data["settings"] = out
+    return data
+
+
 # ----- what a role may see -------------------------------------------------------------------------------------------
 
 def settings_view(version: SettingsVersion, prof: Profile, person: Who) -> dict:
-    data = copy.deepcopy(version.data)
+    data = complete(copy.deepcopy(version.data), prof.name)
     if not person.configurator:
         data["settings"] = {k: v for k, v in data["settings"].items() if not v.get("cost")}
     return {"profile": {"id": prof.id, "name": prof.name}, "version": version.number,
@@ -86,9 +107,9 @@ def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[d
     return rows
 
 
-def data_for(version: SettingsVersion, changes: list[dict]) -> dict:
+def data_for(version: SettingsVersion, changes: list[dict], profile_name: str, output: dict) -> dict:
     """The settings a saved run used: its version with its one-run and sample changes applied again."""
-    data = copy.deepcopy(version.data)
+    data = complete(copy.deepcopy(version.data), profile_name, output)
     fabrics = {f["name"]: f for f in data["fabric_types"]}
     for c in changes:
         if c["scope"] == "site" and c["name"] in data["settings"]:
@@ -109,8 +130,19 @@ def is_current(output: dict) -> bool:
     return "markers" in output and "cutting_hours" in output.get("capacity", {})
 
 
+def before_the_support_crew(output: dict) -> dict:
+    """A run saved before the support crew (Dec 22) was worked out with one crew doing all of it: it reads as a support
+    crew of 0, so every view of it gives the numbers it was saved with."""
+    cap = output.get("capacity", {})
+    if "cutting_hours" in cap and "support_crew" not in cap:
+        cap.update(support_crew=0, support_hours_per_shift=0.0, support_hours=0.0, shifts_support=0.0)
+        m = output["minutes"]
+        m.update(cutting_crew=m["crew"] + m.get("marker_making", 0.0), support_crew=0.0)
+    return output
+
+
 def result_view(row: Result, person: Who, profile_name: str, version_number: int, data: dict) -> dict:
-    output = copy.deepcopy(row.output)
+    output = before_the_support_crew(copy.deepcopy(row.output))
     changes = row.one_run_changes
     differs = row.differs_from_default
     if not person.configurator:
@@ -288,7 +320,7 @@ def plan(db: Session, person: Who, body: dict) -> dict:
             raise HTTPException(422, f"one_run.{key} is not readable")
     if (one_run.get("site") or one_run.get("fabric_types")) and not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin changes a setting, even for one run")
-    data = copy.deepcopy(version.data)
+    data = complete(copy.deepcopy(version.data), prof.name)
     changes = _apply_site(data["settings"], one_run.get("site") or {})
     fabrics_by_name = {f["name"]: f for f in data["fabric_types"]}
     for fname, fchanges in (one_run.get("fabric_types") or {}).items():
@@ -310,7 +342,7 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name,
               "one_run": {k: v for k, v in one_run.items() if v}}
     return {"profile": prof, "version": version, "data": data, "inputs": inputs, "name": name, "changes": changes,
-            "output": output}
+            "output": output, "base": complete(copy.deepcopy(version.data), prof.name)}
 
 
 def preview_view(db: Session, person: Who, body: dict) -> dict:
@@ -318,7 +350,7 @@ def preview_view(db: Session, person: Who, body: dict) -> dict:
     p = plan(db, person, body)
     row = Result(name=p["name"][:120], profile_id=p["profile"].id, settings_version_id=p["version"].id,
                  inputs=p["inputs"], one_run_changes=p["changes"],
-                 differs_from_default=differs_from_default(p["version"].data, p["profile"].name), output=p["output"],
+                 differs_from_default=differs_from_default(p["base"], p["profile"].name), output=p["output"],
                  created_by=person.username)
     return result_view(row, person, p["profile"].name, p["version"].number, p["data"])
 
@@ -327,7 +359,7 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
     p = plan(db, person, body)
     row = Result(name=p["name"][:120], profile_id=p["profile"].id, settings_version_id=p["version"].id,
                  inputs=p["inputs"], one_run_changes=p["changes"],
-                 differs_from_default=differs_from_default(p["version"].data, p["profile"].name), output=p["output"],
+                 differs_from_default=differs_from_default(p["base"], p["profile"].name), output=p["output"],
                  created_by=person.username)
     db.add(row)
     last = db.get(LastInputs, person.username)
@@ -342,7 +374,7 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
 def view_result(db: Session, person: Who, row: Result) -> dict:
     prof = db.get(Profile, row.profile_id)
     version = db.get(SettingsVersion, row.settings_version_id)
-    return result_view(row, person, prof.name, version.number, data_for(version, row.one_run_changes))
+    return result_view(row, person, prof.name, version.number, data_for(version, row.one_run_changes, prof.name, row.output))
 
 
 def list_results(db: Session) -> list[dict]:
@@ -358,12 +390,12 @@ def list_results(db: Session) -> list[dict]:
 def save_settings(db: Session, person: Who, profile_id: int, body: dict) -> SettingsVersion:
     if not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin can change settings")
-    _, version = _profile(db, profile_id)
+    prof, version = _profile(db, profile_id)
     for key, kind in (("settings", dict), ("fabric_types", dict), ("add_fabric_types", list),
                       ("remove_fabric_types", list)):
         if body.get(key) is not None and not isinstance(body[key], kind):
             raise HTTPException(422, f"{key} is not readable")
-    data = copy.deepcopy(version.data)
+    data = complete(copy.deepcopy(version.data), prof.name)
     changed = _apply_site(data["settings"], body.get("settings") or {})
     fabrics_by_name = {f["name"]: f for f in data["fabric_types"]}
     for fname, fchanges in (body.get("fabric_types") or {}).items():
@@ -405,11 +437,12 @@ def add_profile(db: Session, person: Who, body: dict) -> Profile:
     name = str(body.get("name") or "").strip()
     if not name or len(name) > 80 or db.scalar(select(Profile).where(Profile.name == name)):
         raise HTTPException(422, "A site profile needs a name of up to 80 characters, not already in use")
-    _, source = _profile(db, _id(body.get("copy_from")))
+    source_prof, source = _profile(db, _id(body.get("copy_from")))
     row = Profile(name=name[:80])
     db.add(row)
     db.flush()
-    db.add(SettingsVersion(profile_id=row.id, number=1, data=copy.deepcopy(source.data), created_by=person.username,
+    db.add(SettingsVersion(profile_id=row.id, number=1, data=complete(copy.deepcopy(source.data), source_prof.name),
+                           created_by=person.username,
                            note="Copied from another profile"))
     db.commit()
     return row

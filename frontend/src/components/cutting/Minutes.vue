@@ -61,7 +61,7 @@ const pick = (key: string) => (picked.value = picked.value === key ? null : key)
           <tbody>
             <tr v-for="a in acts" :key="a.key" :class="{ sel: picked === a.key }" @click="pick(a.key)">
               <td class="full"><b>{{ t(`cut.act.${a.key}`) }}</b><span class="how">{{ t(`cut.how.${a.key}`) }}</span></td>
-              <td class="res">{{ a.resource === 'plotter' ? t('cut.minutes.plotter') : t('cut.minutes.crew') }}</td>
+              <td class="res">{{ t(`cut.minutes.${a.resource}`) }}</td>
               <td class="num r">{{ number(a.minutes, 2) }}</td>
               <td v-if="cost" class="num r">{{ a.resource === 'plotter' ? t('cut.minutes.inPaper') : `$${number(cost[a.key] ?? 0, 2)}` }}</td>
             </tr>
