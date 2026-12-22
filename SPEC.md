@@ -24,6 +24,11 @@ Cutting hours come from whichever runs out first: the cutting crew, the support 
 support crew of 0 puts all the work on the cutting crew, as before. Minutes and cost do not change; the worked
 example's cutting hours do (AC1, AC23, AC24; `docs/SETTLED.md` 46).
 
+**Dec 22, the calculator's own face (approved by the owner that day):** the app carries its own mark, one of a family of
+four, one per calculator, each in its own color: scissors over a ruler on a teal tile (`frontend/public/logo.svg`,
+AC25). It shows beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon. The
+app's name always shows beside or near it, so screen readers skip the mark.
+
 ## Problem
 
 【M】 A production sequence usually treats cutting as one line with one time. In practice cutting is five activities
@@ -160,6 +165,7 @@ $1.00 a yard) that a configurator replaces.
 | AC22 | The minutes by activity (their two totals stay in view), the math and the settings this run used start folded, each behind its own button that opens and closes by mouse or keyboard, reports its state (`aria-expanded`) and names its section; the answer, the tiles, the flow, the lay plan and the marker list stay in view; See the math and the flow's links open what they point to; no number and no export changes; warnings and flags the reader needs stay in view, so the settings' heading counts the values that are estimates, and the settings open by themselves when a setting was changed for this run only, so S4 and AC8's mark shows (【M】 Dec 21). 【C】 A fold lasts while a complete result is shown: an edit that leaves no complete answer folds it again; each saved result opens folded | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC23 | The cutting crew carries spreading, roll loading and cutting; the support crew carries handling, plotter handling and marker making; cutting hours are set by whichever of the cutting crew, the support crew, the plotters or the tables runs out first, the page, the math and the PDF and XLSX name the one that sets the pace, and the CSV and the hand-off name the two crews; a support crew of 0 gives the worked example's earlier answer, 5.04 h and 43,800 pieces a week | `test_engine_worked_example.py::test_no_support_crew_puts_all_the_work_on_the_cutting_crew`, `::test_the_support_crew_can_set_the_pace`, `test_mathview.py`, `test_xlsx_live.py`, `frontend/tests/unit/plan-answer.test.ts` |
 | AC24 | Settings saved before the support crew get it at its default of 1 person, and the crew reads as the cutting crew; a result saved before it reads it as 0, so its math, its settings used and every export give the numbers it was saved with | `test_api.py::test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs` |
+| AC25 | 【M】 (Dec 22) The app shows its own mark, scissors over a ruler on a teal tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation

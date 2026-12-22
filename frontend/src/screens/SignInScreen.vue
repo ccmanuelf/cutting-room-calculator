@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppLogo from '@/components/shared/AppLogo.vue'
 import Field from '@/components/shared/Field.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -32,9 +33,12 @@ async function submit() {
   <Card class="mx-auto mt-12 max-w-sm">
     <CardContent>
       <form class="flex flex-col gap-4" @submit.prevent="submit">
-        <h2 class="text-heading-compact">
-          {{ t('signIn.title') }}
-        </h2>
+        <div class="flex items-center gap-3">
+          <AppLogo :size="40" />
+          <h2 class="text-heading-compact">
+            {{ t('signIn.title') }}
+          </h2>
+        </div>
         <p class="text-body text-muted-foreground">
           {{ t('signIn.why') }}
         </p>

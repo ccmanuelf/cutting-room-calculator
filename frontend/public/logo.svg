@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Cutting room calculator</title>
+  <rect width="32" height="32" rx="8" fill="#0b7670"/>
+  <g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="4.4" cy="4.6" r="2.3"/>
+    <circle cx="4.4" cy="10.6" r="2.3"/>
+    <path d="M6.4 5.8L21 10.4M6.4 9.4L21 4.8"/>
+    <rect x="1" y="14.6" width="22" height="6.8" rx="1.2"/>
+    <path d="M5 14.6v2.6M9 14.6v3.8M13 14.6v2.6M17 14.6v3.8"/>
+  </g>
+</svg>
