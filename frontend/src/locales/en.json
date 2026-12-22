@@ -510,5 +510,161 @@
     "seed": "as the starting settings",
     "soloName": "This computer",
     "seedName": "Starting settings"
+  },
+  "words": {
+    "site": {
+      "shift_hours": {
+        "label": "Shift hours per day"
+      },
+      "plan_year": {
+        "label": "Plan year",
+        "note": "Sets the legal weekly maximum when hours per week is blank."
+      },
+      "hours_per_week": {
+        "label": "Hours per week",
+        "note": "Blank uses the legal maximum for the plan year (Mexico, Ley Federal del Trabajo art. 59): 46 h in 2027, 44 in 2028, 42 in 2029, 40 from 2030. May be lowered to 40 for areas that schedule 5 x 8."
+      },
+      "efficiency_pct": {
+        "label": "Efficiency",
+        "note": "Applied once, to available crew and plotter hours."
+      },
+      "table_length_yd": {
+        "label": "Table length",
+        "note": "Longest lay the table takes."
+      },
+      "tables": {
+        "label": "Tables",
+        "note": "Table hours are checked only when relaxation is on."
+      },
+      "crew": {
+        "label": "Cutting crew",
+        "note": "Spreads, loads rolls and cuts."
+      },
+      "support_crew": {
+        "label": "Support crew",
+        "note": "Bundles, numbers, racks and tickets the stacks, handles the plotter and makes new markers. 0 puts that work on the cutting crew."
+      },
+      "plotters": {
+        "label": "Plotters",
+        "note": "Owner's estimate: two plotters per six 30 yd tables."
+      },
+      "plotter_min_per_yd": {
+        "label": "Plotter speed",
+        "note": "Plotter time, not crew time."
+      },
+      "plotter_handling_min": {
+        "label": "Plotter handling",
+        "note": "Estimate until timed: selecting and queuing the file, paper in and out, delivery to the table. Charged to the support crew."
+      },
+      "marker_making_min": {
+        "label": "Marker making (nesting)",
+        "note": "Off until a value is set. Counted only for lines marked new marker."
+      },
+      "spread_fixed_min": {
+        "label": "Spreading, fixed part (a)",
+        "note": "Estimate until a short and a long lay are timed."
+      },
+      "spread_per_yd_min": {
+        "label": "Spreading, per yard (b)",
+        "note": "Estimate until a short and a long lay are timed."
+      },
+      "roll_loading_min": {
+        "label": "Roll loading",
+        "note": "Rolls counted per fabric type and color group."
+      },
+      "cut_min_per_in": {
+        "label": "Cutting, per inch of perimeter",
+        "note": "Per spread, the same for 10 or 40 plies."
+      },
+      "drill_min_per_hole": {
+        "label": "Drill hole"
+      },
+      "bundling_min": {
+        "label": "Bundling and sorting"
+      },
+      "numbering_min": {
+        "label": "Numbering, top and bottom ply"
+      },
+      "ticket_per_piece_min": {
+        "label": "Ticketing per piece",
+        "note": "Estimate until timed; added to stack time only when an order picks per-piece ticketing."
+      },
+      "racking_min": {
+        "label": "Racking"
+      },
+      "overproduction_pct": {
+        "label": "Overproduction tolerance",
+        "note": "Site default; a fabric type or an item may carry its own."
+      },
+      "ply_floor": {
+        "label": "Preferred lowest ply height",
+        "note": "A preference, not a rule: estimate mode prefers spreads of at least this many plies, and a small order goes lower."
+      },
+      "rate_spreading": {
+        "label": "Spreading and roll loading rate",
+        "note": "Flat public placeholder; enter the site's own rate."
+      },
+      "rate_cutting": {
+        "label": "Cutting rate",
+        "note": "Flat public placeholder; enter the site's own rate."
+      },
+      "rate_handling": {
+        "label": "Handling and plotter handling rate",
+        "note": "Flat public placeholder; enter the site's own rate."
+      },
+      "rate_marker_making": {
+        "label": "Marker making rate",
+        "note": "Flat public placeholder; used only when marker making is on."
+      },
+      "marker_cost_per_yd": {
+        "label": "Marker paper and printing",
+        "note": "Flat public placeholder; enter the site's own cost."
+      }
+    },
+    "fabric": {
+      "max_plies": {
+        "label": "Maximum plies",
+        "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter."
+      },
+      "roll_length_yd": {
+        "label": "Roll length"
+      },
+      "width_in": {
+        "label": "Cuttable width"
+      },
+      "end_allowance_in": {
+        "label": "End allowance at each end of a ply",
+        "note": "1 in at each end, so 2 in per ply."
+      },
+      "overproduction_pct": {
+        "label": "Overproduction tolerance",
+        "note": "Blank uses the site's."
+      },
+      "relaxation_h": {
+        "label": "Relaxation time",
+        "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours."
+      },
+      "splice_allowance": {
+        "label": "Splice allowance",
+        "note": "On adds one marker's sets at each roll join, for known markers; off by default."
+      }
+    },
+    "unit": {
+      "count": "count",
+      "people": "people",
+      "plies": "plies",
+      "year": "year",
+      "on_off": "on/off",
+      "h_spread": "h/spread",
+      "min_hole": "min/hole",
+      "min_marker_job": "min/marker job",
+      "min_new_marker": "min/new marker",
+      "min_piece": "min/piece",
+      "min_ply": "min/ply",
+      "min_roll": "min/roll",
+      "min_stack": "min/stack",
+      "yd_piece": "yd/piece",
+      "m_piece": "m/piece"
+    }
   }
 }

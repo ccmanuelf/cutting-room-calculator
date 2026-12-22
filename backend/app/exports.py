@@ -22,7 +22,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
-from . import APP_VERSION, live, mathview, report_kit
+from . import APP_VERSION, live, mathview, report_kit, words
 
 FORMAT_VERSION = 1
 CONVENTIONS_VERSION = "1.3"
@@ -282,8 +282,9 @@ class Refs:
     """The workbook's named cells for one run, found by what they stand for. A figure gets a cell's name only when
     that cell holds the figure itself (checked here), so a name can never stand for a different number."""
 
-    def __init__(self, view: dict, units: str, math=None):
+    def __init__(self, view: dict, units: str, math=None, lang: str = "en"):
         self.math = math or mathview.build(view, "en", units)
+        self.lang = lang
         self.vals = {code: q.value for code, q in self.math.inputs.items()}
         for step in self.math.steps:
             for f in step["formulas"]:
@@ -348,6 +349,7 @@ def setting_x(refs: Refs, row: dict, metric: bool, value=None) -> live.X | None:
     if metric and unit in METRIC_UNITS:
         factor, unit = METRIC_UNITS[unit]
     code = refs.by_src.get(f'setting:{row["scope"]}:{row["name"]}')
+    unit = words.unit(unit, refs.lang)
     scale = factor
     if code is not None and refs.vals[code] and abs(refs.vals[code] - float(v)) > 1e-12 * max(1.0, abs(float(v))):
         scale = factor * float(v) / refs.vals[code]  # a percentage kept as a decimal: efficiency 80 % is 0.8
@@ -376,7 +378,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
     out = view["output"]
     metric = units == "metric"
     lu = "m" if metric else "yd"
-    refs = refs or Refs(view, units)
+    refs = refs or Refs(view, units, lang=lang)
     k = refs.k
     markers = {m["number"]: m for m in out["markers"]}
     rows_of_group = {}
@@ -489,7 +491,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
                 value = w["on"] if value else w["off"]
             elif value is None or value == "":
                 value = "—"
-        settings.append([row["label"], value, unit, _source_word(row, w), ", ".join(_tags(row, w))])
+        settings.append([row["label"], value, words.unit(unit, lang), _source_word(row, w), ", ".join(_tags(row, w))])
     result[w["t_settings"]] = settings
     notes = [[w["kind"], w["message"]]] + [[w["flag"], f] for f in out.get("flags", [])] + [
         [w["warning"], x] for x in out["warnings"]]
@@ -599,7 +601,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     choices = view["inputs"].get("choices", {})
     metric = units == "metric"
     lu = "m" if metric else "yd"
-    refs = Refs(view, units, mathview.build(view, lang, units))
+    refs = Refs(view, units, mathview.build(view, lang, units), lang)
     k = refs.k
     X, Live, Pick, Cond = live.X, live.Live, live.Pick, live.Cond
 

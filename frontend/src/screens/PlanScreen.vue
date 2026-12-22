@@ -24,6 +24,7 @@ import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { session } from '@/lib/session'
+import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
 
 /** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
@@ -421,9 +422,9 @@ const settingOptions = computed(() => {
   const s = settings.value
   if (!s)
     return []
-  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: e.label }))
+  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
   const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${(e as { label: string }).label}` })))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${settingFabricLabel(k, e as { label: string })}` })))
   return [...site, ...fab]
 })
 function addOverride() {
@@ -453,9 +454,13 @@ function removeFabric(fabric: string, key: string) {
     delete oneRunFabrics[fabric]
   edited()
 }
+const oneRunLabel = (key: string) => {
+  const entry = settings.value?.settings[key]
+  return entry ? siteLabel(key, entry) : key
+}
 const fabricLabel = (fabric: string, key: string) => {
   const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${fabric}: ${typeof entry === 'object' ? entry.label : key}`
+  return `${fabric}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -546,10 +551,10 @@ const fabricLabel = (fabric: string, key: string) => {
               <p class="legend">{{ t('cut.oneRun.lead') }}</p>
               <div v-for="(value, key) in oneRunSite" :key="`s-${key}`" class="orow">
                 <div class="f">
-                  <label :for="`one-${key}`">{{ settings?.settings[key]?.label }}</label>
+                  <label :for="`one-${key}`">{{ oneRunLabel(String(key)) }}</label>
                   <input :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="edited">
                 </div>
-                <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: settings?.settings[key]?.label })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
+                <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: oneRunLabel(String(key)) })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
               </div>
               <template v-for="(changes, fabric) in oneRunFabrics" :key="`f-${fabric}`">
                 <div v-for="(value, key) in changes" :key="`${fabric}-${key}`" class="orow">

@@ -6,11 +6,12 @@ import http.client
 import json
 
 
-def call(server: tuple[str, int], method: str, path: str, body=None, token: str | None = None):
+def call(server: tuple[str, int], method: str, path: str, body=None, token: str | None = None,
+         language: str | None = None):
     """Returns (status, headers, parsed JSON or raw bytes)."""
     host, port = server
     connection = http.client.HTTPConnection(host, port, timeout=30)
-    headers = {}
+    headers = {"Accept-Language": language} if language else {}
     payload = None
     if body is not None:
         payload = json.dumps(body).encode()

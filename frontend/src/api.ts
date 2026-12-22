@@ -1,6 +1,7 @@
 // Every call the page makes to the backend. src/api-routes.json lists the same routes; the backend's test and
 // tests/unit/api.test.ts check the two match, so no route is an orphan and no call goes nowhere.
 import { ref } from 'vue'
+import { i18n } from '@/i18n'
 
 const TOKEN_KEY = 'crc-token'
 
@@ -35,7 +36,8 @@ export class ApiError extends Error {
 }
 
 function headers(json: boolean): Record<string, string> {
-  const out: Record<string, string> = {}
+  // The backend writes its messages in the page's language, which can differ from the browser's.
+  const out: Record<string, string> = { 'Accept-Language': i18n.global.locale.value }
   if (json)
     out['Content-Type'] = 'application/json'
   if (token.value)

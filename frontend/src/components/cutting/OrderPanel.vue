@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import GuideHint from '@/components/calc/GuideHint.vue'
 import { DEFAULTS, fieldsFor } from '@/lib/order'
 import { isRowPaste, readRows } from '@/lib/paste'
+import { unitWord } from '@/lib/settingWords'
 import { shownUnit, units } from '@/lib/units'
 
 // The order: one card per line, with its fields; Enter on the last field adds a line, rows pasted from a spreadsheet
@@ -49,7 +50,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const fields = computed(() => fieldsFor(props.mode, props.configurator))
 const fid = (line: Line, key: FieldKey) => `f-${line.id}-${key}`
-const unitOf = (unit?: string) => (unit ? shownUnit(unit, units.value) : '')
+const unitOf = (unit?: string) => (unit ? unitWord(shownUnit(unit, units.value)) : '')
 
 function message(line: Line, key: FieldKey): string {
   const p = props.problems[line.id]?.[key]
