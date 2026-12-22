@@ -10,7 +10,7 @@ La primera visita abre una orden de muestra, una sudadera de un caso de estudio 
 
 ## Capture una orden
 
-Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea. El producto o estilo y una descripción son opcionales: dicen para qué son los números en la respuesta y en cada exportación, y nada se calcula con ellos.
+Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea. El producto o estilo y una descripción son opcionales: dicen para qué son los números en la respuesta y en cada exportación, y son etiquetas: el cálculo no los usa.
 
 ## Lea la respuesta
 
@@ -40,6 +40,7 @@ Capas máximas para esta corrida: 40
 => Rollos, Body · Navy: 5
 => Minutos de la cuadrilla de corte: 433.9493
 => Minutos de la cuadrilla de apoyo: 49.992
+=> Horas de trabajo de las cuadrillas: 8.0657 h
 => Horas de corte: 4.52 h
 => Piezas por semana: 48846
 ```
@@ -93,7 +94,7 @@ Línea 1, Perímetro por pieza: 60
 
 ## Minutos y horas de corte
 
-Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo.
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Capacidad y costo
 

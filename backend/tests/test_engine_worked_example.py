@@ -52,6 +52,9 @@ def test_shifts_and_cutting_hours(result):
     assert c["bottleneck"] == "crew"
     assert round(c["shifts_support"], 4) == 0.1302
     assert round(c["shifts_plotter"], 2) == 0.04
+    # The crews' hours of work: 433.95 + 49.99 = 483.94 min = 8.07 h, the SPEC's crew time (AC28).
+    assert round(c["work_hours"], 2) == 8.07
+    assert c["work_hours"] == pytest.approx(c["crew_hours"] + c["support_hours"])
     assert c["past_horizon_hours"] == 0
     assert c["extra_shifts"] == 0
     # The crew is fixed: the result never names another crew size (the owner's rule, Dec 19).
@@ -82,6 +85,7 @@ def test_no_support_crew_puts_all_the_work_on_the_cutting_crew():
     c = calculate(site, fabrics, lines, CHOICES)["capacity"]
     assert round(c["crew_hours"] * 60, 2) == 483.94
     assert c["support_hours"] == 0 and c["shifts_support"] == 0
+    assert round(c["work_hours"] * 60, 2) == 483.94  # the same work, all on one crew
     assert round(c["shifts"], 4) == 0.6301
     assert round(c["cutting_hours"], 2) == 5.04
     assert round(c["pieces_per_week"]) == 43800

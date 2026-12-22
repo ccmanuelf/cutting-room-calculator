@@ -26,7 +26,7 @@ SITE = {
                        "trabajan 5 x 8."),
     "efficiency_pct": ("Eficiencia", "Se aplica una vez, a las horas disponibles de cuadrilla y de plotter."),
     "table_length_yd": ("Largo de la mesa", "El tendido más largo que cabe en la mesa."),
-    "tables": ("Mesas", "Las horas de mesa se revisan solo cuando el relajado está encendido."),
+    "tables": ("Mesas", "Las horas de mesa se revisan solo cuando el reposo está encendido."),
     "crew": ("Cuadrilla de corte", "Tiende, carga los rollos y corta."),
     "support_crew": ("Cuadrilla de apoyo",
                      "Hace los bultos, los numera, los acomoda y los etiqueta, atiende el plotter y hace los trazos "
@@ -75,8 +75,8 @@ FABRIC = {
     "width_in": ("Ancho útil", ""),
     "end_allowance_in": ("Margen en cada extremo de la capa", "1 in en cada extremo, así que 2 in por capa."),
     "overproduction_pct": ("Tolerancia de sobreproducción", "En blanco usa el de la planta."),
-    "relaxation_h": ("Tiempo de relajado",
-                     "0 lo apaga. La tela relaja tendida en la mesa, así que sus horas cuentan contra las horas de "
+    "relaxation_h": ("Tiempo de reposo",
+                     "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de "
                      "mesa."),
     "splice_allowance": ("Margen de empalme",
                          "Encendido suma los juegos de un trazo en cada unión de rollos, con trazos conocidos; "
@@ -85,7 +85,7 @@ FABRIC = {
 
 # The units that are words; symbols (h, %, yd, in, $/h, min/yd, ...) read the same in Spanish.
 UNITS = {
-    "count": "cantidad", "people": "personas", "plies": "capas", "year": "año", "on/off": "sí o no",
+    "count": "cantidad", "people": "personas", "plies": "capas", "year": "año", "on/off": "encendido/apagado",
     "h/spread": "h/tendido", "min/hole": "min/perforación", "min/marker job": "min/trazo impreso",
     "min/new marker": "min/trazo nuevo", "min/piece": "min/pieza", "min/ply": "min/capa", "min/roll": "min/rollo",
     "min/stack": "min/bulto", "yd/piece": "yd/pieza", "m/piece": "m/pieza",
@@ -100,8 +100,8 @@ FIELDS = {
     "overproduction tolerance": "la tolerancia de sobreproducción",
 }
 PLURAL = {"pieces per marker", "yards per piece", "panels", "drill holes"}
-# The order's own text fields.
-ABOUT = {"Order name": "Nombre de la orden", "Product or style": "Producto o estilo", "Description": "Descripción"}
+# The order's own text fields, as their messages name them.
+ABOUT = {"Product or style": "Producto o estilo", "Description": "Descripción"}
 
 
 def _phrases() -> dict[str, str]:
@@ -176,7 +176,6 @@ FIXED = {
         "Un tipo de tela nuevo necesita un nombre de hasta 80 caracteres que no esté en la lista",
     "Loaded from the seed file": "Cargado del archivo inicial",
     "Copied from another profile": "Copiado de otro perfil",
-    "Untitled order": "Orden sin nombre",
 }
 
 # Messages with values, most specific first. A group named t_… is a field or setting name and is translated too;
@@ -233,7 +232,7 @@ PATTERNS = [(re.compile(p), es) for p, es in [
      "{g}: la búsqueda del plan de tendido llegó a su límite de trabajo en este grupo grande, así que el plan corta "
      "la orden pero puede no usar los menos tendidos; dividir la orden puede ayudar"),
     (r"^(?P<v>.+): relaxation is on \((?P<n>[^ ]+) h per spread\)$",
-     "{v}: el relajado está encendido ({n} h por tendido)"),
+     "{v}: el reposo está encendido ({n} h por tendido)"),
     (r"^(?P<t_f>.+) is an estimate until timed \((?P<n>[^ ]+) (?P<t_u>.+)\)$",
      "{t_f}: estimado hasta medirlo ({n} {t_u})"),
     (r"^Fabric type (?P<v>.+) added$", "Tipo de tela {v} agregado"),

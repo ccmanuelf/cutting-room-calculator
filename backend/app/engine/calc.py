@@ -547,6 +547,9 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
             "crew_hours_per_shift": crew_h_day, "support_hours_per_shift": support_h_day,
             "plotter_hours_per_shift": plotter_h_day, "table_hours_per_shift": table_h_day,
             "crew_hours": t_crew_work / 60, "support_hours": t_support_work / 60, "plotter_hours": t_print / 60,
+            # The crews' hours of work on the order, both crews together: the page's tile and the reports' people
+            # answer both read this one figure (Dec 22).
+            "work_hours": (t_crew_work + t_support_work) / 60,
             "table_hours": h_table,
             "shifts_crew": shifts_crew, "shifts_support": shifts_support, "shifts_plotter": shifts_plotter,
             "shifts_table": shifts_table,

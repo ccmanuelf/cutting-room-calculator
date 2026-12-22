@@ -10,7 +10,7 @@ A first visit opens a sample order, a sweatshirt from a published case study, wi
 
 ## Enter an order
 
-A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and nothing is calculated with them.
+A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and they are labels: the calculation does not use them.
 
 ## Read the answer
 
@@ -40,6 +40,7 @@ Maximum plies for this run: 40
 => Rolls, Body · Navy: 5
 => Cutting crew minutes: 433.9493
 => Support crew minutes: 49.992
+=> Crew work hours: 8.0657 h
 => Cutting hours: 4.52 h
 => Pieces per week: 48846
 ```
@@ -93,7 +94,7 @@ Line 1, Perimeter per piece: 60
 
 ## Minutes and cutting hours
 
-Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. Cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it.
+Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. Cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Capacity and cost
 

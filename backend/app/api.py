@@ -251,7 +251,9 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
                                      "export it")
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
         suffix = "handoff.json" if kind == "json" else kind
-        return Response(make(words.localize(view, lang), lang, units, tz), media_type=media,
+        # The hand-off file is read by another app, so it stays in English whatever the page's language.
+        shown = view if kind == "json" else words.localize(view, lang)
+        return Response(make(shown, lang, units, tz), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 
     @router.get("/last-inputs")

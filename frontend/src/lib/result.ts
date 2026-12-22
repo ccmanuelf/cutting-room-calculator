@@ -32,6 +32,7 @@ export interface Group {
   over_past_splice: number
   splice: number
   tolerance: number
+  roll_length: number
   spreads: Spread[]
 }
 
@@ -43,6 +44,7 @@ export function groups(view: Result): Group[] {
     color: g.color,
     fabric_yd: g.fabric_yd,
     rolls: g.rolls,
+    roll_length: g.roll_length_yd,
     ordered: g.ordered,
     cut: g.pieces,
     over_past_splice: g.over_past_splice,

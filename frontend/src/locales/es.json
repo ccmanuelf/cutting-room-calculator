@@ -547,7 +547,7 @@
       },
       "tables": {
         "label": "Mesas",
-        "note": "Las horas de mesa se revisan solo cuando el relajado está encendido."
+        "note": "Las horas de mesa se revisan solo cuando el reposo está encendido."
       },
       "crew": {
         "label": "Cuadrilla de corte",
@@ -654,8 +654,8 @@
         "note": "En blanco usa el de la planta."
       },
       "relaxation_h": {
-        "label": "Tiempo de relajado",
-        "note": "0 lo apaga. La tela relaja tendida en la mesa, así que sus horas cuentan contra las horas de mesa."
+        "label": "Tiempo de reposo",
+        "note": "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de mesa."
       },
       "splice_allowance": {
         "label": "Margen de empalme",
@@ -667,7 +667,7 @@
       "people": "personas",
       "plies": "capas",
       "year": "año",
-      "on_off": "sí o no",
+      "on_off": "encendido/apagado",
       "h_spread": "h/tendido",
       "min_hole": "min/perforación",
       "min_marker_job": "min/trazo impreso",

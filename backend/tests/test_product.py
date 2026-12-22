@@ -53,7 +53,8 @@ def test_the_product_reads_on_every_export(db):
     assert all("Week 52 cut · Polo shirt, style P-200" in ws["A1"].value for ws in book.worksheets[1:4])
     text = " ".join(pdf_text(exports.to_pdf(v)).split())
     assert "Product: Polo shirt, style P-200 · Navy jersey, short sleeve" in text
-    assert "1 · Cutting hours and capacity · Polo shirt, style P-200" in text
+    assert "1 · Cutting hours and capacity · Polo shirt, style P-200" in text  # the footer
+    assert "Section 1 of 5 · Cutting room calculator · Week 52 cut · Polo shirt, style P-200" in text  # heading line
 
 
 def test_a_blank_product_says_the_order_names_none(db):

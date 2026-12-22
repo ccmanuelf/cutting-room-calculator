@@ -385,8 +385,10 @@ class _Draw:
         pdf.section_label = f"{n} · {s.title}" + (f" · {self.r.product}" if self.r.product else "")
         top = pdf.get_y()
         self.font("Sans", "B", 8.5, SUBTLE)
-        pdf.cell(0, 4.5, f'{w.section_of.format(n=n, total=len(self.r.sections))} · {self.r.app} · {self.r.title}',
-                 new_x="LMARGIN", new_y="NEXT")
+        heading = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {self.r.app} · {self.r.title}'
+        if self.r.product:  # the product follows the result's name, cut to the line (AC26)
+            heading += f" · {self.r.product}"
+        pdf.cell(0, 4.5, pdf.fit(heading, pdf.epw), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(2)
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)

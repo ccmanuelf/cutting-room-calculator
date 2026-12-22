@@ -139,6 +139,8 @@ def before_the_support_crew(output: dict) -> dict:
         cap.update(support_crew=0, support_hours_per_shift=0.0, support_hours=0.0, shifts_support=0.0)
         m = output["minutes"]
         m.update(cutting_crew=m["crew"] + m.get("marker_making", 0.0), support_crew=0.0)
+    if "cutting_hours" in cap and "work_hours" not in cap:  # saved before the people section (Dec 22)
+        cap["work_hours"] = cap["crew_hours"] + cap["support_hours"]
     return output
 
 
@@ -348,7 +350,7 @@ def plan(db: Session, person: Who, body: dict) -> dict:
             "output": output, "base": complete(copy.deepcopy(version.data), prof.name)}
 
 
-# What the numbers are for, as the order names it (the owner, Dec 22): optional text, never calculated with.
+# What the numbers are for, as the order names it (the owner, Dec 22): optional text that no calculation reads (test_product.py checks no figure changes).
 MAX_PRODUCT = 120
 MAX_DESCRIPTION = 240
 

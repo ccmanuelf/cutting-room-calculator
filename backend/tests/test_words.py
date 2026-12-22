@@ -1,6 +1,7 @@
 """Spanish everywhere the backend writes (the owner's D4, Dec 17, "Translate later", done Dec 22): every message, the
-settings' labels, notes and units on the page and in the reports, and the flags and warnings a run keeps. Nothing
-English changes; a name the person typed (a fabric type, a profile) stays as typed."""
+settings' labels, notes and units on the page and in the reports, and the flags and warnings a run keeps. English
+comes back unchanged for every message the sweep below finds; a name the person typed (a fabric type, a profile)
+stays as typed."""
 
 import ast
 import csv
@@ -186,6 +187,15 @@ def test_the_page_view_carries_spanish_labels_flags_and_changes(server):
     assert any(f.startswith("Manejo del plotter: estimado") for f in view["output"]["flags"])
     english = ok(server, "POST", "/api/preview", body)
     assert english["one_run_changes"][0]["label"] == "Plotter handling"
+
+
+def test_the_hand_off_file_stays_in_english_whatever_the_page_language(server):
+    body = {"profile_id": profile_id(server), "lines": [dict(LINE)], "name": "Hand-off"}
+    run = ok(server, "POST", "/api/runs?lang=es", body, status=201)
+    english = ok(server, "GET", f"/api/runs/{run['id']}/export/json?lang=en")
+    spanish = ok(server, "GET", f"/api/runs/{run['id']}/export/json?lang=es")
+    assert english["flags"] and any("estimate until timed" in f for f in english["flags"])
+    assert spanish == english
 
 
 # ----- the reports --------------------------------------------------------------------------------------------------

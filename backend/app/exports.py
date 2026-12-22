@@ -681,6 +681,8 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     for name in ("spread_fixed_min", "spread_per_yd_min", "cut_min_per_in", "drill_min_per_hole", "bundling_min",
                  "numbering_min", "racking_min", "roll_loading_min", "plotter_min_per_yd", "plotter_handling_min"):
         hour_conditions.append(setting("site", name))
+    if choices.get("ticketing") == "piece":  # stack time then counts a ticket per piece too
+        hour_conditions.append(setting("site", "ticket_per_piece_min"))
     for f in fabrics:
         relax = st.get((f"fabric:{f}", "relaxation_h"))
         if relax and relax["value"]:
@@ -710,19 +712,19 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
 
     # 4. People: who does the work and how many hours each crew puts in (the owner's order, Dec 22)
     crew_min, support_min = refs.first("crew_min"), refs.first("support_min")
+    work = refs.code(c["work_hours"], "work_h", 2)
     crew_work = refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
                          refs.vals[crew_min] / 60 if crew_min else None)
     support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
                             refs.vals[support_min] / 60 if support_min else None)
-    both = f"(({crew_min})+({support_min}))/60" if crew_min and support_min else None
-    work = refs.num(c["crew_hours"] + c["support_hours"], both, 2,
-                    (refs.vals[crew_min] + refs.vals[support_min]) / 60 if both else None)
     people_conditions = [order_cond, hour_conditions[1], hour_conditions[2],
                          (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
                           [], False)]
     for name in ("spread_fixed_min", "spread_per_yd_min", "roll_loading_min", "cut_min_per_in", "drill_min_per_hole",
                  "bundling_min", "numbering_min", "racking_min", "plotter_handling_min"):
         people_conditions.append(setting("site", name))
+    if choices.get("ticketing") == "piece":
+        people_conditions.append(setting("site", "ticket_per_piece_min"))
     if c["marker_making_on"]:
         people_conditions.append(setting("site", "marker_making_min"))
     people_lines = [Live(w["people_cutting"], h=crew_work, n=crew,

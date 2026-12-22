@@ -54,7 +54,7 @@ const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const settings = ref<SettingsView | null>(null)
 const name = ref('')
-// What the numbers are for (Dec 22): optional, never calculated with, named on the answer and every export.
+// What the numbers are for (Dec 22): optional, read by no calculation (test_product.py), named on the answer and every export.
 const product = ref('')
 const description = ref('')
 const lines = ref<Line[]>([blankLine()])
