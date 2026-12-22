@@ -16,7 +16,7 @@ Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y
 
 La respuesta son las horas de corte que toma esta orden con sus cuadrillas tal como están. El tamaño de las cuadrillas es fijo: una orden más grande toma más tiempo, nunca más personas. Debajo van los turnos de su duración de turno y la barra contra su horizonte de planeación, de 1 a 5 turnos. Pasado el horizonte, la página dice cuántas horas de corte más necesita la orden. Se nombra el recurso que marca el ritmo: la cuadrilla de corte, la cuadrilla de apoyo, los plotters, o las mesas cuando el reposo está encendido.
 
-Las fichas, el flujo, el plan de tendido y la lista de trazos siguen a la respuesta. Los minutos por actividad, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
+Las fichas siguen a la respuesta en el orden en que planea una sala de corte: si la orden cabe en el turno, la tela por entregar, los trazos por pedir, las personas y luego el costo. Después vienen el flujo, la tela por entregar, el plan de tendido y los trazos por pedir. Personas y minutos, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
 
 ## El plan de tendidos, con sus trazos
 
@@ -46,7 +46,7 @@ Capas máximas para esta corrida: 40
 
 ## Tallas en un mismo trazo
 
-Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. La lista de trazos muestra cada trazo con sus tallas, juegos, copias, color y capas.
+Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. Trazos por pedir muestra cada trazo con sus tallas, juegos, copias, color y capas.
 
 Con el margen de empalme encendido para una tela, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
 

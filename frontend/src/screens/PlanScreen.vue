@@ -8,6 +8,7 @@ import { toast } from 'vue-sonner'
 import GuideSwitch from '@/components/calc/GuideSwitch.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
 import ExportLinks from '@/components/cutting/ExportLinks.vue'
+import Fabric from '@/components/cutting/Fabric.vue'
 import Flow from '@/components/cutting/Flow.vue'
 import LayPlan from '@/components/cutting/LayPlan.vue'
 import MarkerList from '@/components/cutting/MarkerList.vue'
@@ -597,8 +598,11 @@ const fabricLabel = (fabric: string, key: string) => {
         <div class="wrap tiles-wrap"><Tiles :view="view" /></div>
         <div class="wrap">
           <Flow :view="view" :lines="counted.length" :guide="guide.isOn.value" :note="sample ? `${t('calc.sample.label')} ${sampleSource}` : t('calc.sample.own')" :math-id="MATH_ID" />
+          <!-- The order a cutting room plans in (the owner, Dec 22): the answer and tiles say whether it fits the
+               shift; then the fabric to issue, the markers to request, the people, and the math and settings. -->
           <div class="sec">
-            <LayPlan :view="view" />
+            <Fabric :view="view" />
+            <LayPlan :view="view" style="margin-top:16px" />
             <MarkerList :view="view" />
           </div>
           <Minutes :view="view" />

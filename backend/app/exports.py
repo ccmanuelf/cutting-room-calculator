@@ -66,6 +66,13 @@ W = {
         "q_materials": "How much fabric does the order use, and how many rolls does each fabric and color group "
                        "need?",
         "q_cost": "What does cutting this order cost, by activity, and per piece?",
+        "people": "People and crew hours",
+        "q_people": "Who does the work, and how many hours of work does each crew put into this order?",
+        "people_label": "Crew work hours for this order",
+        "people_cutting": "Cutting crew: {h} h of work for {n} {people}, who spread, load rolls and cut.",
+        "people_support": "Support crew: {h} h of work for {n} {people}, who handle the stacks, the plotter and new "
+                          "markers.",
+        "people_none": "No support crew: the cutting crew also handles the stacks, the plotter and new markers.",
         "hours_label": "Cutting hours for this order", "h": "h",
         "hours_line": "{shifts} {shift_word} of {shift} h, set by the {by}.",
         "shift_one": "shift", "shift_many": "shifts",
@@ -157,6 +164,15 @@ W = {
         "q_layplan": "¿Cómo se tiende y se corta la orden, y qué trazos dibuja el equipo de trazado?",
         "q_materials": "¿Cuánta tela usa la orden, y cuántos rollos necesita cada grupo de tela y color?",
         "q_cost": "¿Cuánto cuesta cortar esta orden, por actividad y por pieza?",
+        "people": "Personas y horas de cuadrilla",
+        "q_people": "¿Quién hace el trabajo, y cuántas horas de trabajo pone cada cuadrilla en esta orden?",
+        "people_label": "Horas de trabajo de las cuadrillas en esta orden",
+        "people_cutting": "Cuadrilla de corte: {h} h de trabajo para {n} {people}, que tienden, cargan rollos y "
+                          "cortan.",
+        "people_support": "Cuadrilla de apoyo: {h} h de trabajo para {n} {people}, que manejan los bultos, el plotter "
+                          "y los trazos nuevos.",
+        "people_none": "Sin cuadrilla de apoyo: la cuadrilla de corte también maneja los bultos, el plotter y los "
+                       "trazos nuevos.",
         "hours_label": "Horas de corte de esta orden", "h": "h",
         "hours_line": "{shifts} {shift_word} de {shift} h, marcados por {by}.",
         "shift_one": "turno", "shift_many": "turnos",
@@ -547,6 +563,7 @@ def to_csv(view: dict, lang: str = "en", units: str = "us", tz: str | None = Non
 
 # ----------------------------------------------------------------------------------------------- the report
 LAYPLAN_STEPS = {"order", "layplan"}
+PLOTTER_CODES = ("printing",)  # plotter minutes: the plotters' hours, not a crew's
 MATERIAL_CODES = ("fabric_marker", "fabric_group", "rolls", "fabric_all", "fabric_piece", "fabric_m")
 CAPACITY_CODES = ("pieces_week", "plies_all_order", "plies_week", "pieces_hour", "pieces_all")
 COST_CODES = ("cost_", "labor", "marker_cost", "order_cost", "marker_yd")
@@ -560,6 +577,8 @@ def section_of(step_key: str, code: str, costs: bool) -> str:
         return "cost" if costs else "hours"
     if step_key in LAYPLAN_STEPS or code == "spreads_all":
         return "layplan"
+    if step_key == "minutes" and not code.startswith(PLOTTER_CODES):
+        return "people"
     return "hours"
 
 
@@ -685,12 +704,46 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
               plw=refs.code(c["plies_per_week"], "plies_week"), ph=refs.code(c["pieces_per_hour"], "pieces_hour"))],
         visuals=[K.BarChart(w["chart_hours"], w["chart_hours_caption"], [p[0] for p in hour_parts],
                             [p[1] for p in hour_parts], [_num(p[1], 2) for p in hour_parts], picked, "",
-                            w["hours_axis"]),
-                 K.Split(w["chart_minutes"], w["chart_minutes_caption"].format(total=_num(crew_total, 1)),
+                            w["hours_axis"])],
+        ticks=(c["cutting_hours"], c["horizon_hours"]),
+    )
+
+    # 4. People: who does the work and how many hours each crew puts in (the owner's order, Dec 22)
+    crew_min, support_min = refs.first("crew_min"), refs.first("support_min")
+    crew_work = refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
+                         refs.vals[crew_min] / 60 if crew_min else None)
+    support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
+                            refs.vals[support_min] / 60 if support_min else None)
+    both = f"(({crew_min})+({support_min}))/60" if crew_min and support_min else None
+    work = refs.num(c["crew_hours"] + c["support_hours"], both, 2,
+                    (refs.vals[crew_min] + refs.vals[support_min]) / 60 if both else None)
+    people_conditions = [order_cond, hour_conditions[1], hour_conditions[2],
+                         (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
+                          [], False)]
+    for name in ("spread_fixed_min", "spread_per_yd_min", "roll_loading_min", "cut_min_per_in", "drill_min_per_hole",
+                 "bundling_min", "numbering_min", "racking_min", "plotter_handling_min"):
+        people_conditions.append(setting("site", name))
+    if c["marker_making_on"]:
+        people_conditions.append(setting("site", "marker_making_min"))
+    people_lines = [Live(w["people_cutting"], h=crew_work, n=crew,
+                         people=Pick(crew, w["person_one"], w["person_many"]))]
+    # A live choice, so the workbook's line follows a support crew changed on its Inputs sheet.
+    people_lines.append(Cond("(support)>0" if refs.has("support") else None, c["support_crew"] > 0,
+                             Live(w["people_support"], h=support_work, n=support,
+                                  people=Pick(support, w["person_one"], w["person_many"])), w["people_none"]))
+    # One tile a crew, both always there (a support crew of 0 reads 0 h), so the workbook keeps its layout when a
+    # support crew is changed on its Inputs sheet.
+    crew_tiles = [("users", w["crew_h"], X(crew_work.value, crew_work.expr, 2, w["h"]),
+                   Live(w["c_people"], n=crew, people=Pick(crew, w["person_one"], w["person_many"]))),
+                  ("users", w["support_h"], X(support_work.value, support_work.expr, 2, w["h"]),
+                   Live(w["c_people"], n=support, people=Pick(support, w["person_one"], w["person_many"])))]
+    people_part = Part(
+        "people", "users", w["people"], w["q_people"], people_conditions, w["people_label"], work, w["h"],
+        people_lines, tiles=crew_tiles,
+        visuals=[K.Split(w["chart_minutes"], w["chart_minutes_caption"].format(total=_num(crew_total, 1)),
                          [(w[key], v, f"{_num(v, 1)} min", colors[i % len(colors)])
                           for i, (key, v) in enumerate(activity)],
                          [(w["printing"], f'{_num(mi["printing"], 2)} min')])],
-        ticks=(c["cutting_hours"], c["horizon_hours"]),
     )
 
     # 2. Lay plan and marker list
@@ -756,10 +809,13 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     materials_part = Part("materials", "stack", w["materials"], w["q_materials"], mat_conditions,
                           w["materials_label"], fabric, lu, [materials_line], tiles=tiles)
 
-    parts = [hours_part, layplan_part, materials_part]
+    # The order a cutting room plans in (the owner, Dec 22): does it fit the shift, the fabric to issue, the markers
+    # to request, the people, then the cost.
+    parts = [hours_part, materials_part, layplan_part, people_part]
     cover = [Cover("clock", w["hours"], hours, w["h"], fit, "hours"),
+             Cover("stack", w["materials"], fabric, lu, materials_line, "materials"),
              Cover("table", w["layplan"], spreads, spreads_unit, markers_line, "layplan"),
-             Cover("stack", w["materials"], fabric, lu, materials_line, "materials")]
+             Cover("users", w["people"], work, w["h"], people_lines[0], "people")]
     if costs:
         cost = out["cost"]
         labor = cost["labor_by_activity"]

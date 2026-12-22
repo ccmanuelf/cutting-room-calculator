@@ -233,9 +233,7 @@
     },
     "tiles": {
       "fabric": "Fabric",
-      "perPiece": "{v} {u} per piece",
       "groups": "{n} fabric and color group | {n} fabric and color groups",
-      "rolls": "Rolls",
       "shifts": "Shifts",
       "shiftUnit": "shift | shifts",
       "shiftsSub": "{crew} cutting + {support} support, against a {horizon} horizon",
@@ -243,7 +241,13 @@
       "pcsWk": "pieces a week",
       "capacitySub": "{plies} plies a week · {ph} pieces an hour",
       "cost": "Cost per piece",
-      "costSub": "labor ${labor} + marker ${marker} = ${total}"
+      "costSub": "labor ${labor} + marker ${marker} = ${total}",
+      "fabricSub": "{v} {u} per piece · {rolls} · {groups}",
+      "markers": "Markers to request",
+      "markersSub": "{spreads} · {plies}",
+      "people": "Crew work hours",
+      "peopleSub": "cutting crew {crew} h · support crew {support} h",
+      "peopleOne": "all on the cutting crew, {crew} h"
     },
     "flow": {
       "title": "How the answer was made",
@@ -291,7 +295,7 @@
       "markerOver": "{n} extra piece ({pct}%), from the marker; overproduction is off | {n} extra pieces ({pct}%), from the marker; overproduction is off"
     },
     "markers": {
-      "title": "Marker list",
+      "title": "Markers to request",
       "lead": "{n} marker to make or print | {n} markers to make or print",
       "number": "Marker",
       "style": "Style",
@@ -303,7 +307,7 @@
       "length": "Length, {u}"
     },
     "minutes": {
-      "title": "Minutes by activity",
+      "title": "People and minutes",
       "activity": "Activity",
       "how": "How it is counted",
       "resource": "Resource",
@@ -455,7 +459,16 @@
       "plies": "{n} ply | {n} plies",
       "rolls": "{n} roll | {n} rolls"
     },
-    "savedButton": "Saved"
+    "savedButton": "Saved",
+    "fabric": {
+      "title": "Fabric to issue",
+      "q": "How much fabric does each fabric and color take, in how many rolls?",
+      "group": "Fabric and color",
+      "yd": "Fabric, {u}",
+      "rolls": "Rolls",
+      "roll": "Roll, {u}",
+      "total": "Total"
+    }
   },
   "calc": {
     "atLeast": "At least",

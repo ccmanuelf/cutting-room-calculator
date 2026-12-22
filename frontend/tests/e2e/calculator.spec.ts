@@ -33,10 +33,15 @@ test('a first visit opens the published sample order with its answer and its not
 test('the worked example from the guide gives the guide\'s numbers, and a saved run keeps its one-run change', async ({ page }) => {
   await workedExample(page)
   await expect(page.getByTestId('one-run')).toBeVisible()
+  // The tiles in the order a cutting room plans (the owner, Dec 22): the shift, fabric, markers, people, cost.
+  await expect(page.getByTestId('tiles').locator('[data-testid^="tile-"]')).toHaveText([/shift/i, /pieces a week/, /644\.4/, /Markers to request/, /Crew work hours/, /Cost per piece/])
   await expect(page.getByTestId('tile-yd')).toContainText('644.4')
-  await expect(page.getByTestId('tile-rolls')).toContainText('5')
+  await expect(page.getByTestId('tile-yd')).toContainText('5 rolls')
+  await expect(page.getByTestId('tile-markers')).toContainText('2 spreads')
+  await expect(page.getByTestId('tile-people')).toContainText('8.07')
   await expect(page.getByTestId('tile-pw')).toContainText('48,846')
   await expect(page.getByTestId('tile-cpp')).toContainText('$0.0235')
+  await expect(page.getByTestId('fabric')).toContainText('644.4')
 
   await page.getByLabel('Order name').fill('E2E order')
   await page.getByLabel('Product or style').fill('Polo shirt P-200')

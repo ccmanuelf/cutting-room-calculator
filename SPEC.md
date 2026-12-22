@@ -29,7 +29,11 @@ four, one per calculator, each in its own color: scissors over a ruler on a teal
 AC25). It shows beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon. The
 app's name always shows beside or near it, so screen readers skip the mark. The order takes an optional product or
 style and description, named on the answer and every export (AC26); the hand-off file is left as it is, since its
-fields are versioned with the other calculators (`docs/CONVENTIONS.md`).
+fields are versioned with the other calculators (`docs/CONVENTIONS.md`). The answer follows the order a cutting room
+plans in: does the order fit the shift, the fabric to issue, the markers to request, the people, then the cost
+(AC28). The tiles, the page's sections, the PDF's sections and the XLSX's section sheets keep that order; a new
+section on the people answers the hours of work each crew puts into the order, with each crew's own tile. Every
+Spanish screen and report reads in Spanish (AC27, closing D4).
 
 ## Problem
 
@@ -170,6 +174,7 @@ $1.00 a yard) that a configurator replaces.
 | AC25 | 【M】 (Dec 22) The app shows its own mark, scissors over a ruler on a teal tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
 | AC26 | 【M】 (Dec 22) The answer, the PDF's cover, the CSV and the XLSX summary name the product the numbers are for (the optional product or style and description, trimmed, or a line saying the order names none); a named product also follows the result's name on each PDF section's heading line and footer, cut to its half of the footer, and atop each XLSX section sheet; a product past its length or on two lines stops the run with its name; a long one keeps the cover on its one page; the sample carries a made-up product; no number and no hand-off field changes | `backend/tests/test_product.py`, `frontend/tests/unit/plan-answer.test.ts`, e2e `calculator.spec.ts` |
 | AC27 | 【M】 (Dec 22, closing D4) On the Spanish page and in the Spanish PDF, CSV and XLSX, every setting's label, note and unit word, every message the backend writes (errors, flags, warnings, settings version notes) and every one-run change reads in Spanish; English is unchanged; a name the person typed (a fabric type, a site profile, the order's own text) stays as typed. The page holds the setting words in its locale files and the backend holds the same Spanish for the reports, kept equal by a test | `backend/tests/test_words.py`, `frontend/tests/unit/setting-words.test.ts`, e2e `shell.spec.ts` |
+| AC28 | 【M】 (Dec 22) The tiles, the page's sections, the PDF's cover and sections and the XLSX's section sheets follow the cutting room's order: does it fit the shift (shifts, capacity), the fabric to issue, the markers to request, the people, then the cost for PowerUser and Admin. The people section answers the crews' hours of work for the order (cutting crew plus support crew), one tile a crew, with the minutes by activity and the math behind those minutes; with no support crew it says the cutting crew carries all of it, for the same hours | `backend/tests/test_face.py`, `backend/tests/test_api.py`, `backend/tests/test_xlsx_live.py`, e2e `calculator.spec.ts` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation

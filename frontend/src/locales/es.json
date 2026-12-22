@@ -233,9 +233,7 @@
     },
     "tiles": {
       "fabric": "Tela",
-      "perPiece": "{v} {u} por pieza",
       "groups": "{n} grupo de tela y color | {n} grupos de tela y color",
-      "rolls": "Rollos",
       "shifts": "Turnos",
       "shiftUnit": "turno | turnos",
       "shiftsSub": "{crew} de corte + {support} de apoyo, contra un horizonte de {horizon}",
@@ -243,7 +241,13 @@
       "pcsWk": "piezas por semana",
       "capacitySub": "{plies} capas por semana · {ph} piezas por hora",
       "cost": "Costo por pieza",
-      "costSub": "mano de obra ${labor} + trazo ${marker} = ${total}"
+      "costSub": "mano de obra ${labor} + trazo ${marker} = ${total}",
+      "fabricSub": "{v} {u} por pieza · {rolls} · {groups}",
+      "markers": "Trazos por pedir",
+      "markersSub": "{spreads} · {plies}",
+      "people": "Horas de cuadrilla",
+      "peopleSub": "cuadrilla de corte {crew} h · de apoyo {support} h",
+      "peopleOne": "todo en la cuadrilla de corte, {crew} h"
     },
     "flow": {
       "title": "Cómo se obtuvo la respuesta",
@@ -291,7 +295,7 @@
       "markerOver": "{n} pieza de más ({pct}%), por el trazo; la sobreproducción está apagada | {n} piezas de más ({pct}%), por el trazo; la sobreproducción está apagada"
     },
     "markers": {
-      "title": "Lista de trazos",
+      "title": "Trazos por pedir",
       "lead": "{n} trazo por hacer o imprimir | {n} trazos por hacer o imprimir",
       "number": "Trazo",
       "style": "Estilo",
@@ -303,7 +307,7 @@
       "length": "Largo, {u}"
     },
     "minutes": {
-      "title": "Minutos por actividad",
+      "title": "Personas y minutos",
       "activity": "Actividad",
       "how": "Cómo se cuenta",
       "resource": "Recurso",
@@ -455,7 +459,16 @@
       "plies": "{n} capa | {n} capas",
       "rolls": "{n} rollo | {n} rollos"
     },
-    "savedButton": "Guardado"
+    "savedButton": "Guardado",
+    "fabric": {
+      "title": "Tela por entregar",
+      "q": "¿Cuánta tela lleva cada tela y color, y en cuántos rollos?",
+      "group": "Tela y color",
+      "yd": "Tela, {u}",
+      "rolls": "Rollos",
+      "roll": "Rollo, {u}",
+      "total": "Total"
+    }
   },
   "calc": {
     "atLeast": "Al menos",

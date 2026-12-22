@@ -152,8 +152,9 @@ def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     code, _, raw = call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx")
     assert code == 200
     book = load_workbook(io.BytesIO(raw))
-    assert book.sheetnames[:6] == ["Summary", "Cutting hours and capacity", "Lay plan and marker list",
-                                   "Fabric and rolls", "Cost", "Inputs"]
+    # The order a cutting room plans in (the owner, Dec 22): the shift, the fabric, the markers, the people, the cost.
+    assert book.sheetnames[:7] == ["Summary", "Cutting hours and capacity", "Fabric and rolls",
+                                   "Lay plan and marker list", "People and crew hours", "Cost", "Inputs"]
     assert {"Order lines", "Marker request list", "Spreads", "Capacity", "Cost"} <= set(book.sheetnames)
     assert "hours" in book.defined_names and "cost_piece" in book.defined_names
     capacity = {row[0]: row[1] for row in book["Capacity"].iter_rows(values_only=True)}
