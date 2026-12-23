@@ -144,3 +144,22 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: the two-place line stays (the guide's checked example uses it) and a last line,
     the hours as the answer shows them, ends the step; the heading shows one decimal.
+
+- **2026-12-23 — The cost line and every copy of the crews' hours add up as shown** (pull request 11)
+  - Produced: the cost line's labor and marker paper each rounded alone, and the answer's "Set by the cutting crew"
+    line reading the crew's hours rounded alone, while the tiles showed the parts that add up.
+  - Wrong: a large order's cost line missed its total by a hundredth, and the answer said 6.49 h beside a tile of
+    6.50.
+  - Caught by: the owner's sweep on his Mac.
+  - Decision: the owner's: "Please address all findings and fix as needed". The labor and marker paper take the
+    crews' rule (`cost_parts`, `costParts`); the answer's line reads the crews' parts (`crewParts`). No figure changed.
+
+- **2026-12-23 — The cost table and its chart keep each row rounded alone** (pull request 11)
+  - Produced: the cost table's and the cost chart's marker paper moved by a hundredth to fit the cost line's labor,
+    and the records said the cost table, the chart and the minutes table add up.
+  - Wrong: neither shows the labor, so the moved marker paper could make rows that added up miss by a hundredth; the
+    activity rows are each rounded alone, so the claim did not hold.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the cost table and the chart show the marker paper rounded alone again; the
+    cost tile and the cost line add up, the minutes table's labor total reads the cost line's labor, and SPEC AC29
+    and `docs/SETTLED.md` 49 say so.

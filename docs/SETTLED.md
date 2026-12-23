@@ -111,9 +111,9 @@ owner's settled list, updated Dec 19, 2026.
 
 ## Settled Dec 23 (the owner's yes to fix the older-data and translation review)
 
-47. One section order everywhere (Dec 23): the shift (hours and capacity) > fabric > markers > people > cost, on the
-    page, in the report body, the full tables of the PDF, XLSX and CSV, and the guide (EN and ES); settings and notes
-    stay at the end.
+47. One section order everywhere (Dec 23): the shift (hours and capacity) > fabric > markers (the marker list, then
+    its lay plan) > people > cost, on the page, in the report body, the full tables of the PDF, XLSX and CSV, and the
+    guide (EN and ES); settings and notes stay at the end.
 48. A store an older version wrote reads in today's shape and wording, no stored value changed and no fabric type,
     profile or site added or removed; a saved result missing a part opens as an earlier version's result, numbers as
     saved. Flags, warnings and version notes are kept as codes and written in the reader's language; the seed's own
@@ -124,4 +124,10 @@ owner's settled list, updated Dec 19, 2026.
 49. Every number the backend shows rounds half up on its decimal value, as the page and the workbook do (22.985 reads
     22.99), through `backend/app/engine/rounding.py`; a figure shown to fixed places (the CSV, the appendix, the
     headings) keeps its trailing zeros. A guardian test fails on Python's round() or a format precision in a display
-    path. The math's cutting hours step ends on the hours as the answer shows them, to one decimal.
+    path. The math's cutting hours step ends on the hours as the answer shows them, to one decimal. Two parts shown
+    beside their total add up to it as shown (Dec 23, the owner's Mac sweep): the crews' hours (tiles, meters, the
+    answer's line, the hours chart, the capacity table, the people section), and the labor and the marker paper on the
+    cost tile and the cost line (PDF and XLSX). The minutes table's labor total reads the cost line's labor, so the
+    page shows one labor figure; its activity rows are each rounded alone and can miss that total by a hundredth. The
+    cost table (PDF appendix, XLSX, CSV) and the cost chart show the activities and the marker paper, each rounded
+    alone, as before.

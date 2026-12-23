@@ -114,6 +114,10 @@ test('the answer leads and the working detail starts folded, each section one pr
   // The answer, the tiles, the flow, the lay plan and the marker list stay in view
   for (const shown of ['tile-yd', 'flow', 'lay-plan', 'marker-list'])
     await expect(page.getByTestId(shown)).toBeVisible()
+  // The markers to request come before their lay plan, as in the exports and the guide (the owner's Mac sweep, Dec 23)
+  const order = await page.locator('[data-testid="fabric"], [data-testid="marker-list"], [data-testid="lay-plan"]')
+    .evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
+  expect(order).toEqual(['fabric', 'marker-list', 'lay-plan'])
   for (const section of ['math', 'minutes', 'settings-used']) {
     const toggle = page.getByTestId(section).getByTestId('fold-toggle')
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { halfUp, shownParts } from '@/lib/format'
+import { costParts, crewParts, halfUp, shownParts } from '@/lib/format'
 
 // The crew hours tile's parts add up to its total as shown (the owner's Mac check, Dec 22). The same cases as
 // backend/tests/test_face.py, so the page and the reports show the same parts.
@@ -23,5 +23,18 @@ describe('shown parts', () => {
   it('rounds halves away from zero, as a spreadsheet does', () => {
     expect(halfUp(0.125, 2)).toBe(0.13)
     expect(halfUp(1.005, 2)).toBe(1.01)
+  })
+
+  it('shows the labor and the marker paper so they add up to the order\'s cost as shown', () => {
+    // 87.977864 + 25.227 = 113.204864: alone they read 87.98 + 25.23 = 113.21 beside 113.20 (the owner's Mac sweep,
+    // Dec 23, on a large order). backend/tests/test_shown_numbers.py runs the same order through the reports.
+    const [labor, marker] = costParts({ total: 113.204864, labor: 87.977864, marker: 25.227 })
+    expect([labor, marker]).toEqual([87.98, 25.22])
+    expect(halfUp(labor + marker, 2)).toBe(113.2)
+  })
+
+  it('gives the cutting crew the work hours when there is no support crew', () => {
+    expect(crewParts({ work_hours: 7.2325, crew_hours: 7.2325, support_hours: 0, support_crew: 0 })).toEqual([7.2325, 0])
+    expect(crewParts({ work_hours: 6.9861, crew_hours: 6.4936, support_hours: 0.4925, support_crew: 1 })).toEqual([6.5, 0.49])
   })
 })

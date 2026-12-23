@@ -4,6 +4,8 @@ import type { App } from 'vue'
 import { createApp, h, nextTick } from 'vue'
 import { api } from '@/api'
 import Meters from '@/components/cutting/Meters.vue'
+import Minutes from '@/components/cutting/Minutes.vue'
+import Tiles from '@/components/cutting/Tiles.vue'
 import { i18n } from '@/i18n'
 import { units } from '@/lib/units'
 import ResultView from '@/screens/ResultView.vue'
@@ -83,5 +85,60 @@ describe('the meters', () => {
     const host = mountIn(Meters, { view, partial: false })
     expect(host.querySelector('[data-testid="meter-crew"] .mt-val b')?.textContent).toBe('6.50')
     expect(host.querySelector('[data-testid="meter-support"] .mt-val b')?.textContent).toBe('0.49')
+  })
+})
+
+describe('the cost tile', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(app => app.unmount())
+  })
+
+  it('shows the labor and the marker paper so they add up to the order\'s cost as shown', () => {
+    // A large order's cost line in the owner's Mac sweep (Dec 23) missed its total by a hundredth; this one reads
+    // 87.98 + 25.23 beside 113.20 when each part is rounded alone. The part whose rounding moved it furthest takes the
+    // hundredth.
+    const capacity = {
+      crew: 2, support_crew: 1, plotters: 1, tables: 1, horizon_shifts: 1, shift_hours: 8, bottleneck: 'crew',
+      crew_hours: 6.4949, support_hours: 0.4921, work_hours: 6.987, shifts: 0.55, pieces_per_week: 1000,
+      plies_per_week: 100, pieces_per_hour: 10,
+    }
+    const view = {
+      shows_cost: true,
+      output: { capacity, spreads: [], markers: [], lines: [], counts: { spreads: 1, plies: 40 },
+                bom: { groups: [], fabric_yd: 100, fabric_yd_per_piece: 0.1, rolls: 1 },
+                cost: { labor: 87.977864, marker: 25.227, total: 113.204864, per_piece: 0.0307 } },
+      settings_used: [{ scope: 'site', name: 'table_length_yd', value: 30 }],
+    } as unknown as Result
+    const host = mountIn(Tiles, { view })
+    const sub = host.querySelector('[data-testid="tile-cpp"] .s')?.textContent ?? ''
+    expect(sub).toContain('87.98')
+    expect(sub).toContain('25.22')
+    expect(sub).toContain('113.20')
+    expect(host.querySelector('[data-testid="tile-people"] .s')?.textContent).toContain('6.50')
+  })
+})
+
+describe('the minutes table\'s labor total', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(app => app.unmount())
+  })
+
+  it('reads the cost line\'s labor, while each activity row is rounded alone (docs/SETTLED.md 49)', () => {
+    // 10.004 + 5.004 = 15.008: alone the labor reads 10.00 + 5.00 beside 15.01, so the labor takes the hundredth (10.01,
+    // the cost line's and the cost tile's). The two activities read 5.00 each, rounded alone, and miss it by a hundredth.
+    const minutes = { spreading: 10, roll_loading: 0, cutting: 10, handling: 0, plotter_handling: 0, printing: 1,
+                      marker_making: 0, crew: 20 }
+    const view = {
+      shows_cost: true,
+      output: { minutes, capacity: { support_crew: 0, marker_making_on: false },
+                cost: { labor: 10.004, marker: 5.004, total: 15.008, per_piece: 0.15,
+                        labor_by_activity: { spreading: 5.002, roll_loading: 0, cutting: 5.002, handling: 0,
+                                             plotter_handling: 0, marker_making: 0 } } },
+    } as unknown as Result
+    const host = mountIn(Minutes, { view })
+    const cells = [...host.querySelectorAll('tfoot td')].map(td => td.textContent?.trim())
+    expect(cells.at(-1)).toBe('$10.01')
+    const rows = [...host.querySelectorAll('tbody tr')].map(tr => tr.querySelectorAll('td')[3]?.textContent?.trim())
+    expect(rows.filter(r => r === '$5.00')).toHaveLength(2)
   })
 })

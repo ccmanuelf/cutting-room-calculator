@@ -3,7 +3,7 @@ import type { Result } from '@/api'
 import { IconAlertTriangle, IconChartBar, IconClockHour4, IconCoin, IconListDetails, IconRulerMeasure, IconUsers } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { number, shownParts } from '@/lib/format'
+import { costParts, crewParts, number } from '@/lib/format'
 import { longSpreads } from '@/lib/result'
 import { shownUnit, toShown, units } from '@/lib/units'
 
@@ -20,7 +20,7 @@ const nGroups = computed(() => o.value.bom.groups.length)
 const ifFit = computed(() => longSpreads(props.view).length > 0)
 // The two crews' hours, shown so they add up to the tile's total as shown.
 function peopleSub() {
-  const [crew, support] = shownParts(c.value.work_hours, c.value.crew_hours, c.value.support_hours)
+  const [crew, support] = crewParts(c.value)
   return t('cut.tiles.peopleSub', { crew: number(crew, 2), support: number(support, 2) })
 }
 const tiles = computed(() => {
@@ -32,8 +32,11 @@ const tiles = computed(() => {
     { key: 'markers', icon: IconListDetails, label: t('cut.tiles.markers'), value: number(markers, 0), unit: '', sub: t('cut.tiles.markersSub', { spreads: t('cut.count.spreads', { n: number(o.value.counts.spreads, 0) }, o.value.counts.spreads), plies: t('cut.count.plies', { n: number(o.value.counts.plies, 0) }, o.value.counts.plies) }), tag: 'BOM' },
     { key: 'people', icon: IconUsers, label: t('cut.tiles.people'), value: number(c.value.work_hours, 2), unit: 'h', sub: c.value.support_crew > 0 ? peopleSub() : t('cut.tiles.peopleOne', { crew: number(c.value.crew_hours, 2) }), tag: 'CRP' },
   ]
-  if (props.view.shows_cost && o.value.cost)
-    list.push({ key: 'cpp', icon: IconCoin, label: t('cut.tiles.cost'), value: `$${number(o.value.cost.per_piece, 4)}`, unit: '', sub: t('cut.tiles.costSub', { labor: number(o.value.cost.labor, 2), marker: number(o.value.cost.marker, 2), total: number(o.value.cost.total, 2) }), tag: 'PowerUser' })
+  if (props.view.shows_cost && o.value.cost) {
+    // Labor and marker paper shown so they add up to the order's cost as shown.
+    const [labor, marker] = costParts(o.value.cost)
+    list.push({ key: 'cpp', icon: IconCoin, label: t('cut.tiles.cost'), value: `$${number(o.value.cost.per_piece, 4)}`, unit: '', sub: t('cut.tiles.costSub', { labor: number(labor, 2), marker: number(marker, 2), total: number(o.value.cost.total, 2) }), tag: 'PowerUser' })
+  }
   return list
 })
 </script>

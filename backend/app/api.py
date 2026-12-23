@@ -263,7 +263,9 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
                                      "export it")
         # The hand-off file is read by another app, so it stays in English whatever the page's language.
         shown = view if kind == "json" else words.localize(view, lang, profile_names(session))
-        safe = re.sub(r"[^A-Za-z0-9._-]+", "-", shown["name"]).strip("-") or "order"
+        # The file is named for the order as the export names it (the hand-off file's English name, by design).
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "-", shown["name"]).strip("-") or ("orden" if kind != "json" and lang == "es"
+                                                                             else "order")
         suffix = "handoff.json" if kind == "json" else kind
         return Response(make(shown, lang, units, tz), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
