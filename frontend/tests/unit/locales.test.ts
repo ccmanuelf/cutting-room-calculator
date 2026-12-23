@@ -21,7 +21,8 @@ describe('the language files', () => {
   })
 
   // The owner's Mac recheck (Dec 23): Spanish read "PowerUser" and "Admin". The Spanish page and guide name the roles
-  // Lector, Creador, Usuario avanzado and Administrador, the words the embroidery calculator uses.
+  // Lector, Creador, Usuario avanzado and Administrador, the words the embroidery calculator uses. No screen renders
+  // `calc.role` (with its short forms) today; those keys are kept in step here for when a role switch is mounted.
   it('name every role in Spanish on the Spanish page and guide', () => {
     const english = /\b(Reader|Creator|PowerUser|Power|Admin)\b/
     expect(Object.entries(flatten(es)).filter(([, text]) => english.test(text))).toEqual([])
