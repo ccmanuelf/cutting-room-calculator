@@ -46,7 +46,7 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
     if len(lines) != len(SAMPLE_LINES) or not all(_same(a, b) for a, b in zip(lines, SAMPLE_LINES, strict=True)):
         raise HTTPException(422, "The order is no longer the sample: send it without the sample choice")
     fabric = fabrics_by_name.get(SAMPLE_LINES[0]["fabric_type"])
-    if fabric is None:  # said plainly; the sample never adds a fabric type to the person's list
+    if fabric is None:  # said plainly; this function adds no fabric type to the person's list
         raise HTTPException(422, f"The sample order uses the fabric type {SAMPLE_LINES[0]['fabric_type']}, which this "
                                  "site profile does not have")
     entry = fabric["max_plies"]

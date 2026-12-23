@@ -51,8 +51,8 @@ def seed_profile(name: str) -> dict:
     return next((p for p in seed if p["name"] == name), seed[0])
 
 
-# What the seed file says about a setting besides its value: shipped wording and how it is shown. None of these is
-# typed by a person (the Settings page changes values only), so an older store reads them as today's seed has them.
+# What the seed file says about a setting besides its value: shipped wording and how it is shown. A person changes
+# values alone through this app's routes (save_settings, add_profile), so an older store reads these as today's seed.
 SHIPPED_FIELDS = ("label", "note", "unit", "estimate", "cost", "kind", "group")
 
 
@@ -93,7 +93,7 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
             if key in fabric:
                 shaped[key] = _refreshed(fabric[key], entry)
             else:
-                # Only the splice allowance was ever added later; off is what the engine reads when it is missing.
+                # In the seed's history this is the splice allowance (Dec 19): off, what the engine read without it.
                 shaped[key] = copy.deepcopy(entry)
                 if saved_output is not None:
                     shaped[key]["source"] = "earlier"
@@ -177,7 +177,7 @@ OUTPUT_KEYS = {
 def is_current(output: dict) -> bool:
     """A result whose output holds every part the views and exports read. One saved before the Dec 19 rebuild (no
     marker list, no cutting hours), or missing any other part, keeps its numbers as saved, and the page names it and
-    offers Run again instead of a full view: nothing is worked out again or filled in."""
+    offers Run again instead of a full view; this view works out no number again and fills in none."""
     filled = before_the_support_crew(copy.deepcopy(output))
     for section, keys in OUTPUT_KEYS.items():
         part = filled if not section else filled.get(section)
