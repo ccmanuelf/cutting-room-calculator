@@ -141,3 +141,26 @@ owner's settled list, updated Dec 19, 2026.
     Manuel Campos for the manufacturing industry" on the page and beside the PDF's page number; the PDF footer leaves
     out the app's name, which stays on the cover, because the longer line with the name ran past its half of the footer.
     The font and icon licences are in the README's credits.
+
+## Settled Dec 23 (the simple first screen)
+
+51. The app opens on one floor question, "How long will this order take to cut?", for every role and the demo, as its
+    own tab; the full planner is unchanged, one tab away and at the end of "See how it's figured" (the owner: "Looks
+    perfect!!!" on the mock, "Yes, go with these." on its question, inputs and answer, "Yes, for every role").
+52. A color's sizes add up into the order's one marker: one line per color, its pieces the sum of its sizes (the owner:
+    "Add them up").
+53. The due date is quick buttons, Today, Tomorrow and In 3, 4 or 5 days, one cutting shift a day: the planning horizon
+    of 1 to 5 shifts (the owner: "Quick buttons").
+54. The simple screen sends the full planner's own request for the same order to the same live answer, so its figures
+    are the planner's; it shows hours first and shifts second (16), the spreads and plies and the fabric with its rolls
+    beside them, and the pieces to cut; past the due date it names more shifts with the same crew and the extra hours,
+    or a later date, never a bigger crew (25).
+55. No styles are listed on the simple screen: the app is generic, for whatever silhouettes the person plans to cut
+    (the owner: "there should not been styles listed. The app is generic and adaptable to whatever the user is
+    planning to cut"). A short "What you're cutting" line ("Lo que va a cortar") holds only what the marker math needs,
+    the marker length (yd, or m under the metric switch) and the garments per marker, filled in from the sample's
+    marker and editable right there (the owner: "Yes, do that"); both go on every color's line, the rest of the line
+    comes from the sample's, and an order of one's own sends the generic item word "Garment" ("Prenda") and no product.
+56. The simple screen keeps 41 too: a returning visit shows the last order the person left on this browser, kept in
+    the browser's own storage per person, as the embroidery calculator's quick answer does; a first visit opens on the
+    sample (the separate review, Dec 23, quoting 41).

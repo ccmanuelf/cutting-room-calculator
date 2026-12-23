@@ -5,9 +5,7 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FoldButton from '@/components/calc/FoldButton.vue'
 import { useFolds } from '@/lib/folds'
-import { exactNumber } from '@/lib/format'
-import { unitWord } from '@/lib/settingWords'
-import { shownUnit, toShown, units } from '@/lib/units'
+import { settingShown } from '@/lib/settingWords'
 
 // Settings this run used, exact: the values the calculation took, never rounded for display (the Dec 17 review found
 // 0.3627 shown as 0.36). A value changed for this run only, or kept by the published sample, is marked. The list starts
@@ -19,17 +17,7 @@ const { t } = useI18n()
 const fold = useFolds(() => ['p-set'])
 const power = computed(() => props.view.shows_cost)
 
-function shown(s: SettingUsed): string {
-  if (typeof s.value === 'boolean' || s.kind === 'bool')
-    return s.value ? t('cut.on') : t('cut.off')
-  if (s.value === null || s.value === undefined)
-    return t('cut.settings.notSet')
-  const unit = shownUnit(s.unit, units.value)
-  const text = exactNumber(toShown(Number(s.value), s.unit, units.value) as number, s.unit)
-  if (unit.startsWith('$/'))
-    return `$${text}${unit.slice(1)}`
-  return `${text} ${unit === 'count' ? '' : unitWord(unit)}`.trim()
-}
+const shown = (s: SettingUsed) => settingShown(s)
 const rows = computed(() => props.view.settings_used.filter(s => !s.cost || power.value))
 // The published sample keeps its own setting as a one-run value marked "sample"; that one leaves the list folded.
 watch(() => rows.value.some(s => s.one_run && s.source !== 'sample'), (changed) => {

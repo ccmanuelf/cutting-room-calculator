@@ -1,11 +1,14 @@
-// The in-app guide is plain text with three kinds of block: "## " headings, paragraphs, and ```example blocks
-// whose lines are "Label: value" inputs and "=> Name: value" expectations, each Name a formula of the math view.
-// backend/tests/test_guide.py runs every example through the calculator, so a number in the guide is a checked number.
+// The in-app guide is plain text with four kinds of block: "## " headings, paragraphs, ```example blocks whose lines
+// are "Label: value" inputs and "=> Name: value" expectations, each Name a formula of the math view, and ```quick
+// blocks of the same form for the quick answer, each label a word that screen shows. backend/tests/test_guide.py runs
+// every example through the calculator, and test_guide_quick.py and the browser test simple.spec.ts every quick one,
+// so a number in the guide is a checked number.
 
 export type GuideBlock =
   | { kind: 'heading', text: string }
   | { kind: 'paragraph', text: string }
   | { kind: 'example', inputs: [string, string][], expects: [string, string][] }
+  | { kind: 'quick', inputs: [string, string][], expects: [string, string][] }
 
 export function parseGuide(text: string): GuideBlock[] {
   const blocks: GuideBlock[] = []
@@ -18,9 +21,10 @@ export function parseGuide(text: string): GuideBlock[] {
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
-    if (line.startsWith('```example')) {
+    const fence = /^```(example|quick)\b/.exec(line)
+    if (fence) {
       flush()
-      const example: GuideBlock = { kind: 'example', inputs: [], expects: [] }
+      const example = { kind: fence[1] as 'example' | 'quick', inputs: [] as [string, string][], expects: [] as [string, string][] }
       for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) {
         const row = lines[i].trim()
         const expect = row.startsWith('=> ')

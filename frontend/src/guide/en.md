@@ -4,9 +4,25 @@ This guide is for the PowerUser and the Admin, who set the calculator up for eve
 
 The methods follow published cutting room practice and were checked against published studies and worked examples. Every default is a starting point: change it to fit your own tables, crew and times. A value marked estimate is a starting figure until someone times it in your room.
 
+## The quick answer
+
+The app opens on one question: how long will this order take to cut? Under What you're cutting, type the marker length and the garments one marker holds. Then type the pieces for each fabric color, or split a color by size (the sizes add up into the one marker), and pick when the order is due, one cutting shift a day. The answer gives the cutting hours, the shifts, the spreads and plies, the fabric to pull with its rolls, and the pieces to cut. The rest of the marker line comes from the sample's line, and everything else from your site's settings, so the figures are the full planner's for the same order. See how it's figured lists what it uses and each step; Open the full planner opens this order in Plan an order. A returning visit shows your last order, kept in this browser.
+
+```quick
+Marker length: 8.749 yd
+Garments per marker: 8
+Color: Navy
+Pieces: 600
+When is it due?: Tomorrow
+=> Cutting time for this order: 2.1 hours of cutting
+=> Spreads × plies: 3 × 25
+=> Fabric to pull: 660.3 yd, 5 rolls
+=> Pieces to cut: 600, as ordered
+```
+
 ## Start from the sample order
 
-A first visit opens a sample order, a sweatshirt from a published case study, with the step-by-step guide on. While the sample is unchanged it keeps its published setting of 40 maximum plies; change any value and the order is yours, and your site's settings apply. Load sample order brings it back; clearing your own order, or removing a line, shows Undo for five seconds.
+On a first visit, Plan an order opens a sample order, a sweatshirt from a published case study, with the step-by-step guide on. While the sample is unchanged it keeps its published setting of 40 maximum plies; change any value and the order is yours, and your site's settings apply. Load sample order brings it back; clearing your own order, or removing a line, shows Undo for five seconds.
 
 ## Enter an order
 

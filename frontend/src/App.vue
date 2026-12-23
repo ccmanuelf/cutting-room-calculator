@@ -12,12 +12,16 @@ import GuideScreen from '@/screens/GuideScreen.vue'
 import PlanScreen from '@/screens/PlanScreen.vue'
 import SavedScreen from '@/screens/SavedScreen.vue'
 import SettingsScreen from '@/screens/SettingsScreen.vue'
+import SimpleScreen from '@/screens/SimpleScreen.vue'
 import SignInScreen from '@/screens/SignInScreen.vue'
 
 const { t } = useI18n()
-const tab = ref('plan')
+// The simple first screen opens first, for every role (the owner, Dec 23: "Yes, for every role"); the full planner is
+// its own tab, one tap away.
+const tab = ref('simple')
 const loadError = ref('')
-// Set by the guide's "Try it" button, or by a saved result's "Run again": the plan screen fills its form from it.
+// Set by the guide's "Try it" button, a saved result's "Run again" or the simple screen's "Open the full planner": the
+// plan screen fills its form from it.
 const fill = ref<Fill | null>(null)
 
 const needsSignIn = computed(() => session.value?.mode === 'team' && !session.value.signed_in)
@@ -59,6 +63,7 @@ function openPlan(inputs: Fill) {
       <div class="shell-wrap tabbar">
         <!-- Wraps at phone width rather than widening the page. -->
         <TabsList class="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="simple">{{ t('tabs.simple') }}</TabsTrigger>
           <TabsTrigger value="plan">{{ t('tabs.plan') }}</TabsTrigger>
           <TabsTrigger value="saved">{{ t('tabs.saved') }}</TabsTrigger>
           <TabsTrigger value="settings">{{ t('tabs.settings') }}</TabsTrigger>
@@ -70,6 +75,9 @@ function openPlan(inputs: Fill) {
         </span>
         <button v-if="session.mode === 'team' && session.signed_in" type="button" class="obtn" @click="signOut">{{ t('shell.signOut') }}</button>
       </div>
+      <TabsContent value="simple">
+        <SimpleScreen @planner="openPlan" />
+      </TabsContent>
       <TabsContent value="plan">
         <PlanScreen :fill="fill" @filled="fill = null" />
       </TabsContent>

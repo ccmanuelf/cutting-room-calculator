@@ -8,7 +8,11 @@ import { expect, test } from '@playwright/test'
 async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
   await expect(page.getByTestId('order')).toBeVisible()
+  // The planner has loaded the sample once Start my own order shows, so a click on the order is not undone by it.
+  await expect(page.getByTestId('start-own')).toBeVisible()
 }
 
 // The guide's first worked example: 4,800 pieces, 60 pieces per 8 yd marker, 72 in perimeter, 40 plies for this run.
@@ -222,7 +226,7 @@ test('two sizes on one shared marker need the length only once and make one mark
 
 test('each screen has at most one primary button', async ({ page }) => {
   await firstVisit(page)
-  for (const name of ['Plan an order', 'Saved results', 'Settings', 'Guide', 'Accounts']) {
+  for (const name of ['Quick answer', 'Plan an order', 'Saved results', 'Settings', 'Guide', 'Accounts']) {
     await page.getByRole('tab', { name }).click()
     const primaries = page.locator('[role="tabpanel"]:visible button[data-variant="default"]')
     expect(await primaries.count(), name).toBeLessThanOrEqual(1)
