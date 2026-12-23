@@ -12,7 +12,7 @@ from app.engine import calc, layplan
 from app.engine.calc import InputError
 from app.main import security_headers
 
-from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
+from .http_client import WORKED_LINE, call, ok, profile_id, worked_profile
 from .xlsx_eval import _tokens
 from .test_engine_layplan import EXACT, OVER, line, run
 
@@ -131,7 +131,7 @@ def test_an_unreadable_settings_body_is_refused(server, body) -> None:
 
 def test_export_text_that_starts_like_a_formula_stays_text(server) -> None:
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     lines = [WORKED_LINE | {"item": "=1+1", "color": "@Navy"},
              WORKED_LINE | {"item": 'x"&HYPERLINK("http://example.invalid")&"', "color": "Red"}]
     run_id = ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "+order", "lines": lines}, status=201)["id"]

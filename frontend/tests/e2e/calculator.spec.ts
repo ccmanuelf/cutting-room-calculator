@@ -86,17 +86,23 @@ test('a guide example on settings that are not the guide\'s says so, and changes
   await expect(page.getByTestId('guide-differs')).toHaveCount(0)
 })
 
-test('a guide example whose fabric type the site does not have says so plainly', async ({ page }) => {
-  await page.route('**/api/profiles/*/settings', async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    body.fabric_types = body.fabric_types.filter((f: { name: string }) => f.name !== 'Body')
-    await route.fulfill({ response, json: body })
-  })
+test('a fabric is a name typed on the order: two names keep their own spreads and rolls', async ({ page }) => {
+  // The owner, Dec 23: no fabric list. The fabric is a label that groups the lines; every fabric uses the one set.
   await firstVisit(page)
-  await page.getByRole('tab', { name: 'Guide' }).click()
-  await page.getByTestId('guide-example').first().getByRole('button', { name: 'Try it' }).click()
-  await expect(page.getByTestId('guide-differs')).toContainText('uses the fabric type Body, which this site profile does not have')
+  await page.getByTestId('start-own').click()
+  const fabric = page.getByTestId('line-1').getByLabel('Fabric type')
+  await expect(fabric).toHaveJSProperty('tagName', 'INPUT')
+  const line = { 'Item': 'Tee', 'Color': 'Navy', 'Quantity': '300', 'Pieces per marker': '6', 'Marker length': '5', 'Perimeter per piece': '80' }
+  for (const [n, name] of [[1, 'Denim 12 oz'], [2, 'Pocketing']] as const) {
+    if (n === 2)
+      await page.getByTestId('add-line').click()
+    for (const [label, value] of Object.entries({ ...line, 'Fabric type': name }))
+      await page.getByTestId(`line-${n}`).getByLabel(label).fill(value)
+  }
+  await expect(page.getByTestId('problem')).toHaveCount(0)
+  await expect(page.getByTestId('fabric-Denim 12 oz · Navy')).toBeVisible()
+  await expect(page.getByTestId('fabric-Pocketing · Navy')).toBeVisible()
+  await expect(page.getByTestId('lay-plan')).toContainText('at most 32 plies a spread')
 })
 
 test('the math shows the same fabric figure the tiles and the guide show', async ({ page }) => {
@@ -209,11 +215,7 @@ test('two sizes on one shared marker need the length only once and make one mark
   await page.getByTestId('start-own').click()
   const fill = async (n: number, values: Record<string, string>) => {
     for (const [label, value] of Object.entries(values)) {
-      const field = page.getByTestId(`line-${n}`).getByLabel(label)
-      if (label === 'Fabric type')
-        await field.selectOption(value)
-      else
-        await field.fill(value)
+      await page.getByTestId(`line-${n}`).getByLabel(label).fill(value)
     }
   }
   await fill(1, { 'Item': 'Product 3', 'Size': 'S', 'Color': 'Navy', 'Fabric type': 'Body', 'Quantity': '100', 'Pieces per marker': '2', 'Marker length': '6', 'Perimeter per piece': '60', 'Shared marker': 'M1' })

@@ -39,15 +39,17 @@ owner's settled list, updated Dec 19, 2026.
 
 14. Spreading is fixed minutes per ply plus minutes per yard, both estimates until a short and a long lay are timed
     (Dec 15). Why: start, stop and end cut happen once per ply.
-15. Overproduction 3% by default, set per product or material (Dec 15).
-16. End allowance 2 in per ply by default (one inch at each end), set per fabric (Dec 15).
-17. Rolls are counted per fabric type and color group (Dec 15).
+15. Overproduction 3% by default, set per product or material (Dec 15); one site value for every fabric since Dec 23
+    (57), and an item may still carry its own.
+16. End allowance 2 in per ply by default (one inch at each end), set per fabric (Dec 15); one value for every fabric
+    since Dec 23 (57).
+17. Rolls are counted per fabric and color group (Dec 15), the fabric being the name typed on the order (Dec 23, 58).
 18. Plotter time is its own resource, not crew labor; plotter handling per marker job is charged to the support crew,
     as an estimate. Plotter count is a site setting, 2 per six 30-yd tables by default (Dec 15).
 19. Ticketing mode is chosen on the order: per stack by default; per piece adds a small time per piece, as an estimate
     (Dec 15).
-20. "Parity" grouping is dropped; grouping is by fabric type and color, with an allow-grouping flag per product
-    (Dec 15).
+20. "Parity" grouping is dropped; grouping is by fabric and color, with an allow-grouping flag per product
+    (Dec 15); the fabric is the name typed on the order, and two names never share a spread (Dec 23, 58).
 21. Two input modes from the start: known markers, and estimate mode for quotes (Dec 16). Estimate mode handles single
     pieces (Dec 16).
 22. Marker making and relaxation are optional and off by default; relaxation occupies table capacity, it is not labor
@@ -68,9 +70,9 @@ owner's settled list, updated Dec 19, 2026.
     needs.
 30. Keep a style family together is a preference, on by default: in estimate mode a spread carries one style while
     the plan allows it.
-31. Maximum plies are set per fabric type: 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500.
-    Estimate mode prefers 16 plies or more where the spreads allow it (a soft floor, a site setting).
-32. A splice allowance per fabric is optional and off by default; when on, each roll joint on a known marker costs one
+31. Maximum plies were set per fabric type, 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500;
+    since Dec 23 they are one value for every fabric, 32 by default, from 1 up to 500 (57). Estimate mode prefers 16 plies or more where the spreads allow it (a soft floor, a site setting).
+32. A splice allowance (per fabric until Dec 23, one site value since, 57) is optional and off by default; when on, each roll joint on a known marker costs one
     marker's pieces, with the rolls counted on the lay length, as the fabric rolls are (Dec 19 review).
 33. The published sample keeps its own 40 plies while it is unchanged; any edit makes the order the person's own.
 34. Step 2, a joint solver that picks the size ratios itself, is not part of this step.
@@ -98,7 +100,7 @@ owner's settled list, updated Dec 19, 2026.
     shows the settings' labels, notes and units from its own locale files; the backend writes every message, flag,
     warning and version note in the language the page sends, because the reports need the same Spanish and the
     backend already writes the math in the page's language. Names a person typed
-    (fabric types, site profiles, the order's own text) stay as typed.
+    (fabrics, site profiles, the order's own text) stay as typed.
 45. The cutting crew is fixed: a big order means longer hours, not more people. The calculator never suggests a
     different crew size; past the horizon the page says how much longer the order takes, in hours and extra shifts
     (Dec 19). The planning horizon is 1 to 5 shifts.
@@ -115,7 +117,7 @@ owner's settled list, updated Dec 19, 2026.
     its lay plan) > people > cost, on the page, in the report body, the full tables of the PDF, XLSX and CSV, and the
     guide (EN and ES); settings and notes stay at the end.
 48. A store an older version wrote reads in today's shape and wording, no stored value changed and no fabric type,
-    profile or site added or removed; a saved result missing a part opens as an earlier version's result, numbers as
+    profile or site added or removed (since Dec 23 its fabric types fold once into one set, 59); a saved result missing a part opens as an earlier version's result, numbers as
     saved. Flags, warnings and version notes are kept as codes and written in the reader's language; the seed's own
     names read in Spanish on the Spanish page and reports, and names a person typed stay as typed.
     A shipped name stays in English where a person gave another of the same list its Spanish name, in every place a
@@ -164,3 +166,19 @@ owner's settled list, updated Dec 19, 2026.
 56. The simple screen keeps 41 too: a returning visit shows the last order the person left on this browser, kept in
     the browser's own storage per person, as the embroidery calculator's quick answer does; a first visit opens on the
     sample (the separate review, Dec 23, quoting 41).
+
+## Settled Dec 23 (one set of cutting values)
+
+57. No fabric list (the owner, on the list the settings carried: "Fabric list? Are your serious?", and "Yes, send the
+    fix" to the plan). The calculators are open and generic, for any shop, so they carry no list of fabrics: Settings
+    hold one set of cutting values for every fabric (maximum plies, roll length, cuttable width, end allowance,
+    relaxation time, splice allowance, overproduction tolerance) with the values they shipped with. The fabric is a
+    name typed on the order, a label on the order and every export, which selects no value.
+58. Two typed fabric names stay apart (the owner: "Keep them apart"): they never share a spread and each gets its own
+    roll count. Names are compared as the line sends them: the page trims spaces at either end, as on every text
+    field, and keeps the case, as the planner always compared them.
+59. A store saved with fabric types folds once, at start or when a version saved with them is first read, into a new
+    settings version: the values of Body, the sample's fabric and the seed's first, else of the first in its list, so
+    an order cut on it works out as before; its note names every value another fabric type held that differed (the
+    seed's list held 8 plies for vinyl or upholstery). A result saved before keeps its fabric types' values and shows
+    what it used.

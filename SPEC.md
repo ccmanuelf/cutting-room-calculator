@@ -12,7 +12,8 @@ Follows Calculator conventions note v1.3 (`docs/CONVENTIONS.md`, the public copy
 `docs/SETTLED.md`; where a line below and a settled decision differ, the settled decision is the later word.
 
 **Dec 19 update (approved by the owner that day, "Approved, start both"):** the approved page look with the math view,
-ratio markers step 1 (mixed markers, a marker request list, keep a style family together, maximum plies per fabric,
+ratio markers step 1 (mixed markers, a marker request list, keep a style family together, maximum plies per fabric
+(one value for every fabric since Dec 23, AC32),
 an optional splice allowance), the PowerUser guide with tested worked examples, the report layout, a planning horizon
 of 1 to 5 shifts, and the Dec 17 review's fixes. Ratio markers step 2 (a joint solver that picks size ratios) is not
 part of it.
@@ -53,6 +54,17 @@ product, and every other value comes from the site's settings, the same ones the
 the full planner's own request for the same order to the same live answer, so no figure is worked out apart from it
 and no figure changes.
 
+**Dec 23, one set of cutting values (the owner's word that day):** on the fabric list the settings carried, "Fabric
+list? Are your serious?", and to the plan to take it out, "Yes, send the fix". The calculator is open and generic,
+for any shop (apparel, upholstery, automotive seating), so it carries no list of fabrics. Settings hold one set of
+cutting values for every fabric: maximum plies, roll length, cuttable width, end allowance, relaxation time, splice
+allowance and the overproduction tolerance, with the values they shipped with (32 plies, 150 yd, 60 in, 1 in at each
+end, relaxation and splice allowance off, 3%). A fabric is a name typed on the order, on the quick screen's sample
+line and in the full planner: a label on the order and on every export, which selects no value. Asked whether two
+typed fabric names should stay apart, in separate spreads and roll counts, he answered "Keep them apart": the name
+groups the order's lines, so two names never share a spread and each gets its own rolls (`docs/SETTLED.md` 17, 20).
+A store saved with a fabric list folds once into one set, and every result saved before keeps what it used (AC32).
+
 ## Problem
 
 【M】 A production sequence usually treats cutting as one line with one time. In practice cutting is five activities
@@ -74,7 +86,7 @@ Cutting rooms in apparel and sewn-products plants, in two tiers (【M】 2026-12
 | Tier | Account roles | Typical positions | What they do |
 |---|---|---|---|
 | Everyday user | Creator, Reader | engineers, supervisors, leaders, shop floor staff | enter order lines, pick a site profile, run the plan, read yards, time, days and the spread-by-spread plan; the calculator uses the rates as hidden defaults |
-| Configurator | PowerUser, Admin | higher-level planning, engineering or finance staff | set site profiles, rates, time standards, fabric types and defaults; the only roles that see or change rates and cost |
+| Configurator | PowerUser, Admin | higher-level planning, engineering or finance staff | set site profiles, rates, time standards, the cutting values and defaults; the only roles that see or change rates and cost |
 
 Reader views saved results; Creator also enters orders and runs plans; PowerUser also changes settings, rates and
 costs; Admin also manages accounts. Solo mode has no sign-in and the one person is Admin; team mode signs everyone in.
@@ -92,14 +104,14 @@ it used.
 ### S2 — Quote an order with no marker yet (estimate mode)
 Given order lines with yards per piece and no marker, when a Creator runs the plan, then the app searches bites and
 plies, cuts every line exactly when overproduction is off (or says no exact plan fits), and never exceeds the table
-length or the fabric's maximum plies.
+length or the maximum plies.
 
 ### S3 — A configurator changes a setting
-Given a PowerUser, when they change a time standard, rate or fabric type and save, then a new settings version is
+Given a PowerUser, when they change a time standard, rate or cutting value and save, then a new settings version is
 recorded with who and when, results saved before keep their version, and the next run uses the new one.
 
 ### S4 — A configurator tries a value for one run
-Given a PowerUser or Admin, when they change a site or fabric value for one run, then the result marks the change and
+Given a PowerUser or Admin, when they change a setting for one run, then the result marks the change and
 the saved settings stay as they are.
 
 ### S5 — Everyday users never see rates or cost
@@ -185,8 +197,8 @@ $1.00 a yard) that a configurator replaces.
 | AC1 | The worked example's made-up order gives 644.44 yd, 5 rolls, 483.94 crew min (433.95 for the cutting crew of 2, 49.99 for the support crew of 1), 4.52 cutting hours (0.565 of an 8-hour shift), 48,846 pieces or 814 plies per week at 46 h (42,475 or 708 at 40 h), $112.79 and $0.0235 a piece | `backend/tests/test_engine_worked_example.py`, `test_api.py::test_the_worked_example_through_the_app`, `test_guide.py`, `frontend/tests/e2e/calculator.spec.ts` |
 | AC2 | The private check, on a real order kept outside the repo, at a 40 h week as a one-run setting with end allowance and plotter handling at 0, matches every time and cost line to the cent | `scripts/private_check.py`, run against the private folder (never committed) |
 | AC3 | With overproduction off, every line's pieces cut equal its quantity, or the result says no exact plan fits | `test_engine_layplan.py::test_every_line_cuts_exactly_without_overproduction` |
-| AC4 | No spread holds two colors or two fabric types; a line that does not allow grouping gets its own spreads | `test_no_spread_mixes_colors_or_fabric_types`, `test_a_line_that_does_not_allow_grouping_gets_its_own_spreads` |
-| AC5 | No spread is above the fabric's maximum plies or longer than the table | `test_engine_layplan.py` (every test asserts the plan), `test_a_piece_longer_than_the_table_is_named` |
+| AC4 | No spread holds two colors or two fabrics; a line that does not allow grouping gets its own spreads | `test_no_spread_mixes_colors_or_fabric_types`, `test_a_line_that_does_not_allow_grouping_gets_its_own_spreads` |
+| AC5 | No spread is above the maximum plies or longer than the table | `test_engine_layplan.py` (every test asserts the plan), `test_a_piece_longer_than_the_table_is_named` |
 | AC6 | Everyday users see no rate or cost on screen or in any export, and cannot save or change settings, even for one run | `test_api_team.py::test_everyday_roles_see_no_rate_or_cost_setting`, `::test_everyday_roles_cannot_save_settings`, `::test_a_creator_runs_with_run_choices_only`, `::test_an_everyday_export_carries_no_rate_or_cost`, `::test_an_everyday_pdf_has_no_cost_table` |
 | AC7 | A saved settings change makes a new version with who and when; old results keep theirs | `test_api.py::test_a_settings_change_makes_a_new_version_and_old_results_keep_theirs` |
 | AC8 | A one-run change is marked in its result and saves nothing | `test_api.py::test_a_one_run_change_is_marked_in_the_result_and_saves_nothing` |
@@ -196,7 +208,7 @@ $1.00 a yard) that a configurator replaces.
 | AC12 | Solo mode runs without sign-in as Admin; team mode signs everyone in with the four roles | `test_solo_mode_needs_no_sign_in_and_is_admin`, `test_team_mode_asks_everyone_to_sign_in`, `test_only_an_admin_manages_accounts` |
 | AC13 | The page calls exactly the routes the backend has, and the backend has no route the page does not call | `test_app.py::test_the_app_has_exactly_the_routes_the_page_calls`, `frontend/tests/unit/api.test.ts` |
 | AC14 | The last inputs used are kept per person for the next run | `test_api_team.py::test_last_inputs_are_kept_per_person` |
-| AC16 | Lines that share a marker are cut from one marker: its repeats are the largest its lines need, one line gives the length, markers are shared only inside one fabric type and color, and the marker list shows it once | `test_engine_markers.py` |
+| AC16 | Lines that share a marker are cut from one marker: its repeats are the largest its lines need, one line gives the length, markers are shared only inside one fabric and color, and the marker list shows it once | `test_engine_markers.py` |
 | AC17 | The splice allowance is off by default; when on, each roll joint adds one marker's sets | `test_engine_markers.py::test_the_splice_allowance_is_off_by_default`, `::test_the_splice_allowance_adds_one_marker_of_sets_at_each_roll_join` |
 | AC18 | Every formula in the math view lands on the number the page shows, in English and Spanish, yards and meters: each carries the calculation's own figure, whole, and rounds only where it is shown | `test_mathview.py` |
 | AC19 | Every worked example in the User Guide gives the guide's numbers through the app, in both languages, and an altered example fails | `test_guide.py` |
@@ -207,11 +219,12 @@ $1.00 a yard) that a configurator replaces.
 | AC24 | Settings saved before the support crew get it at its default of 1 person, and the crew reads as the cutting crew; a result saved before it reads it as 0, so its math, its settings used and every export give the numbers it was saved with | `test_api.py::test_a_store_saved_before_the_support_crew_gets_it_and_its_old_results_keep_theirs` |
 | AC25 | 【M】 (Dec 22) The app shows its own mark, scissors over a ruler on a teal tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
 | AC26 | 【M】 (Dec 22) The answer, the PDF's cover, the CSV and the XLSX summary name the product the numbers are for (the optional product or style and description, trimmed, or a line saying the order names none); a named product also follows the result's name on each PDF section's heading line, cut to the line, and the section's name in its footer, cut to its half of the footer, and atop each XLSX section sheet; a product past its length or on two lines stops the run with its name; a long one keeps the cover on its one page; the sample carries a made-up product; no number and no hand-off field changes | `backend/tests/test_product.py`, `frontend/tests/unit/plan-answer.test.ts`, e2e `calculator.spec.ts` |
-| AC27 | 【M】 (Dec 22, closing D4) On the Spanish page and in the Spanish PDF, CSV and XLSX, every setting's label, note and unit word, every message the backend writes (errors, flags, warnings, settings version notes) and every one-run change reads in Spanish; English is unchanged; a name the person typed (a fabric type, a site profile, the order's own text) stays as typed. The page holds the setting words in its locale files and the backend holds the same Spanish for the reports, kept equal by a test | `backend/tests/test_words.py`, `frontend/tests/unit/setting-words.test.ts`, e2e `shell.spec.ts` |
+| AC27 | 【M】 (Dec 22, closing D4) On the Spanish page and in the Spanish PDF, CSV and XLSX, every setting's label, note and unit word, every message the backend writes (errors, flags, warnings, settings version notes) and every one-run change reads in Spanish; English is unchanged; a name the person typed (a fabric, a site profile, the order's own text) stays as typed. The page holds the setting words in its locale files and the backend holds the same Spanish for the reports, kept equal by a test | `backend/tests/test_words.py`, `frontend/tests/unit/setting-words.test.ts`, e2e `shell.spec.ts` |
 | AC28 | 【M】 (Dec 22) The tiles, the page's sections, the PDF's cover and sections and the XLSX's section sheets follow the cutting room's order: does it fit the shift (shifts, capacity), the fabric to issue, the markers to request, the people, then the cost for PowerUser and Admin; the rolls show inside the fabric tile rather than in a tile of their own. The people section and its tile answer the crews' hours of work for the order, one figure from the engine (`capacity.work_hours` = ((cutting crew minutes) + (support crew minutes)) ÷ (60), 8.07 h in the worked example), with one tile a crew; the two crews' hours, wherever they show beside that total, are shown so they add up to it as shown (each rounded to the hundredth, the one whose rounding moved it furthest the other way taking a missing hundredth: 7.23 + 0.84 in the worked example; the owner's Mac check, Dec 22), with the minutes by activity and the math behind those minutes; with no support crew it says the cutting crew carries all of it, for the same hours | `backend/tests/test_face.py`, `backend/tests/test_api.py`, `backend/tests/test_xlsx_live.py`, `frontend/tests/unit/shown-parts.test.ts`, e2e `calculator.spec.ts` |
 | AC29 | 【M】 (Dec 23, the owner's yes to fix the Dec 22 older-data and translation review) A store or a saved result an older version wrote opens through the real server: a settings version takes today's labels, notes, units and marks and gets a missing setting from the seed with no stored value changed (a missing splice allowance reads off, the value the engine used, marked "before this setting" on a saved run), and no fabric type, profile or site is added or removed; a saved result missing any part its views and exports read opens as an earlier version's result with its numbers as saved, never recomputed. New runs keep their flags and warnings, and new settings versions their notes, as codes with their values, written in the reader's language when read; older English that reads as a shipped wording is read as its code, and a blank order name is kept blank and named "Untitled order" / "Orden sin nombre". On the Spanish page and in the Spanish reports the seed's own names (Site A and B, Body, Main, Lining, Vinyl or upholstery) read in Spanish while the store keeps them, and stay in English wherever a person gave another of the same list that Spanish name; the sample's own words (item, color, name, product, description) read in Spanish on a run of the sample, while the request and the store keep the English; names a person typed stay as typed. Every number the backend shows rounds half up (22.985 is 22.99), a figure shown to fixed places with its trailing zeros, and the math's cutting hours step ends on the hours as the answer shows them; the crews' hours add up to the work hours in the meters, the hours chart and the capacity table too. The full tables (PDF, XLSX, CSV) and the guide follow AC28's order, settings and notes last. A guide example opened on settings that are not the guide's says so on the plan screen. After the owner's Mac sweep (Dec 23, his yes to fix every finding): the labor and the marker paper add up to the order's cost as shown on the cost tile and the cost line, by the same rule as the crews' hours, and the minutes table's labor total reads the cost line's labor (the cost table and its chart keep each row rounded alone); every copy of the crews' hours on the page, the answer's line included, reads the same parts; the page shows the marker list before its lay plan, as the exports and the guide do; a saved run of the sample is listed under its own name in the page's language; an order an earlier version saved as "Untitled order" opens with a blank name. No figure changes | `backend/tests/test_old_store.py`, `backend/tests/test_shown_numbers.py`, `backend/tests/guardians/test_shown_numbers_round_half_up.py`, `backend/tests/test_words.py`, `backend/tests/test_names_taken.py`, `backend/tests/test_api.py`, `frontend/tests/unit/names.test.ts`, `frontend/tests/unit/sample-words.test.ts`, `frontend/tests/unit/saved-result.test.ts`, `frontend/tests/unit/guide-differs.test.ts`, `frontend/tests/unit/plan-answer.test.ts`, `frontend/tests/unit/shown-parts.test.ts`, `frontend/tests/unit/plan-name.test.ts`, `frontend/tests/unit/result-order.test.ts`, e2e `calculator.spec.ts`, `shell.spec.ts` |
 | AC30 | 【M】 (Dec 23, the owner's Mac recheck and his footer feedback) An order saved with a blank name, the sample included and also one an earlier version stored as "Untitled order", reads "Orden sin nombre" on the Spanish page, saved list, PDF, XLSX, CSV and download names, and "Untitled order" in English; a year shows with no thousands separator (2027) on the page and in every export; the Spanish page, guide and messages name the roles Lector, Creador, Usuario avanzado and Administrador; the report section that shows the marker list before its lay plan is titled "Marker list and lay plan" ("Lista de trazos y plan de tendidos"); the page's footer reads "Made by Manuel Campos for the manufacturing industry" ("Hecho por Manuel Campos para la industria manufacturera") and the PDF's page footer carries the same line beside the page number, the font and icon licences living in the README's credits. No figure changes | `backend/tests/test_api.py` (blank sample name, plan year in every export, the PDF's title and footer, the footer's fit), `backend/tests/test_words.py` (roles in Spanish), `backend/tests/test_xlsx_live.py`, `frontend/tests/unit/year-shown.test.ts`, `frontend/tests/unit/locales.test.ts` |
 | AC31 | 【M】 (Dec 23, the simple first screen) The app opens on the simple screen for every role, the demo included; a new visitor meets the sample with its note, Start my own order and Bring the sample back (which also restores the sample's marker, 8.749 yd and 8 garments); a Reader sees the full planner's reader note. No styles are listed: the "What you're cutting" line takes the marker length and garments per marker, and editing either makes the order one's own, as any other edit does. Its request for an order is the full planner's request for the same order (the same body to the same live answer): equal on 600 generated orders, small, large and incomplete, with the marker length and garments per marker varied (blank, 0, negative, unreadable and not-whole values included) and typed in yards or in meters, in both languages and for every role, and the lines it leaves out ("at least") are the lines the planner leaves out; a marker the planner's checks turn down leaves the answer out on both. The simple answer equals the planner's for the same order (the sample, one color due tomorrow, a large two-color order split by size, an incomplete one, and a typed marker in yards and in meters), every figure on it is read from the response and shown with the page's rounding, and no figure changes. Open the full planner opens the same order in Plan an order, and the planner's side of that check is the form it opens with, untouched: a marker typed with more than 6 decimals is read as the planner's field holds it, rounded to 6 decimals in the page's units, on both (the separate review, Dec 23). A returning visit shows the last order this person left on this browser (Where data goes), and a first visit the sample; a server that cannot be reached shows the app's load message. Each line's message is tied to its field (`aria-describedby`, `aria-invalid`), and each line's fields name the line ("Color, line 2"). It reads in English and Spanish, and at 360 px nothing is cut off, no tap target is under 44 px and no text under 14 px. The guide's quick example gives the guide's figures through the app, in both languages, and an altered example fails | `frontend/tests/unit/simple-body.test.ts`, `frontend/tests/unit/simple-kept.test.ts`, `frontend/tests/unit/simple-guide.test.ts`, `backend/tests/test_guide_quick.py`, e2e `simple.spec.ts`, `calculator.spec.ts` |
+| AC32 | 【M】 (Dec 23, "Fabric list? Are your serious?" and "Yes, send the fix"; on two typed names, "Keep them apart") Settings hold one set of cutting values (maximum plies, roll length, cuttable width, end allowance, relaxation time, splice allowance, overproduction tolerance) and no list of fabrics, shown with the same role rules as every setting (read-only for Creator and Reader); a request that names a fabric type in the settings is refused, saying so. The fabric is a name typed on the order (a text field with no list in the full planner; the sample's label on the quick screen), a label on the order and every export (CSV, XLSX, PDF, hand-off file) that selects no value: every fabric uses the one set. Two typed names never share a spread and each gets its own roll count. A store saved with fabric types folds once, at start or when a version saved with them is first read, into a new settings version that takes the values of Body, else of the first in its list, its note naming every value another held that differed (in the reader's language); a result saved before keeps its fabric types' values and shows what it used; a one-run change an older run kept by fabric type applies to the one set, unless two give one setting different values. The sample keeps its own 40 plies while untouched, its fabric reading Body (Cuerpo). With the shipped values no figure changes: the full backend suite and every known-answer check pass with no expected figure edited (the tests that held the fabric list now hold the one set), and the sample, the guide's worked examples and 240 generated orders give the same output through main and this change. The Settings screen reads in English and Spanish, and at 360 px the cutting values fit, with 44 px controls and no text under 14 px | `backend/tests/test_one_set.py`, `backend/tests/test_old_store.py`, `backend/tests/test_api.py`, `backend/tests/test_names_taken.py`, `backend/tests/test_words.py`, `frontend/tests/unit/paste.test.ts`, `frontend/tests/unit/units-format.test.ts`, `frontend/tests/unit/guide-differs.test.ts`, e2e `calculator.spec.ts`, `shell.spec.ts` |
 | AC15 | Unreadable input, run limits, wrong sign-in tries, the security headers, export text that starts like a formula and requests for another host name are each handled as S7 and *Where data goes* say | `backend/tests/test_security.py` |
 
 Capacity shows in the result's headline, its capacity table, the PDF and the hand-off file from one calculation
@@ -292,33 +305,36 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Plotter handling | min per marker job | 3 | Configurator | Manuel, 2026-12-15; estimate, flagged until timed | selecting and queuing the file, paper in and out, delivery to the table; charged to the support crew at the handling rate |
 | Spreading, fixed part (a) | min/ply | 0.3627 | Configurator | Manuel, 2026-12-15 (0.36 + 0.03 split); estimate, flagged until a short and a long lay are timed. Published: 1.2 min/ply [8] and 1.8 min/ply [7]; [4] grows with lay length | a + b × L gives 0.651 min/ply, the owner's earlier per-ply estimate, on a lay of about 9.6 yd |
 | Spreading, per yard (b) | min/yd | 0.03 | Configurator | Same as (a) | about 33 yd/min along the table |
-| Roll loading | min/roll | 8 | Configurator | Owner's estimate [1]. Differs: one timed case puts a roll on the stand in 1.35 min [8]; another spreads a whole roll in 3 to 5 min [10] | rolls counted per fabric type and color group (decided 2026-12-15) |
+| Roll loading | min/roll | 8 | Configurator | Owner's estimate [1]. Differs: one timed case puts a roll on the stand in 1.35 min [8]; another spreads a whole roll in 3 to 5 min [10] | rolls counted per fabric and color group (decided 2026-12-15) |
 | Cutting | min/in of perimeter | 0.04 | Configurator | Owner's estimate [1]. No published value per inch found; [7] gives 45 min for a 100-ply lay; [3] and [4] confirm it is per spread | per spread, same for 10 or 40 plies |
 | Drill hole | min/hole | 0.0414 | Configurator | Owner's estimate [1]; nothing published found |  |
 | Bundling and sorting | min/stack | 0.25 | Configurator | Owner's estimate [1]; [3] counts it per marker, with no value |  |
 | Numbering, top and bottom ply | min/stack | 0.0333 | Configurator | Owner's estimate [1] | default ticketing is per stack (decided 2026-12-15) |
 | Ticketing per piece | min/piece | 0.014 | Configurator | From [7], 70 parts per minute; flagged until timed (Manuel, 2026-12-15) | added to stack time only when an order picks per-piece ticketing |
 | Racking | min/stack | 0.0833 | Configurator | Owner's estimate [1]; nothing published found |  |
-| Overproduction tolerance | % | 3 | Configurator | Manuel, 2026-12-15; agrees with [5] (3, 5 or 7%) | site default; a fabric type or an item may carry its own |
+| Overproduction tolerance | % | 3 | Configurator | Manuel, 2026-12-15; agrees with [5] (3, 5 or 7%) | site value; an item may carry its own (one value for every fabric since Dec 23) |
 
-#### 2. Fabric types (a short list per site)
+#### 2. Cutting values (one set per site, the same for every fabric; Dec 23)
+
+Until Dec 23 these were kept per fabric type, in a list per site; since then they are one set among the site's
+settings, with the values the list shipped with, and the fabric is a name typed on the order (AC32).
 
 | Setting | Unit | Starting default | Who sets it |
 |---|---|---|---|
-| Name | text | Body, Main, Lining | Configurator |
-| Maximum plies | count | 20, 22, 25 (owner's estimates; the worked example uses 40) | Configurator |
+| Maximum plies | count | 32, from 1 up to 500 (the worked example uses 40) | Configurator |
 | Roll length | yd | 150 | Configurator |
 | Cuttable width | in | 60 | Configurator |
 | End allowance | in at each end of a ply | 1, so 2 in per ply (owner's estimate, Manuel 2026-12-15; [6] gives up to 2 cm at each end) | Configurator |
-| Overproduction tolerance | % | the site's 3 unless set (Manuel 2026-12-15: it varies by product and material) | Configurator |
 | Relaxation time | h per spread | 0, which means off (Manuel 2026-12-16: on only where a fabric needs it; no value yet) | Configurator |
+| Splice allowance | on/off | off (Dec 19) | Configurator |
+| Overproduction tolerance | % | 3, the site's value above (Manuel 2026-12-15: it varies by product and material; an item may carry its own) | Configurator |
 
 #### 3. Order lines (one row per item, size and color)
 
 | Field | Unit | Required | Who sets it |
 |---|---|---|---|
 | Product or style, and description (【M】 Dec 22) | text, up to 120 and 240 characters, one line each | no | Everyday user; what the numbers are for, labels that the calculation does not read (`test_product.py`) |
-| Item, size, color, fabric type (picked from the list) | text | yes | Everyday user |
+| Item, size, color, fabric type (a name typed on the order, Dec 23: it groups the lines and selects no value) | text | yes | Everyday user |
 | Quantity | pieces | yes | Everyday user |
 | Pieces per marker and marker length, or yards per piece if no marker exists yet | count, yd | one of the two | Everyday user |
 | New marker needed (nesting from existing patterns) | yes/no | default no; counted only when marker making is on | Everyday user |
@@ -326,7 +342,7 @@ Inputs come in three layers. The first two are **settings**: the configurator se
 | Perimeter per piece | in | for cutting time | Everyday user |
 | Drill holes per piece | count | default 0 | Everyday user |
 | Allow grouping with other items | yes/no | default yes | Everyday user |
-| Overproduction tolerance for this item | % | optional; blank uses the fabric type's | Configurator |
+| Overproduction tolerance for this item | % | optional; blank uses the site's | Configurator |
 
 **Run choices (everyday user):** site profile, overproduction allowed (default no), ticketing per stack (default) or per piece for new products and high-mix, low-volume orders, the tie-break among plans with the fewest spreads and extra pieces ("More plies per spread", the default, or "Shorter lays"), and the planning horizon in days. *(Dec 19 update: the horizon is counted in shifts, 1 to 5, and in estimate mode the run also chooses to keep a style family together, on by default; `docs/SETTLED.md` 30 and 45.)*
 
@@ -342,7 +358,7 @@ Two tiers are enough for this calculator. Account administration is the only fur
 
 **Two input modes****, both from the start** (decided 2026-12-16). Known markers: the user gives pieces per marker and marker length. Estimate: for quotes where no marker exists yet, the user gives yards per piece and the app works out how many pieces fit on a lay (as in the owner's lay plan notes). Both modes end in the same list of spreads, so the time and cost formulas below do not care which mode was used.
 
-**Grouping rule.** Order lines are grouped by fabric type and color. Colors and fabric types are never mixed in one spread. Inside a group, lines marked "allow grouping" may share a spread; a line marked "no" gets spreads of its own.
+**Grouping rule.** Order lines are grouped by fabric and color, the fabric being the name typed on the line (compared as the line sends it, spaces at either end trimmed by the page, case kept). Colors and fabrics are never mixed in one spread. Inside a group, lines marked "allow grouping" may share a spread; a line marked "no" gets spreads of its own.
 
 **Known markers mode (per line):**
 
@@ -350,12 +366,12 @@ Two tiers are enough for this calculator. Account administration is the only fur
 \text{repeats} = \lceil Q / s \rceil,\quad \text{spreads} = \lceil \text{repeats} / P_{max} \rceil,\quad \text{plies per spread} = \lceil \text{repeats} / \text{spreads} \rceil
 ```
 
-where Q is quantity, s is pieces per marker and P_max is the maximum plies of the fabric type. Output pieces are s × plies × spreads, so overproduction is shown, never hidden.
+where Q is quantity, s is pieces per marker and P_max is the site's maximum plies, the same for every fabric. Output pieces are s × plies × spreads, so overproduction is shown, never hidden.
 
 **Estimate mode (per group).** For each line, the app searches combinations of bites (pieces placed along one ply) and plies:
 
 - A bite set fits when its lay length (sum of yards per piece × pieces per ply, plus end allowances) is no longer than the table.
-- Plies are never above the fabric's maximum.
+- Plies are never above the maximum plies.
 - With overproduction off, pieces per ply × plies must equal the quantity exactly; any remainder goes to a second, shorter spread.
 - With overproduction on, a combination may exceed the quantity by up to the tolerance.
 - Candidates are ranked: fewest spreads first, then least overproduction, then the chosen priority (more plies, or shorter lay).
@@ -383,7 +399,7 @@ For each spread i: plies p_i, lay length L_i (yd), pieces per ply s_i, panels pe
 \begin{aligned}
 L_i &= M_i + 2e/36 \quad (M_i = \text{marker length, yd};\ e = \text{end allowance, in}) \\
 \text{Fabric (yd)} &= \textstyle\sum_i p_i L_i \\
-\text{Rolls} &= \textstyle\sum_g \lceil \text{Fabric}_g / \text{roll length} \rceil \quad (g = \text{fabric type and color group}) \\
+\text{Rolls} &= \textstyle\sum_g \lceil \text{Fabric}_g / \text{roll length} \rceil \quad (g = \text{fabric and color group}) \\
 T_{print} &= \textstyle\sum_i M_i \times \text{plotter min/yd} \quad (\text{plotter time}) \\
 T_{plot\,handle} &= \text{marker jobs} \times \text{min/job} \quad (\text{one job per spread}) \\
 T_{nest} &= \text{new markers} \times \text{min/marker} \quad (\text{optional, off by default}) \\
@@ -445,7 +461,7 @@ The order above is made up for the public spec. The pass bar is a private check:
 
 - The reference uses 0.651 min per ply for every marker length, short or long. Split as 0.3627 per ply plus 0.03 per yard, it keeps that value on its usual lay length and grows to about 1.0 min on a 21 yd lay.
 - The agreed fixed part was 0.363, rounded. Stored that way it puts the private cost check one cent off, so the spec keeps 0.3627, the same split unrounded.
-- Rolls are counted per fabric type and color group, so an order with pocketing, contrast and fusible beside the main body loads rolls for each.
+- Rolls are counted per fabric and color group, so an order with pocketing, contrast and fusible beside the main body loads rolls for each.
 ### Outputs and how it plugs in
 
 **Outputs**
@@ -477,11 +493,11 @@ Optional: table load per week. With several orders, each spread can be placed on
 
 - Spreading time: settled 2026-12-15. 0.36 min per ply plus 0.03 min per yard, stored as 0.3627 so the private check holds; flagged until a short and a long lay are timed.
 - Real values in a public repo: settled 2026-12-16, correcting the 2026-12-15 reading. The logic and reasoning are public. Rates are placeholders (flat $12 an hour) that each user replaces, since every prospect or project is costed on its own criteria. Time standards (minutes) stay public under generic names. Sample orders in the public spec are made up; real orders and rates stay private, used only as the check that the formulas reproduce them. Public wording: settled 2026-12-17. No mention of the private source documents; their values are labelled the owner's estimates.
-- Overproduction tolerance: settled 2026-12-15. 3%, configurable per product and material. Raised with it: end allowance 1 in at each end of a ply, owner's estimate, configurable per fabric type.
-- Roll loading: settled 2026-12-15. Rolls per fabric type and color group.
+- Overproduction tolerance: settled 2026-12-15. 3%, configurable per product and material. Raised with it: end allowance 1 in at each end of a ply, owner's estimate, configurable per fabric type (one site value since Dec 23).
+- Roll loading: settled 2026-12-15. Rolls per fabric and color group.
 - Plotter: settled 2026-12-15. Its own resource at 2.0 min/yd, plus 3 min of handling per marker job by the support crew (flagged); the number of plotters is a site setting.
 - Handling: settled 2026-12-15. Per stack by default; per piece as an order choice, adding 0.014 min per piece (flagged).
-- "Parity" grouping in an earlier prototype: dropped 2026-12-15. Grouping is by fabric type and color, with Allow grouping per item.
+- "Parity" grouping in an earlier prototype: dropped 2026-12-15. Grouping is by fabric and color, with Allow grouping per item.
 - Input modes: settled 2026-12-16. Both from the start: known markers (length and pieces per marker) and an estimate mode for quotes where no marker exists yet.
 - Optional fields: settled 2026-12-16. Both, off by default. Marker making is the nesting step: arranging existing pattern pieces into a new marker, by software or by hand, through to the plotter queue; a fixed marker file only opened and printed counts 0. Relaxation is there to size cutting table capacity, not labor; fabric relaxes spread on the cutting table, so its hours come out of table hours.
 - Settings for everyday users: settled 2026-12-16. Creators and Readers cannot change any setting, crew and shift hours included; only PowerUser and Admin change them, the same rule as the other calculators.
@@ -540,3 +556,9 @@ on its mock, "Yes, go with these." on its question, inputs and answer, and "Yes,
 first; the same day he took the style list out ("there should not been styles listed") and approved the "What you're
 cutting" line in its place ("Yes, do that"). It adds scenario S8 and criterion AC31; no calculation, figure or known
 answer changed.
+
+The Dec 23 one set of cutting values (see the top of this file) came from the owner's word on 2026-12-23: "Fabric
+list? Are your serious?", then "Yes, send the fix" to the plan, and "Keep them apart" on two typed fabric names. It
+adds criterion AC32; the calculation is unchanged, and with the shipped values no figure or known answer changed. A
+store whose fabric types held different values (the seed's own list put 8 plies on vinyl or upholstery) cuts every
+fabric with the one set from then on; the new version's note names each value that differed.

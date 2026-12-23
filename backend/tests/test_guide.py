@@ -69,7 +69,7 @@ def shown(server, example: dict, lang: str) -> dict[str, str]:
     lines, max_plies = order(example, lang)
     body = {"profile_id": profile_id(server), "name": "Guide example", "lines": lines, "choices": {}}
     if max_plies is not None:
-        body["one_run"] = {"fabric_types": {lines[0]["fabric_type"]: {"max_plies": max_plies}}}
+        body["one_run"] = {"site": {"max_plies": max_plies}}  # on the one set of cutting values, as "Try it" sends it
     view = ok(server, "POST", f"/api/preview?lang={lang}&units=us", body)
     found = {}
     for step in view["math"]:

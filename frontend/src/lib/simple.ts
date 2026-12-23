@@ -84,7 +84,7 @@ export function plannerMarker(marker: CutMarker, system: System): CutMarker {
 export function markerProblems(marker: CutMarker, system: System): Partial<Record<MarkerKey, Problem>> {
   const held = plannerMarker(marker, system)
   const line = blankLine({ marker_length_yd: held.length, pieces_per_marker: held.perMarker })
-  const bad = checkLine(line, 'known', [line], [])
+  const bad = checkLine(line, 'known', [line])
   const out: Partial<Record<MarkerKey, Problem>> = {}
   if (bad.marker_length_yd)
     out.length = bad.marker_length_yd

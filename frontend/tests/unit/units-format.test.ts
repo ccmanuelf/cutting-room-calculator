@@ -60,14 +60,15 @@ describe('order lines sent to the run', () => {
   it('let a line on a shared marker leave its length to the line that gives it', () => {
     const first = blankLine({ item: 'A', size: 'S', color: 'Navy', fabric_type: 'Body', quantity: '100', pieces_per_marker: '2', marker_length_yd: '6', perimeter_in: '60', marker: 'M1' })
     const second = blankLine({ item: 'A', size: 'M', color: 'Navy', fabric_type: 'Body', quantity: '50', pieces_per_marker: '1', perimeter_in: '60', marker: 'm1' })
-    expect(checkLine(second, 'known', [first, second], ['Body'])).toEqual({})
+    expect(checkLine(second, 'known', [first, second])).toEqual({})
     const alone = blankLine({ ...second.values, marker: '' })
-    expect(checkLine(alone, 'known', [first, alone], ['Body'])).toEqual({ marker_length_yd: 'needed' })
+    expect(checkLine(alone, 'known', [first, alone])).toEqual({ marker_length_yd: 'needed' })
   })
 
   it('name what is wrong with a typed value', () => {
     const line = blankLine({ item: 'A', color: 'Navy', fabric_type: 'Silk', quantity: '1.5', pieces_per_marker: '0', marker_length_yd: '-1', perimeter_in: 'x', panels: '0' })
-    expect(checkLine(line, 'known', [line], ['Body'])).toEqual({ fabric_type: 'notInList', quantity: 'whole', pieces_per_marker: 'aboveZero', marker_length_yd: 'negative', perimeter_in: 'notNumber', panels: 'atLeastOne' })
+    // A fabric is a name typed on the order (Dec 23): any name is fine, none is "not in the list".
+    expect(checkLine(line, 'known', [line])).toEqual({ quantity: 'whole', pieces_per_marker: 'aboveZero', marker_length_yd: 'negative', perimeter_in: 'notNumber', panels: 'atLeastOne' })
   })
 
   it('read typed numbers with a comma or a point', () => {

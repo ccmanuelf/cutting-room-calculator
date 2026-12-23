@@ -124,11 +124,14 @@ export function savedBy(name: string): string {
     return t('who.solo')
   if (name === 'seed')
     return t('who.seed')
+  // The one version that folded fabric types into one set of cutting values (Dec 23); no user name holds a colon.
+  if (name === 'app:fold')
+    return t('who.app')
   return t('who.by', { name })
 }
 
 /** The same, as a name alone: a table's "Run by" column. */
 export function savedByName(name: string): string {
   const t = i18n.global.t
-  return name === 'solo' ? t('who.soloName') : name === 'seed' ? t('who.seedName') : name
+  return name === 'solo' ? t('who.soloName') : name === 'seed' ? t('who.seedName') : name === 'app:fold' ? t('who.appName') : name
 }

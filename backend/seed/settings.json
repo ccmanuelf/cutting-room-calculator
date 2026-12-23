@@ -1,5 +1,5 @@
 {
-  "seed_version": 3,
+  "seed_version": 4,
   "note": "Placeholder defaults for a public example. A configurator replaces them with the site's own values.",
   "site_profiles": [
     {
@@ -150,7 +150,7 @@
           "unit": "min/roll",
           "label": "Roll loading",
           "source": "default",
-          "note": "Rolls counted per fabric type and color group.",
+          "note": "Rolls counted per fabric and color group.",
           "estimate": false,
           "cost": false,
           "group": "time"
@@ -215,15 +215,76 @@
           "cost": false,
           "group": "time"
         },
+        "max_plies": {
+          "value": 32,
+          "unit": "count",
+          "label": "Maximum plies",
+          "source": "default",
+          "note": "The cap on plies per spread, for every fabric; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "roll_length_yd": {
+          "value": 150,
+          "unit": "yd",
+          "label": "Roll length",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "width_in": {
+          "value": 60,
+          "unit": "in",
+          "label": "Cuttable width",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "end_allowance_in": {
+          "value": 1,
+          "unit": "in",
+          "label": "End allowance at each end of a ply",
+          "source": "default",
+          "note": "1 in at each end, so 2 in per ply.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "relaxation_h": {
+          "value": 0,
+          "unit": "h/spread",
+          "label": "Relaxation time",
+          "source": "default",
+          "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "splice_allowance": {
+          "value": false,
+          "unit": "on/off",
+          "label": "Splice allowance",
+          "source": "default",
+          "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting",
+          "kind": "bool"
+        },
         "overproduction_pct": {
           "value": 3,
           "unit": "%",
           "label": "Overproduction tolerance",
           "source": "default",
-          "note": "Site default; a fabric type or an item may carry its own.",
+          "note": "Site value; an item may carry its own.",
           "estimate": false,
           "cost": false,
-          "group": "time"
+          "group": "cutting"
         },
         "ply_floor": {
           "value": 16,
@@ -285,305 +346,7 @@
           "cost": true,
           "group": "cost"
         }
-      },
-      "fabric_types": [
-        {
-          "name": "Body",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Main",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Lining",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Vinyl or upholstery",
-          "max_plies": {
-            "value": 8,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        }
-      ]
+      }
     },
     {
       "name": "Site B",
@@ -733,7 +496,7 @@
           "unit": "min/roll",
           "label": "Roll loading",
           "source": "default",
-          "note": "Rolls counted per fabric type and color group.",
+          "note": "Rolls counted per fabric and color group.",
           "estimate": false,
           "cost": false,
           "group": "time"
@@ -798,15 +561,76 @@
           "cost": false,
           "group": "time"
         },
+        "max_plies": {
+          "value": 32,
+          "unit": "count",
+          "label": "Maximum plies",
+          "source": "default",
+          "note": "The cap on plies per spread, for every fabric; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "roll_length_yd": {
+          "value": 150,
+          "unit": "yd",
+          "label": "Roll length",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "width_in": {
+          "value": 60,
+          "unit": "in",
+          "label": "Cuttable width",
+          "source": "default",
+          "note": "",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "end_allowance_in": {
+          "value": 1,
+          "unit": "in",
+          "label": "End allowance at each end of a ply",
+          "source": "default",
+          "note": "1 in at each end, so 2 in per ply.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "relaxation_h": {
+          "value": 0,
+          "unit": "h/spread",
+          "label": "Relaxation time",
+          "source": "default",
+          "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting"
+        },
+        "splice_allowance": {
+          "value": false,
+          "unit": "on/off",
+          "label": "Splice allowance",
+          "source": "default",
+          "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
+          "estimate": false,
+          "cost": false,
+          "group": "cutting",
+          "kind": "bool"
+        },
         "overproduction_pct": {
           "value": 3,
           "unit": "%",
           "label": "Overproduction tolerance",
           "source": "default",
-          "note": "Site default; a fabric type or an item may carry its own.",
+          "note": "Site value; an item may carry its own.",
           "estimate": false,
           "cost": false,
-          "group": "time"
+          "group": "cutting"
         },
         "ply_floor": {
           "value": 16,
@@ -868,305 +692,7 @@
           "cost": true,
           "group": "cost"
         }
-      },
-      "fabric_types": [
-        {
-          "name": "Body",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Main",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Lining",
-          "max_plies": {
-            "value": 32,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        },
-        {
-          "name": "Vinyl or upholstery",
-          "max_plies": {
-            "value": 8,
-            "unit": "count",
-            "label": "Maximum plies",
-            "source": "default",
-            "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "roll_length_yd": {
-            "value": 150,
-            "unit": "yd",
-            "label": "Roll length",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "width_in": {
-            "value": 60,
-            "unit": "in",
-            "label": "Cuttable width",
-            "source": "default",
-            "note": "",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "end_allowance_in": {
-            "value": 1,
-            "unit": "in",
-            "label": "End allowance at each end of a ply",
-            "source": "default",
-            "note": "1 in at each end, so 2 in per ply.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "overproduction_pct": {
-            "value": null,
-            "unit": "%",
-            "label": "Overproduction tolerance",
-            "source": "default",
-            "note": "Blank uses the site's.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "relaxation_h": {
-            "value": 0,
-            "unit": "h/spread",
-            "label": "Relaxation time",
-            "source": "default",
-            "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours.",
-            "estimate": false,
-            "cost": false,
-            "group": "site"
-          },
-          "splice_allowance": {
-            "value": false,
-            "unit": "on/off",
-            "label": "Splice allowance",
-            "source": "default",
-            "note": "On adds one marker's sets at each roll join, for known markers; off by default.",
-            "estimate": false,
-            "cost": false,
-            "group": "site",
-            "kind": "bool"
-          }
-        }
-      ]
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FabricType, Profile, SettingEntry, SettingsView, Version } from '@/api'
+import type { Profile, SettingEntry, SettingsView, Version } from '@/api'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { exactNumber, savedBy, when } from '@/lib/format'
 import { shippedName } from '@/lib/names'
 import { parseNumber } from '@/lib/order'
-import { fabricLabel, siteLabel, siteNote, unitWord } from '@/lib/settingWords'
+import { siteLabel, siteNote, unitWord } from '@/lib/settingWords'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
 import Sideways from '@/components/shared/Sideways.vue'
 
@@ -21,22 +21,18 @@ const profiles = ref<Profile[]>([])
 const profileId = ref<number | null>(null)
 const view = ref<SettingsView | null>(null)
 const versions = ref<Version[]>([])
-const site = ref<Record<string, number | null>>({})
-const fabrics = ref<Record<string, Record<string, number | boolean | null>>>({})
-const removed = ref<string[]>([])
-const newFabric = ref('')
-const added = ref<string[]>([])
+// One set of settings (since Dec 23 the cutting values are among them, the same for every fabric: no fabric list).
+const site = ref<Record<string, number | boolean | null>>({})
 const newProfile = ref('')
 const error = ref('')
 
 const editable = computed(() => !!view.value?.editable)
 // Save works while something is changed; once saved it reads "Saved" until the next change, so a second press cannot
 // make a second, identical version.
-const changed = computed(() => Object.keys(site.value).length > 0 || added.value.length > 0 || removed.value.length > 0
-  || Object.values(fabrics.value).some(f => Object.keys(f).length > 0))
+const changed = computed(() => Object.keys(site.value).length > 0)
 const saving = ref(false)
 const justSaved = ref(false)
-watch([site, fabrics, added, removed], () => {
+watch(site, () => {
   if (changed.value)
     justSaved.value = false
 }, { deep: true })
@@ -44,9 +40,6 @@ watch([site, fabrics, added, removed], () => {
 async function load() {
   error.value = ''
   site.value = {}
-  fabrics.value = {}
-  removed.value = []
-  added.value = []
   if (!profileId.value)
     return
   view.value = await api.settings(profileId.value)
@@ -69,10 +62,6 @@ function groups(entries: Record<string, SettingEntry>) {
   for (const [key, entry] of Object.entries(entries))
     (out[entry.group ?? 'other'] ??= []).push([key, entry])
   return out
-}
-
-function fabricEntries(fabric: FabricType): [string, SettingEntry][] {
-  return Object.entries(fabric).filter(([key]) => key !== 'name') as [string, SettingEntry][]
 }
 
 function shown(value: number | boolean | null | undefined, unit: string) {
@@ -103,13 +92,6 @@ async function save() {
   const body: Record<string, unknown> = {}
   if (Object.keys(site.value).length)
     body.settings = site.value
-  const fabricChanges = Object.fromEntries(Object.entries(fabrics.value).filter(([name]) => !added.value.includes(name)))
-  if (Object.keys(fabricChanges).length)
-    body.fabric_types = fabricChanges
-  if (added.value.length)
-    body.add_fabric_types = added.value.map(name => ({ name, ...(fabrics.value[name] ?? {}) }))
-  if (removed.value.length)
-    body.remove_fabric_types = removed.value
   try {
     const saved = await api.saveSettings(profileId.value, body)
     toast.success(t('settings.saved', { version: saved.version }))
@@ -122,15 +104,6 @@ async function save() {
   finally {
     saving.value = false
   }
-}
-
-function addFabric() {
-  const name = newFabric.value.trim()
-  if (!name)
-    return
-  added.value.push(name)
-  fabrics.value[name] = {}
-  newFabric.value = ''
 }
 
 async function addProfile() {
@@ -188,8 +161,19 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                     </div>
                   </th>
                   <td class="w-28 py-2 sm:w-48">
+                    <label v-if="editable && entry.kind === 'bool'" class="flex min-h-11 items-center gap-2 text-body">
+                      <input
+                        type="checkbox"
+                        class="size-5"
+                        :checked="Boolean(key in site ? site[key] : entry.value)"
+                        :aria-label="siteLabel(String(key), entry)"
+                        @change="site[key] = ($event.target as HTMLInputElement).checked"
+                      >
+                      {{ t('settings.on') }}
+                    </label>
                     <Input
-                      v-if="editable"
+                      v-else-if="editable"
+                      class="h-11"
                       :model-value="shown(key in site ? site[key] : entry.value, entry.unit)"
                       inputmode="decimal"
                       :placeholder="t('settings.notSet')"
@@ -203,10 +187,10 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                   </td>
                   <td class="py-2 pl-2">
                     <div class="flex flex-wrap gap-1">
-                      <Badge variant="outline">
+                      <Badge variant="outline" class="text-label">
                         {{ sourceLabel(entry.source) }}
                       </Badge>
-                      <Badge v-if="entry.estimate" variant="outline">
+                      <Badge v-if="entry.estimate" variant="outline" class="text-label">
                         {{ t('settings.estimate') }}
                       </Badge>
                     </div>
@@ -215,58 +199,6 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
               </tbody>
             </table>
           </Sideways>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{{ t('settings.fabricTypes') }}</CardTitle>
-        </CardHeader>
-        <CardContent class="flex flex-col gap-4">
-          <section v-for="fabric in view.fabric_types" :key="fabric.name" :data-testid="`fabric-${fabric.name}`">
-            <div class="flex items-center gap-2 pb-2">
-              <h3 class="text-heading-compact" :class="{ 'line-through': removed.includes(fabric.name) }">
-                {{ shippedName(fabric.name, view.fabric_types.map(f => f.name)) }}
-              </h3>
-              <Button v-if="editable && !removed.includes(fabric.name)" variant="ghost" size="sm" @click="removed.push(fabric.name)">
-                {{ t('settings.removeFabric') }}
-              </Button>
-            </div>
-            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Field v-for="[key, entry] in fabricEntries(fabric)" :key="key" v-slot="{ id }" :label="`${fabricLabel(key, entry)} (${unitWord(shownUnit(entry.unit))})`">
-                <label v-if="editable && entry.kind === 'bool'" class="flex min-h-11 items-center gap-2 text-body">
-                  <input
-                    :id="id"
-                    type="checkbox"
-                    class="size-5"
-                    :checked="Boolean(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] : entry.value)"
-                    @change="(fabrics[fabric.name] ??= {})[key] = ($event.target as HTMLInputElement).checked"
-                  >
-                  {{ t('settings.on') }}
-                </label>
-                <Input
-                  v-else-if="editable"
-                  :id="id"
-                  :model-value="shown(fabrics[fabric.name]?.[key] !== undefined ? fabrics[fabric.name][key] as number | null : entry.value as number | null, entry.unit)"
-                  inputmode="decimal"
-                  :placeholder="t('settings.notSet')"
-                  @update:model-value="v => (fabrics[fabric.name] ??= {})[key] = fromShown(parseNumber(v), entry.unit, units)"
-                />
-                <span v-else :id="id" class="tabular-nums">{{ readOnly(entry) }}</span>
-              </Field>
-            </div>
-          </section>
-          <p v-for="name in added" :key="name" class="text-body">
-            {{ t('settings.fabricAdded', { name }) }}
-          </p>
-          <div v-if="editable" class="flex items-end gap-2">
-            <Field v-slot="{ id }" :label="t('settings.newFabric')">
-              <Input :id="id" v-model="newFabric" />
-            </Field>
-            <Button @click="addFabric">
-              {{ t('settings.addFabric') }}
-            </Button>
-          </div>
         </CardContent>
       </Card>
 

@@ -13,9 +13,10 @@ from .auth import Who
 from .engine.calc import InputError, calculate, planning_horizon
 from .engine.rounding import plain
 from .sample import apply_sample as _apply_sample
-from .engine.settings import legal_hours_per_week, load_seed, values
+from .engine.settings import (CUTTING_KEYS, OLD_FABRIC, cutting_values, fold_fabric_types, legal_hours_per_week, load_seed,
+                              values)
 from .mathview import show_number
-from .store import LastInputs, Profile, Result, SettingsVersion, current_version
+from .store import LastInputs, Profile, Result, SettingsVersion, current_version, fold_version
 from . import words
 
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
@@ -26,9 +27,9 @@ LINE_FIELDS = {"line_no", "item", "size", "color", "fabric_type", "quantity", "p
                "overproduction_pct", "marker"}
 MAX_PLIES_LIMIT = 500
 NULLABLE_SITE = {"hours_per_week", "marker_making_min"}
-NULLABLE_FABRIC = {"overproduction_pct"}
-WHOLE_SITE = {"plan_year", "tables", "plotters", "ply_floor", "support_crew"}
-WHOLE_FABRIC = {"max_plies"}
+WHOLE_SITE = {"plan_year", "tables", "plotters", "ply_floor", "support_crew", "max_plies"}
+# The parts of a settings request that held fabric types until Dec 23; the site has one set of cutting values since.
+OLD_FABRIC_PARTS = ("fabric_types", "add_fabric_types", "remove_fabric_types")
 
 
 def _id(value) -> int:
@@ -44,6 +45,11 @@ def _profile(db: Session, profile_id: int) -> tuple[Profile, SettingsVersion]:
     version = current_version(db, profile_id) if prof else None
     if prof is None or version is None:
         raise HTTPException(404, "No such site profile")
+    if "fabric_types" in (version.data or {}):
+        # Settings saved with fabric types after this server started (store.fold_old_fabric_types folds the rest at
+        # start): folded once, into a new version, before anything reads them.
+        version = fold_version(db, prof.id, version)
+        db.commit()
     return prof, version
 
 
@@ -66,9 +72,16 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
     """A settings version as today's seed file shapes it, without changing a stored value: a setting the version
     lacks (the support crew came on Dec 22, a fabric type's splice allowance on Dec 19) gets the seed's entry, and
     every setting the seed knows takes the seed's label, note, unit and marks (the crew became the cutting crew on
-    Dec 22). Fabric types are neither added nor removed: each keeps its name and values. A saved run worked out
-    before a setting existed reads it as the value its numbers were worked out with (a support crew of 0, the splice
-    allowance off), marked as from before that setting, so its math and its settings used still match it."""
+    Dec 22). A saved run worked out before a setting existed reads it as the value its numbers were worked out with (a
+    support crew of 0, the splice allowance off), marked as from before that setting, so its math and its settings used
+    still match it.
+
+    Since Dec 23 the site keeps one set of cutting values (the owner: no fabric list). Read for a run or the settings
+    page, a version that still holds fabric types is folded into that set (engine.settings.fold_fabric_types). Read for
+    a run saved before then, it keeps its fabric types, each with its name and values, so the run shows what it used."""
+    if saved_output is None:
+        data, _ = fold_fabric_types(data)
+    old = "fabric_types" in data
     seed_prof = seed_profile(profile_name)
     seed = seed_prof["settings"]
     settings = data["settings"]
@@ -76,6 +89,8 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
     for name, entry in seed.items():
         if name in settings:
             out[name] = _refreshed(settings[name], entry)
+        elif old and name in CUTTING_KEYS:
+            continue  # held by the run's fabric types
         else:
             out[name] = copy.deepcopy(entry)
             if name == "support_crew" and saved_output is not None:
@@ -84,23 +99,19 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
                 out[name]["source"] = "earlier"
     out.update({k: v for k, v in settings.items() if k not in out})
     data["settings"] = out
-    template = seed_prof["fabric_types"][0]
-    fabrics = []
-    for fabric in data["fabric_types"]:
-        shaped = {"name": fabric["name"]}
-        for key, entry in template.items():
-            if key == "name":
-                continue
-            if key in fabric:
-                shaped[key] = _refreshed(fabric[key], entry)
-            else:
-                # In the seed's history this is the splice allowance (Dec 19): off, what the engine read without it.
-                shaped[key] = copy.deepcopy(entry)
-                if saved_output is not None:
+    if old:
+        fabrics = []
+        for fabric in data["fabric_types"]:
+            shaped = {"name": fabric["name"]}
+            for key, entry in OLD_FABRIC.items():
+                if key in fabric:
+                    shaped[key] = _refreshed(fabric[key], entry)
+                else:
+                    shaped[key] = copy.deepcopy(entry)  # the splice allowance (Dec 19): off, as the engine read it
                     shaped[key]["source"] = "earlier"
-        shaped.update({k: v for k, v in fabric.items() if k not in shaped})
-        fabrics.append(shaped)
-    data["fabric_types"] = fabrics
+            shaped.update({k: v for k, v in fabric.items() if k not in shaped})
+            fabrics.append(shaped)
+        data["fabric_types"] = fabrics
     return data
 
 
@@ -112,12 +123,13 @@ def settings_view(version: SettingsVersion, prof: Profile, person: Who) -> dict:
         data["settings"] = {k: v for k, v in data["settings"].items() if not v.get("cost")}
     return {"profile": {"id": prof.id, "name": prof.name}, "version": version.number,
             "created_by": version.created_by, "created_at": version.created_at, "note": version.note,
-            "editable": person.configurator, "settings": data["settings"], "fabric_types": data["fabric_types"]}
+            "editable": person.configurator, "settings": data["settings"]}
 
 
 def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[dict]:
     """Every setting the run used, exact (never rounded: the Dec 17 review found 0.3627 shown as 0.36), with its
-    source and whether this run changed it. Rates and costs only for PowerUser and Admin."""
+    source and whether this run changed it (the sample's own plies included). Rates and costs only for PowerUser and
+    Admin. A run saved before Dec 23 lists its fabric types' settings after the site's."""
     changed = {(c["scope"], c["name"]) for c in changes}
     rows = []
     for name, entry in data["settings"].items():
@@ -126,8 +138,9 @@ def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[d
         rows.append({"scope": "site", "name": name, "label": entry["label"], "value": entry["value"],
                      "unit": entry["unit"], "source": entry["source"], "note": entry.get("note", ""),
                      "estimate": bool(entry.get("estimate")), "cost": bool(entry.get("cost")),
-                     "kind": entry.get("kind", "number"), "one_run": ("site", name) in changed})
-    for fabric in data["fabric_types"]:
+                     "kind": entry.get("kind", "number"),
+                     "one_run": ("site", name) in changed or ("sample", name) in changed and entry["source"] == "sample"})
+    for fabric in data.get("fabric_types", []):
         for name, entry in fabric.items():
             if name == "name":
                 continue
@@ -143,18 +156,28 @@ def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[d
 def data_for(version: SettingsVersion, changes: list[dict], profile_name: str, output: dict) -> dict:
     """The settings a saved run used: its version with its one-run and sample changes applied again."""
     data = complete(copy.deepcopy(version.data), profile_name, output)
-    fabrics = {f["name"]: f for f in data["fabric_types"]}
+    fabrics = {f["name"]: f for f in data.get("fabric_types", [])}
     for c in changes:
         if c["scope"] == "site" and c["name"] in data["settings"]:
             data["settings"][c["name"]].update(value=c["to"], source="entered")
         elif c["scope"].startswith("fabric:") and c["scope"][7:] in fabrics:
             fabrics[c["scope"][7:]][c["name"]].update(value=c["to"], source="entered")
         elif c["scope"] == "sample":
-            # The change names its fabric; runs saved before it did carry the fabric only in the label
-            fabric = c.get("fabric") or c["label"].split(":")[0]
-            if fabric in fabrics:
+            fabric = _sample_fabric(c)
+            if fabric is None and c["name"] in data["settings"]:
+                data["settings"][c["name"]].update(value=c["to"], source="sample")
+            elif fabric in fabrics:
                 fabrics[fabric][c["name"]].update(value=c["to"], source="sample")
     return data
+
+
+def _sample_fabric(change: dict) -> str | None:
+    """The fabric type a sample change was made on, for a run saved before Dec 23: named in the change, or (before
+    that) in its label, "Body: Maximum plies". None since then, when the change is to the one set."""
+    if change.get("fabric"):
+        return change["fabric"]
+    fabric, sep, _ = change.get("label", "").partition(": ")
+    return fabric if sep else None
 
 
 # Every part of a saved run's output that a view or an export reads (after before_the_support_crew fills what a run
@@ -205,7 +228,8 @@ def _relabel(change: dict) -> dict:
     the crew became the cutting crew on Dec 22). A label with no setting behind it stays as kept."""
     scope = change.get("scope")
     if scope == "sample":
-        scope = f'fabric:{change.get("fabric") or change["label"].split(":")[0]}'
+        fabric = _sample_fabric(change)
+        scope = f"fabric:{fabric}" if fabric else "site"
     key = change.get("name", "")
     if scope is None and "." in key:  # differs from default: "crew", or "Body.max_plies"
         fabric, _, key = key.rpartition(".")
@@ -267,8 +291,11 @@ def _apply_site(entries: dict, changes: dict) -> list[dict]:
             raise HTTPException(422, f"Unknown setting: {name}")
         entry = entries[name]
         new = _check_value(entry, value, nullable=name in NULLABLE_SITE, whole=name in WHOLE_SITE, label=entry["label"])
-        if name in {"shift_hours", "efficiency_pct", "table_length_yd", "crew", "plotters", "tables"} and not new:
+        if name in {"shift_hours", "efficiency_pct", "table_length_yd", "crew", "plotters", "tables", "max_plies",
+                    "roll_length_yd", "width_in"} and not new:
             raise HTTPException(422, f"{entry['label']} must be above zero")
+        if name == "max_plies" and new > MAX_PLIES_LIMIT:
+            raise HTTPException(422, f"{entry['label']} must be {MAX_PLIES_LIMIT} or less")
         if name == "efficiency_pct" and new > 100:
             raise HTTPException(422, "Efficiency must be 100% or less")
         if new != entry["value"]:
@@ -284,26 +311,6 @@ def _apply_site(entries: dict, changes: dict) -> list[dict]:
     return changed
 
 
-def _apply_fabric(fabric: dict, changes: dict) -> list[dict]:
-    changed = []
-    for name, value in changes.items():
-        if name == "name" or name not in fabric:
-            raise HTTPException(422, f"Unknown fabric setting: {name}")
-        entry = fabric[name]
-        new = _check_value(entry, value, nullable=name in NULLABLE_FABRIC, whole=name in WHOLE_FABRIC,
-                           label=f"{fabric['name']}: {entry['label']}")
-        if name in {"max_plies", "roll_length_yd", "width_in"} and not new:
-            raise HTTPException(422, f"{fabric['name']}: {entry['label']} must be above zero")
-        if name == "max_plies" and new > MAX_PLIES_LIMIT:
-            raise HTTPException(422, f"{fabric['name']}: {entry['label']} must be {MAX_PLIES_LIMIT} or less")
-        if new != entry["value"]:
-            changed.append({"scope": f"fabric:{fabric['name']}", "name": name, "label": f"{fabric['name']}: {entry['label']}",
-                            "unit": entry["unit"], "from": entry["value"], "to": new, "cost": False})
-            entry["value"] = new
-            entry["source"] = "entered"
-    return changed
-
-
 def differs_from_default(data: dict, profile_name: str) -> list[dict]:
     seed = seed_profile(profile_name)
     out = []
@@ -312,16 +319,6 @@ def differs_from_default(data: dict, profile_name: str) -> list[dict]:
         if entry["value"] != default:
             out.append({"name": name, "label": entry["label"], "unit": entry["unit"], "default": default,
                         "value": entry["value"], "cost": bool(entry.get("cost"))})
-    seed_fabrics = {f["name"]: f for f in seed["fabric_types"]}
-    for fabric in data["fabric_types"]:
-        base = seed_fabrics.get(fabric["name"])
-        for name, entry in fabric.items():
-            if name == "name":
-                continue
-            default = base[name]["value"] if base else None
-            if base is None or entry["value"] != default:
-                out.append({"name": f"{fabric['name']}.{name}", "label": f"{fabric['name']}: {entry['label']}",
-                            "unit": entry["unit"], "default": default, "value": entry["value"], "cost": False})
     return out
 
 
@@ -342,9 +339,8 @@ def _flags(data: dict, choices: dict) -> list[str]:
         if name == "ticket_per_piece_min" and choices.get("ticketing") != "piece":
             continue
         flags.append({"code": "estimate", "name": name, "value": _shown(entry["value"]), "unit": entry["unit"]})
-    for fabric in data["fabric_types"]:
-        if fabric["relaxation_h"]["value"]:
-            flags.append({"code": "relaxation", "fabric": fabric["name"], "value": _shown(fabric["relaxation_h"]["value"])})
+    if s["relaxation_h"]["value"]:
+        flags.append({"code": "relaxation_on", "value": _shown(s["relaxation_h"]["value"])})
     return flags
 
 
@@ -384,6 +380,8 @@ def plan(db: Session, person: Who, body: dict) -> dict:
         unknown = set(raw) - LINE_FIELDS
         if unknown:
             raise HTTPException(422, f"Unknown order line field: {sorted(unknown)[0]}")
+        if raw.get("fabric_type") is not None and not isinstance(raw["fabric_type"], str):
+            raise HTTPException(422, "An order line is not readable")  # a fabric is a name, typed as text
         if raw.get("overproduction_pct") not in (None, "") and not person.configurator:
             raise HTTPException(403, "Only a PowerUser or Admin sets an item's overproduction tolerance")
         lines.append(dict(raw))
@@ -392,20 +390,19 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     for key in ("site", "fabric_types"):
         if one_run.get(key) is not None and not isinstance(one_run[key], dict):
             raise HTTPException(422, f"one_run.{key} is not readable")
-    if (one_run.get("site") or one_run.get("fabric_types")) and not person.configurator:
+    site_changes = _one_run_site(one_run)
+    if site_changes and not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin changes a setting, even for one run")
+    one_run = {"site": site_changes} if site_changes else {}
     data = complete(copy.deepcopy(version.data), prof.name)
-    changes = _apply_site(data["settings"], one_run.get("site") or {})
-    fabrics_by_name = {f["name"]: f for f in data["fabric_types"]}
-    for fname, fchanges in (one_run.get("fabric_types") or {}).items():
-        if fname not in fabrics_by_name or not isinstance(fchanges, dict):
-            raise HTTPException(422, f"Unknown fabric type: {fname}")
-        changes += _apply_fabric(fabrics_by_name[fname], fchanges)
+    changes = _apply_site(data["settings"], site_changes)
     if choices["sample"]:
-        changes += _apply_sample(fabrics_by_name, lines)
+        changes += _apply_sample(data["settings"], lines)
 
     site = values(data["settings"])
-    fabrics = {f["name"]: values({k: v for k, v in f.items() if k != "name"}) for f in data["fabric_types"]}
+    # A fabric is a name typed on the order (the owner, Dec 23): it groups its lines into their own spreads and rolls
+    # and selects no value, so every fabric the order names is cut with the site's one set of cutting values.
+    fabrics = {line["fabric_type"]: cutting_values(site) for line in lines if isinstance(line.get("fabric_type"), str)}
     try:
         output = calculate(site, fabrics, lines, choices)
     except InputError as err:
@@ -418,9 +415,31 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     description = _about(body, "description", "Description", MAX_DESCRIPTION)
     # One-run changes are kept with the inputs, so a rerun repeats them (the Dec 17 review found they were dropped).
     inputs = {"profile_id": prof.id, "lines": lines, "choices": choices, "name": name, "product": product,
-              "description": description, "one_run": {k: v for k, v in one_run.items() if v}}
+              "description": description, "one_run": one_run}
     return {"profile": prof, "version": version, "data": data, "inputs": inputs, "name": name, "changes": changes,
             "output": output, "base": complete(copy.deepcopy(version.data), prof.name)}
+
+
+def _one_run_site(one_run: dict) -> dict:
+    """A run's one-run setting changes, as site settings. An order saved before Dec 23 kept the cutting values it
+    changed under the fabric type they were for; there is one set now, so they apply to it, unless two fabric types
+    give one setting different values. A blank tolerance there meant the site's, so it changes nothing."""
+    site = dict(one_run.get("site") or {})
+    merged: dict = {}
+    for changes in (one_run.get("fabric_types") or {}).values():
+        if not isinstance(changes, dict):
+            raise HTTPException(422, "one_run.fabric_types is not readable")
+        for key, value in changes.items():
+            if key not in OLD_FABRIC:
+                raise HTTPException(422, f"Unknown setting: {key}")
+            if key == "overproduction_pct" and value in (None, ""):
+                continue
+            if key in merged and merged[key] != value:
+                label = load_seed()["site_profiles"][0]["settings"][key]["label"]
+                raise HTTPException(422, f"One-run changes for two fabric types give {label} different values; the "
+                                         "site has one set of cutting values")
+            merged[key] = value
+    return {**merged, **site}
 
 
 # What the numbers are for, as the order names it (the owner, Dec 22): optional text that no calculation reads (test_product.py checks no figure changes).
@@ -492,43 +511,17 @@ def save_settings(db: Session, person: Who, profile_id: int, body: dict) -> Sett
     if not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin can change settings")
     prof, version = _profile(db, profile_id)
-    for key, kind in (("settings", dict), ("fabric_types", dict), ("add_fabric_types", list),
-                      ("remove_fabric_types", list)):
-        if body.get(key) is not None and not isinstance(body[key], kind):
-            raise HTTPException(422, f"{key} is not readable")
+    if body.get("settings") is not None and not isinstance(body["settings"], dict):
+        raise HTTPException(422, "settings is not readable")
+    if any(body.get(key) is not None for key in OLD_FABRIC_PARTS):
+        raise HTTPException(422, "Settings hold one set of cutting values: there are no fabric types to change")
     data = complete(copy.deepcopy(version.data), prof.name)
     changed = _apply_site(data["settings"], body.get("settings") or {})
-    fabrics_by_name = {f["name"]: f for f in data["fabric_types"]}
-    for fname, fchanges in (body.get("fabric_types") or {}).items():
-        if fname not in fabrics_by_name or not isinstance(fchanges, dict):
-            raise HTTPException(422, f"Unknown fabric type: {fname}")
-        changed += _apply_fabric(fabrics_by_name[fname], fchanges)
-    for new in body.get("add_fabric_types") or []:
-        name = str(new.get("name") or "").strip() if isinstance(new, dict) else ""
-        if not name or name in fabrics_by_name or len(name) > 80:
-            raise HTTPException(422, "A new fabric type needs a name of up to 80 characters, not already in the list")
-        template = copy.deepcopy(seed_profile("")["fabric_types"][0])
-        template["name"] = name
-        changed += _apply_fabric(template, {k: v for k, v in new.items() if k != "name"})
-        data["fabric_types"].append(template)
-        fabrics_by_name[name] = template
-        changed.append({"scope": f"fabric:{name}", "name": "name", "label": f"Fabric type {name} added",
-                        "unit": "", "from": None, "to": name, "cost": False})
-    for name in body.get("remove_fabric_types") or []:
-        if not isinstance(name, str) or name not in fabrics_by_name:
-            raise HTTPException(422, f"Unknown fabric type: {name}")
-        data["fabric_types"] = [f for f in data["fabric_types"] if f["name"] != name]
-        changed.append({"scope": f"fabric:{name}", "name": "name", "label": f"Fabric type {name} removed",
-                        "unit": "", "from": name, "to": None, "cost": False})
-    if not data["fabric_types"]:
-        raise HTTPException(422, "Keep at least one fabric type")
     if not changed:
         raise HTTPException(422, "Nothing changed")
     note = "; ".join(c["label"] for c in changed)[:255]
     # The note as codes, written in the reader's language when read; `note` keeps the English, cut to its column.
-    data["note_codes"] = [{"code": "fabric_added", "fabric": c["to"]} if c["name"] == "name" and c["from"] is None
-                          else {"code": "fabric_removed", "fabric": c["from"]} if c["name"] == "name"
-                          else {"code": "changed", "scope": c["scope"], "name": c["name"]} for c in changed]
+    data["note_codes"] = [{"code": "changed", "scope": c["scope"], "name": c["name"]} for c in changed]
     new_version = SettingsVersion(profile_id=profile_id, number=version.number + 1, data=data,
                                   created_by=person.username, note=note)
     db.add(new_version)

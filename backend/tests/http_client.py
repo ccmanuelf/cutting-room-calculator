@@ -43,9 +43,16 @@ def profile_id(server, name="Site A", token=None) -> int:
     return next(p["id"] for p in ok(server, "GET", "/api/profiles", token=token) if p["name"] == name)
 
 
-def add_worked_fabric(server, pid: int, token=None) -> None:
-    """The SPEC's worked example uses 40 plies maximum, a fabric type the seed does not carry."""
-    names = [f["name"] for f in ok(server, "GET", f"/api/profiles/{pid}/settings", token=token)["fabric_types"]]
-    if "Worked" not in names:
-        ok(server, "PUT", f"/api/profiles/{pid}/settings",
-           {"add_fabric_types": [{"name": "Worked", "max_plies": 40}]}, token=token)
+WORKED_PROFILE = "Worked example"
+
+
+def worked_profile(server, pid: int, token=None) -> int:
+    """The SPEC's worked example uses 40 plies maximum, which the seed's one set of cutting values does not carry
+    (32): a copy of the profile with 40, made once (Dec 23: a fabric selects no value, so a fabric named "Worked" no
+    longer carries its own)."""
+    found = [p["id"] for p in ok(server, "GET", "/api/profiles", token=token) if p["name"] == WORKED_PROFILE]
+    if found:
+        return found[0]
+    new = ok(server, "POST", "/api/profiles", {"name": WORKED_PROFILE, "copy_from": pid}, token=token, status=201)["id"]
+    ok(server, "PUT", f"/api/profiles/{new}/settings", {"settings": {"max_plies": 40}}, token=token)
+    return new

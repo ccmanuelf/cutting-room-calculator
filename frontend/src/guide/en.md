@@ -26,7 +26,7 @@ On a first visit, Plan an order opens a sample order, a sweatshirt from a publis
 
 ## Enter an order
 
-A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and they are labels: the calculation does not use them.
+A field marked with a star is required: item, color, fabric type, quantity and perimeter per piece, then pieces per marker and marker length when you have markers, or fabric per piece when you estimate. Every other field is optional and shows its default: drill holes 0, panels per piece 1. The answer updates while you type; nothing is saved until you press Save result. A line that is not complete yet is left out, and the answer says "at least" until it is. You can paste rows from a spreadsheet, and Enter on the last field adds a line. Product or style and a description are optional: they name what the numbers are for on the answer and every export, and they are labels: the calculation does not use them. Fabric type is a name you type: two names never share a spread, and each gets its own rolls.
 
 ## Read the answer
 
@@ -68,13 +68,13 @@ Each spread is laid a little longer than its marker: lay length = (marker length
 
 ## Markers: the lay plan
 
-Each marker is repeated until every piece is cut: marker repeats = round up of ((quantity) ÷ (pieces per marker)). The repeats are split over as few spreads as the fabric's maximum plies allow: spreads = round up of ((marker repeats) ÷ (maximum plies)), then plies per spread = round up of ((marker repeats) ÷ (spreads)).
+Each marker is repeated until every piece is cut: marker repeats = round up of ((quantity) ÷ (pieces per marker)). The repeats are split over as few spreads as the maximum plies allow: spreads = round up of ((marker repeats) ÷ (maximum plies)), then plies per spread = round up of ((marker repeats) ÷ (spreads)).
 
 ## Sizes on one marker
 
 Lines of one fabric and color that name the same shared marker are cut from one marker, each size with its own pieces per marker. Give the marker length on one of them. The marker is repeated as often as its most demanding size needs: marker repeats = larger of (each line's marker repeats); the other sizes come out with a few extra pieces. Markers to request shows each marker with its sizes, sets, copies, color and plies.
 
-With the splice allowance on for a fabric, each roll join on a known marker costs one marker's pieces, so the plan adds them: rolls before the allowance = round up of (((marker repeats before the allowance) × (lay length)) ÷ (roll length)), and roll joins = (rolls before the allowance) − (1). Estimated markers get no splice allowance.
+With the splice allowance on, each roll join on a known marker costs one marker's pieces, so the plan adds them: rolls before the allowance = round up of (((marker repeats before the allowance) × (lay length)) ÷ (roll length)), and roll joins = (rolls before the allowance) − (1). Estimated markers get no splice allowance.
 
 ```example
 Line 1, Item: Product 3
@@ -103,7 +103,7 @@ Line 2, Shared marker: M1
 
 ## Estimate before the markers exist
 
-For a quote, give fabric per piece instead of a marker. The calculator searches for a lay plan that fits the table and the fabric's maximum plies, with the fewest spreads it finds; when two plans tie on spreads, it prefers more plies per spread, or shorter lays if you pick that, and prefers 16 plies or more where the spreads allow. With Keep a style family together on, a spread carries one style. The marker length is then (pieces per ply) × (fabric per piece).
+For a quote, give fabric per piece instead of a marker. The calculator searches for a lay plan that fits the table and the maximum plies, with the fewest spreads it finds; when two plans tie on spreads, it prefers more plies per spread, or shorter lays if you pick that, and prefers 16 plies or more where the spreads allow. With Keep a style family together on, a spread carries one style. The marker length is then (pieces per ply) × (fabric per piece).
 
 ```example
 Line 1, Item: Product 2
@@ -127,7 +127,7 @@ PowerUser and Admin see cost: each activity's minutes ÷ 60 × its rate, plus ma
 
 ## Settings for PowerUser and Admin
 
-Maximum plies is set per fabric type: 32 for fabric and 8 for vinyl or upholstery by default, from 1 up to 500. The splice allowance is off by default. Each saved change makes a new settings version, kept in the history with its note, and every result keeps the version it used. A value changed for one run only is marked on the result and comes back when you run it again.
+The site keeps one set of cutting values for every fabric: maximum plies (32 by default, from 1 up to 500), roll length, cuttable width, end allowance, relaxation time, the splice allowance (off by default) and the overproduction tolerance, which an item may set for itself. A fabric type picks none of them. Each saved change makes a new settings version, kept in the history with its note, and every result keeps the version it used. A value changed for one run only is marked on the result and comes back when you run it again.
 
 ## Exports
 

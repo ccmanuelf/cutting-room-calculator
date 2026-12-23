@@ -37,7 +37,7 @@ import SampleNote from '@/components/calc/SampleNote.vue'
 import { api } from '@/api'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { exactNumber, number } from '@/lib/format'
-import { longSpreads, setting, tableLength } from '@/lib/result'
+import { cuttingSetting, longSpreads, setting, tableLength } from '@/lib/result'
 import { sampleWord } from '@/lib/sample'
 import { shippedName } from '@/lib/names'
 import { session } from '@/lib/session'
@@ -337,9 +337,8 @@ const uses = computed(() => {
   const line = lastBody.value?.lines[0]
   if (!v || !base || !line)
     return []
-  const fabric = `fabric:${base.fabric_type}`
-  const plies = setting(v, fabric, 'max_plies')
-  const roll = setting(v, fabric, 'roll_length_yd')
+  const plies = cuttingSetting(v, base.fabric_type, 'max_plies')
+  const roll = cuttingSetting(v, base.fabric_type, 'roll_length_yd')
   const crew = setting(v, 'site', 'crew')
   const support = setting(v, 'site', 'support_crew')
   const list = [

@@ -83,13 +83,9 @@
     "groups": {
       "capacity": "Capacity",
       "time": "Times",
+      "cutting": "Cutting values",
       "cost": "Rates and costs"
     },
-    "fabricTypes": "Fabric types",
-    "removeFabric": "Remove",
-    "newFabric": "New fabric type",
-    "addFabric": "Add fabric type",
-    "fabricAdded": "{name} is added when you save. It starts with the first fabric type's values.",
     "save": "Save as a new version",
     "saved": "Saved as version {version}",
     "newProfile": "New site profile",
@@ -178,7 +174,6 @@
       "whole": "Use a whole number",
       "aboveZero": "Must be more than 0",
       "atLeastOne": "At least 1",
-      "notInList": "Pick one from the list",
       "pasted": "Check this value"
     },
     "answer": {
@@ -378,7 +373,6 @@
       "modeLabel": "Markers",
       "known": "I have markers",
       "estimate": "Estimate markers",
-      "choose": "Choose",
       "default": "default {v}",
       "markerHint": "Same name on several lines = one mixed marker",
       "newMarker": "New marker to nest",
@@ -435,6 +429,7 @@
       "description": "Made-up product for the published sample order",
       "item": "Sweatshirt",
       "color": "Heather",
+      "fabric_type": "Body",
       "loaded": "Sample order loaded",
       "undo": "Bring my order back",
       "source": "Based on a published case study from a European textile journal, and checked against other published examples."
@@ -454,7 +449,6 @@
       "maxPlies": "Maximum plies for this run",
       "everyday": "This example uses its own maximum plies, which only a PowerUser or Admin can set for a run. Your result follows the site's setting.",
       "differs": "Your settings differ from the ones the guide's example was worked with, so your numbers may not match the guide's.",
-      "noFabric": "The guide's example uses the fabric type {fabric}, which this site profile does not have, so it cannot run here as written.",
       "ownPlies": "The example's own maximum plies are not set for this run (only a PowerUser or Admin can), so your numbers may not match the guide's."
     },
     "older": "This result was saved by an earlier version of the calculator, for {n} piece. Its numbers stay as saved; it has no marker list, math or exports. Run again to plan the same order with today's calculator. | This result was saved by an earlier version of the calculator, for {n} pieces. Its numbers stay as saved; it has no marker list, math or exports. Run again to plan the same order with today's calculator.",
@@ -518,7 +512,6 @@
       }
     },
     "paste": {
-      "notInList": "Pasted \"{raw}\" is not in the list",
       "notNumber": "Pasted \"{raw}\" is not a number",
       "ambiguous": "Pasted \"{raw}\" could be thousands or a decimal; type it with a point"
     }
@@ -528,7 +521,9 @@
     "solo": "on this computer",
     "seed": "as the starting settings",
     "soloName": "This computer",
-    "seedName": "Starting settings"
+    "seedName": "Starting settings",
+    "app": "by the app, once",
+    "appName": "The app"
   },
   "words": {
     "site": {
@@ -589,7 +584,7 @@
       },
       "roll_loading_min": {
         "label": "Roll loading",
-        "note": "Rolls counted per fabric type and color group."
+        "note": "Rolls counted per fabric and color group."
       },
       "cut_min_per_in": {
         "label": "Cutting, per inch of perimeter",
@@ -611,9 +606,31 @@
       "racking_min": {
         "label": "Racking"
       },
+      "max_plies": {
+        "label": "Maximum plies",
+        "note": "The cap on plies per spread, for every fabric; 1 up to 100 or more for thin fabric or a tall-knife cutter."
+      },
+      "roll_length_yd": {
+        "label": "Roll length"
+      },
+      "width_in": {
+        "label": "Cuttable width"
+      },
+      "end_allowance_in": {
+        "label": "End allowance at each end of a ply",
+        "note": "1 in at each end, so 2 in per ply."
+      },
+      "relaxation_h": {
+        "label": "Relaxation time",
+        "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours."
+      },
+      "splice_allowance": {
+        "label": "Splice allowance",
+        "note": "On adds one marker's sets at each roll join, for known markers; off by default."
+      },
       "overproduction_pct": {
         "label": "Overproduction tolerance",
-        "note": "Site default; a fabric type or an item may carry its own."
+        "note": "Site value; an item may carry its own."
       },
       "ply_floor": {
         "label": "Preferred lowest ply height",
@@ -638,34 +655,6 @@
       "marker_cost_per_yd": {
         "label": "Marker paper and printing",
         "note": "Flat public placeholder; enter the site's own cost."
-      }
-    },
-    "fabric": {
-      "max_plies": {
-        "label": "Maximum plies",
-        "note": "The fabric's cap on plies per spread; 1 up to 100 or more for thin fabric or a tall-knife cutter."
-      },
-      "roll_length_yd": {
-        "label": "Roll length"
-      },
-      "width_in": {
-        "label": "Cuttable width"
-      },
-      "end_allowance_in": {
-        "label": "End allowance at each end of a ply",
-        "note": "1 in at each end, so 2 in per ply."
-      },
-      "overproduction_pct": {
-        "label": "Overproduction tolerance",
-        "note": "Blank uses the site's."
-      },
-      "relaxation_h": {
-        "label": "Relaxation time",
-        "note": "0 means off. Fabric relaxes spread on the table, so its hours count against table hours."
-      },
-      "splice_allowance": {
-        "label": "Splice allowance",
-        "note": "On adds one marker's sets at each roll join, for known markers; off by default."
       }
     },
     "unit": {

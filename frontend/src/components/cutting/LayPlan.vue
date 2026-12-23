@@ -5,11 +5,11 @@ import { IconAlertTriangle, IconCircleCheck, IconStack2 } from '@tabler/icons-vu
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { number } from '@/lib/format'
-import { groups, setting, tableLength } from '@/lib/result'
+import { cuttingSettings, groups, tableLength } from '@/lib/result'
 import { shownUnit, toShown, units } from '@/lib/units'
 import Sideways from '@/components/shared/Sideways.vue'
 
-// The lay plan, grouped by fabric type and color: each group's spreads drawn on the table, then listed. A spread never
+// The lay plan, grouped by fabric and color: each group's spreads drawn on the table, then listed. A spread never
 // mixes groups. A spread longer than the table is drawn past it, hatched, and named.
 const props = defineProps<{ view: Result }>()
 const { t } = useI18n()
@@ -41,14 +41,13 @@ function drawing(g: Group) {
     ticks.push({ at: y, label: `${L(y, 0)} ${lu.value}`, cls: y === 0 ? 'first' : y / maxL > 0.95 ? 'end' : '' })
   return { bed: pc(table.value), ticks: ticks.map(k => ({ ...k, left: pc(k.at) })), width: (lay: number) => pc(lay), short: (lay: number) => lay / maxL < 0.22 }
 }
-const maxPlies = computed(() => [...new Set(props.view.output.bom.groups.map((g: any) => g.fabric_type))].map((f) => {
-  const s = setting(props.view, `fabric:${f}`, 'max_plies')
-  return `${f} ${s?.value ?? ''}`
-}).join(', '))
-const endAllow = computed(() => [...new Set(props.view.output.bom.groups.map((g: any) => g.fabric_type))].map((f) => {
-  const s = setting(props.view, `fabric:${f}`, 'end_allowance_in')
-  return `${f} ${number(toShown(Number(s?.value ?? 0), 'in', units.value) as number, 2)} ${shownUnit('in', units.value)}`
-}).join(', '))
+// One value for every fabric (Dec 23 on); a run saved before then names each fabric type's own.
+const named = (fabric: string | null, text: string) => (fabric === null ? text : `${fabric} ${text}`)
+const maxPlies = computed(() => cuttingSettings(props.view, 'max_plies')
+  .map(({ fabric, setting: s }) => named(fabric, String(s?.value ?? ''))).join(', '))
+const endAllow = computed(() => cuttingSettings(props.view, 'end_allowance_in')
+  .map(({ fabric, setting: s }) => named(fabric, `${number(toShown(Number(s?.value ?? 0), 'in', units.value) as number, 2)} ${shownUnit('in', units.value)}`))
+  .join(', '))
 const items = (s: Group['spreads'][number]) => s.items.map(i => [i.item, i.size].filter(Boolean).join(' ')).join(' + ')
 </script>
 

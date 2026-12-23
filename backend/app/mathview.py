@@ -426,12 +426,20 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     out = view["output"]
     st = _settings(view)
     site = lambda name: st[("site", name)]["value"]  # noqa: E731
-    fab = lambda fabric, name: st[(f"fabric:{fabric}", name)]["value"]  # noqa: E731
     b = Builder(lang)
     lines = {row["row"]: row for row in out["lines"]}
     choices = view["inputs"].get("choices", {})
     multi_marker = len(out["markers"]) > 1
     C = lambda key, v: b.q(key, v, constant=True)  # noqa: E731
+
+    def cut_q(key: str, fabric: str, name: str, decimals=None, value=None) -> Q:
+        """A cutting value: the site's one set (Dec 23 on), one named quantity for every fabric; or, in a run saved
+        before then, the fabric type's own, named for it."""
+        scope = f"fabric:{fabric}"
+        if (scope, name) in st:
+            return b.q(key, st[(scope, name)]["value"] if value is None else value, decimals, fabric,
+                       "_" + _code(fabric), src=f"setting:{scope}:{name}")
+        return b.q(key, site(name) if value is None else value, decimals, src=f"setting:site:{name}")
 
     def in_m(f: Formula, key: str, decimals: int, suffix: str = "", code: str = "") -> list[Formula]:
         """In metric the page shows a length in meters, so the math shows that line too (review finding, Dec 19)."""
@@ -474,24 +482,21 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         # How many spreads and plies.
         if m["known"]:
             plan = m["plan"]
-            mx = b.q("max_plies", fab(fabric, "max_plies"), 0, fabric, "_" + _code(fabric),
-                     src=f"setting:fabric:{fabric}:max_plies")
+            mx = cut_q("max_plies", fabric, "max_plies", 0)
             rep_lines: list[Q] = []
             for row in rows:
                 q = line_q(row, "quantity", lines[row]["quantity"], 0)
                 need = q
                 if plan["splice"]:
                     spl = plan["splice"]
-                    rl = b.q("roll_len", fab(fabric, "roll_length_yd"), None, fabric, "_" + _code(fabric),
-                             src=f"setting:fabric:{fabric}:roll_length_yd")
+                    rl = cut_q("roll_len", fabric, "roll_length_yd")
                     ml0 = b.q("marker_len", m["marker_length_yd"], None, ms, mc, src=f"input:{row}:marker_length_yd")
                     if row == rows[0]:
                         before_parts = [round_up(div(line_q(r, "quantity", lines[r]["quantity"], 0), sets[r]))
                                         for r in rows]
                         before = b.f("repeats_before", larger(*before_parts) if len(before_parts) > 1
                                      else before_parts[0], 0, spl["repeats_before"], ms, mc)
-                        end0 = b.q("end", fab(fabric, "end_allowance_in"), None, fabric, "_" + _code(fabric),
-                                   src=f"setting:fabric:{fabric}:end_allowance_in")
+                        end0 = cut_q("end", fabric, "end_allowance_in")
                         lay0 = add(ml0, div(mul(TWO, end0), IPY))
                         rolls = b.f("splice_rolls", round_up(div(mul(before.result, lay0), rl)), 0, spl["rolls"], ms, mc)
                         joins = b.f("joins", sub(rolls.result, C("one", 1)), 0, spl["joins"], ms, mc)
@@ -532,8 +537,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
                       else f'{b.sfx("line", n=row)}, {ms}', f"_{row}{mc}" if multi_marker else f"_{row}")
             plan_f.append(cut)
             line_cut.setdefault(row, []).append(cut.result)
-        end = b.q("end", fab(fabric, "end_allowance_in"), None, fabric, "_" + _code(fabric),
-                  src=f"setting:fabric:{fabric}:end_allowance_in")
+        end = cut_q("end", fabric, "end_allowance_in")
         lay = b.f("lay", add(marker_len, div(mul(TWO, end), IPY)), DL, m["lay_length_yd"], ms, mc)
         fabric_m = b.f("fabric_marker", mul(plies_all.result, lay.result), DF, m["fabric_yd"], ms, mc)
         plan_f += [lay, *in_m(lay, "lay_m", DL, ms, mc), fabric_m, *in_m(fabric_m, "fabric_marker_m", DF, ms, mc)]
@@ -584,8 +588,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
         mine = [r["fabric"].result for r in marker_res if r["m"]["group"] == name]
         gyd = b.f("fabric_group", add(*mine), DF, g["fabric_yd"], name, "_" + _code(name)) if len(mine) > 1 else None
         gq = gyd.result if gyd else Q(mine[0].code, mine[0].label, mine[0].value, mine[0].decimals)
-        rl = b.q("roll_len", g["roll_length_yd"], None, g["fabric_type"], "_" + _code(g["fabric_type"]),
-                 src=f'setting:fabric:{g["fabric_type"]}:roll_length_yd')
+        rl = cut_q("roll_len", g["fabric_type"], "roll_length_yd", value=g["roll_length_yd"])
         rolls = b.f("rolls_group", round_up(div(gq, rl)), 0, g["rolls"], name, "_" + _code(name))
         plan_f += ([gyd] if gyd else []) + [rolls]
         group_rolls.append(rolls.result)

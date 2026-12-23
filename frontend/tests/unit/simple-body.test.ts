@@ -14,12 +14,10 @@ import { fromShown, toShown } from '@/lib/units'
 // turning shown lengths back into yards (toStored). Nothing is typed again on the planner's side (review finding,
 // Dec 23: a marker typed with more than 6 decimals was not the same order there).
 
-const FABRICS = ['Body', 'Main', 'Lining', 'Vinyl or upholstery']
-
 function plannerBody(order: SimpleOrder, lang: string, configurator: boolean, system: System): { body: RunBody | null, partial: number[] } {
   const fill = simpleFill(order, 7, lang, system)
   const form = formFromFill(fill, (v, u) => toShown(v, u, system) as number, lang)
-  const complete = (l: typeof form.lines[number]) => Object.keys(checkLine(l, form.mode, form.lines, FABRICS, configurator)).length === 0
+  const complete = (l: typeof form.lines[number]) => Object.keys(checkLine(l, form.mode, form.lines, configurator)).length === 0
   const counted = countedLines(form.lines, complete)
   const partial = form.lines.map((l, i) => (!isBlank(l) && !counted.includes(l) ? i + 1 : 0)).filter(Boolean)
   const body = counted.length ? planBody({ ...form, profileId: fill.profile_id, configurator }, counted, (v, u) => fromShown(v, u, system) as number) : null

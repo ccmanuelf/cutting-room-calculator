@@ -4,7 +4,8 @@ import { isRowPaste, readRows, readValue } from '@/lib/paste'
 
 const fields: PasteField[] = [
   { key: 'item', kind: 'text', names: ['item', 'style'] },
-  { key: 'color', kind: 'choice', options: ['Navy', 'White'], names: ['color', 'colour'] },
+  { key: 'color', kind: 'text', names: ['color', 'colour'] },
+  { key: 'fabric_type', kind: 'text', names: ['fabric type', 'tipo de tela'] },
   { key: 'quantity', kind: 'number', names: ['quantity', 'qty'] },
   { key: 'length', kind: 'number', decimals: true, names: ['marker length', 'length'] },
 ]
@@ -34,16 +35,9 @@ describe('paste from a spreadsheet', () => {
     expect(result.extraCells).toBe(1)
   })
 
-  it('matches a choice without regard to case, and flags one not in the list', () => {
-    expect(readValue(field('color'), 'navy')).toEqual({ value: 'Navy' })
-    expect(readValue(field('color'), 'Red')).toEqual({ problem: { code: 'notInList', raw: 'Red' } })
-  })
-
-  it('takes a fabric type by the name the Spanish page shows, and keeps its stored name', () => {
-    const fabric: PasteField = { key: 'fabric_type', kind: 'choice', options: ['Body', 'Denim'], names: ['tipo de tela'], shown: name => ({ Body: 'Cuerpo' } as Record<string, string>)[name] ?? name }
-    expect(readValue(fabric, 'cuerpo')).toEqual({ value: 'Body' })
-    expect(readValue(fabric, 'Body')).toEqual({ value: 'Body' })
-    expect(readValue(fabric, 'Forro')).toEqual({ problem: { code: 'notInList', raw: 'Forro' } })
+  it('takes a fabric as typed, whatever its name: there is no fabric list (Dec 23)', () => {
+    expect(readValue(field('fabric_type'), ' Denim 12 oz ')).toEqual({ value: 'Denim 12 oz' })
+    expect(readValue(field('fabric_type'), 'Forro')).toEqual({ value: 'Forro' })
   })
 
   it('reads the number formats a spreadsheet gives, and never guesses', () => {

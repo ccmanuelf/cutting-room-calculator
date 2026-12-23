@@ -6,6 +6,22 @@ export function setting(view: Result, scope: string, name: string): SettingUsed 
   return view.settings_used.find(s => s.scope === scope && s.name === name)
 }
 
+/** A cutting value the run used for a fabric: the site's one set (Dec 23 on), or, in a run saved before then, the
+ * fabric type's own. */
+export function cuttingSetting(view: Result, fabric: string, name: string): SettingUsed | undefined {
+  return setting(view, `fabric:${fabric}`, name) ?? setting(view, 'site', name)
+}
+
+/** A cutting value as the run used it: one, the site's (Dec 23 on); or each of its fabric types' own, for a run saved
+ * before then (`fabric` names it). */
+export function cuttingSettings(view: Result, name: string): { fabric: string | null, setting: SettingUsed | undefined }[] {
+  const site = setting(view, 'site', name)
+  if (site)
+    return [{ fabric: null, setting: site }]
+  const fabrics: string[] = [...new Set<string>(view.output.bom.groups.map((g: { fabric_type: string }) => g.fabric_type))]
+  return fabrics.map(f => ({ fabric: f, setting: setting(view, `fabric:${f}`, name) }))
+}
+
 export function tableLength(view: Result): number {
   return Number(setting(view, 'site', 'table_length_yd')?.value ?? 0)
 }
@@ -100,10 +116,10 @@ export function subjectLine(view: Result, t: (key: string, values?: Record<strin
   return named ? t('cut.answer.product', { product: named }) : t('cut.answer.noProduct')
 }
 
-/** Whether a guide example opened with "Try it" runs on settings other than the guide's: a site setting (rates and
- * costs aside) or a setting of the example's fabric type differs from the shipped default, and the run does not set
- * it itself. A setting the example sets for its own run (its maximum plies) is the guide's, whatever the site keeps
- * (the second review, Dec 23). `overridden` names the run's own settings as the differences do: "crew", "Body.max_plies". */
-export function guideSettingsDiffer(differs: Result['differs_from_default'], fabric: string, overridden: readonly string[]): boolean {
-  return differs.some(d => !d.cost && !overridden.includes(d.name) && (!d.name.includes('.') || d.name.startsWith(`${fabric}.`)))
+/** Whether a guide example opened with "Try it" runs on settings other than the guide's: a setting (rates and costs
+ * aside, the one set of cutting values included) differs from the shipped default, and the run does not set it
+ * itself. A setting the example sets for its own run (its maximum plies) is the guide's, whatever the site keeps (the
+ * second review, Dec 23). `overridden` names the run's own settings as the differences do: "crew", "max_plies". */
+export function guideSettingsDiffer(differs: Result['differs_from_default'], overridden: readonly string[]): boolean {
+  return differs.some(d => !d.cost && !overridden.includes(d.name))
 }

@@ -17,7 +17,6 @@ function word(path: string, fallback: string): string {
 
 export const siteLabel = (key: string, entry: Entry) => word(`words.site.${key}.label`, entry.label)
 export const siteNote = (key: string, entry: Entry) => (entry.note ? word(`words.site.${key}.note`, entry.note) : '')
-export const fabricLabel = (key: string, entry: Entry) => word(`words.fabric.${key}.label`, entry.label)
 
 /** A unit as shown (after the metric switch), with its words in the page's language: "min/stack" reads "min/bulto". */
 export function unitWord(shown: string): string {

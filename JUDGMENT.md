@@ -194,3 +194,15 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent: the simple screen reads the marker as the planner's field holds it, and the check's
     planner side is the form the planner opens with; the last order is kept in this browser per person; the start
     shows the app's load message; each message is tied to its field and each field names its line. No figure changed.
+
+- **2026-12-23 — No fabric list: one set of cutting values, the fabric a typed name** (pull request 14)
+  - Produced: Settings carried a list of fabric types (Body, Main, Lining, Vinyl or upholstery), each with its own
+    maximum plies, roll length, width, end allowance, tolerance, relaxation and splice allowance, and the planner's
+    fabric was a pick from that list, which chose the values a line was cut with.
+  - Wrong: the calculators are open and generic, for any shop (apparel, upholstery, automotive seating); a built-in
+    list of fabrics breaks that, and a shop floor names its own fabrics.
+  - Caught by: the owner: "Fabric list? Are your serious?"
+  - Decision: the owner's "Yes, send the fix" to the plan, and "Keep them apart" on two typed names: one set of
+    cutting values among the site's settings, with the values they shipped with; the fabric a typed name that labels
+    and groups the lines; a store with fabric types folds once into Body's values, else the first's, and its runs keep
+    what they used. No figure changed for the shipped values (the figures check in the pull request).

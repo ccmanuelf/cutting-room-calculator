@@ -11,7 +11,7 @@ export type FieldKey = 'item' | 'size' | 'color' | 'fabric_type' | 'quantity' | 
 
 export interface Field {
   key: FieldKey
-  kind: 'text' | 'choice' | 'number'
+  kind: 'text' | 'number'
   /** The stored unit of a length; the page shows it in the chosen system. */
   unit?: 'yd' | 'in' | 'yd/piece'
   whole?: boolean
@@ -30,7 +30,8 @@ export const FIELDS: Record<Mode, Field[]> = {
     { key: 'item', kind: 'text', required: true },
     { key: 'size', kind: 'text' },
     { key: 'color', kind: 'text', required: true },
-    { key: 'fabric_type', kind: 'choice', required: true },
+    // A typed name (the owner, Dec 23: no fabric list): a label that groups the lines; it selects no value.
+    { key: 'fabric_type', kind: 'text', required: true },
     { key: 'quantity', kind: 'number', whole: true, required: true, positive: true },
     { key: 'pieces_per_marker', kind: 'number', whole: true, required: true, positive: true },
     { key: 'marker_length_yd', kind: 'number', unit: 'yd', required: true, sharedLength: true, positive: true },
@@ -44,7 +45,7 @@ export const FIELDS: Record<Mode, Field[]> = {
     { key: 'item', kind: 'text', required: true },
     { key: 'size', kind: 'text' },
     { key: 'color', kind: 'text', required: true },
-    { key: 'fabric_type', kind: 'choice', required: true },
+    { key: 'fabric_type', kind: 'text', required: true },
     { key: 'quantity', kind: 'number', whole: true, required: true, positive: true },
     { key: 'yd_per_piece', kind: 'number', unit: 'yd/piece', required: true, positive: true },
     { key: 'perimeter_in', kind: 'number', unit: 'in', required: true, positive: true },
@@ -122,14 +123,14 @@ export function readNumber(text: string): number | null {
   return Number(v.replace(',', '.'))
 }
 
-export type Problem = 'needed' | 'notNumber' | 'negative' | 'whole' | 'aboveZero' | 'atLeastOne' | 'notInList' | 'pasted'
+export type Problem = 'needed' | 'notNumber' | 'negative' | 'whole' | 'aboveZero' | 'atLeastOne' | 'pasted'
 
 export const sameMarker = (a: Line, b: Line) => a.values.marker.trim() !== ''
   && a.values.marker.trim().toLowerCase() === b.values.marker.trim().toLowerCase()
-  && a.values.fabric_type === b.values.fabric_type && a.values.color.trim() === b.values.color.trim()
+  && a.values.fabric_type.trim() === b.values.fabric_type.trim() && a.values.color.trim() === b.values.color.trim()
 
 /** What is wrong with each field of a line, if anything. */
-export function checkLine(line: Line, mode: Mode, all: Line[], fabrics: string[], configurator = false): Partial<Record<FieldKey, Problem>> {
+export function checkLine(line: Line, mode: Mode, all: Line[], configurator = false): Partial<Record<FieldKey, Problem>> {
   const bad: Partial<Record<FieldKey, Problem>> = {}
   for (const f of fieldsFor(mode, configurator)) {
     const raw = line.values[f.key].trim()
@@ -141,10 +142,6 @@ export function checkLine(line: Line, mode: Mode, all: Line[], fabrics: string[]
       const coveredByShared = f.sharedLength && all.some(o => o !== line && sameMarker(o, line) && o.values.marker_length_yd.trim() !== '')
       if (f.required && !coveredByShared)
         bad[f.key] = 'needed'
-      continue
-    }
-    if (f.kind === 'choice' && !fabrics.includes(raw)) {
-      bad[f.key] = 'notInList'
       continue
     }
     if (f.kind !== 'number')

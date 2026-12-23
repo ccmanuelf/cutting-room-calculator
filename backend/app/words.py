@@ -6,7 +6,7 @@ stays where it is written (the seed file, the engine, the routes), so nothing En
 those texts into Spanish. The page shows the settings from its own locale files, which a test holds equal to the
 Spanish here, so the page and the reports never disagree.
 
-A text `say` does not know comes back unchanged: a fabric type's or a profile's name is the person's own and stays as
+A text `say` does not know comes back unchanged: a fabric's or a profile's name is the person's own and stays as
 they typed it.
 """
 
@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import re
 
-from .engine.settings import load_seed
+from .engine.rounding import plain
+from .engine.settings import OLD_FABRIC, load_seed
 from .sample import SAMPLE_ABOUT, SAMPLE_LINES, SAMPLE_WORDS
 
 # Every site setting, by its key: Spanish label and note. The English is the seed file's.
@@ -41,7 +42,7 @@ SITE = {
                           "Apagado hasta que tenga un valor. Cuenta solo en las líneas marcadas como trazo nuevo."),
     "spread_fixed_min": ("Tendido, parte fija (a)", "Estimado hasta medir un tendido corto y uno largo."),
     "spread_per_yd_min": ("Tendido, por yarda (b)", "Estimado hasta medir un tendido corto y uno largo."),
-    "roll_loading_min": ("Carga de rollos", "Los rollos se cuentan por grupo de tipo de tela y color."),
+    "roll_loading_min": ("Carga de rollos", "Los rollos se cuentan por grupo de tela y color."),
     "cut_min_per_in": ("Corte, por pulgada de perímetro", "Por tendido, igual con 10 que con 40 capas."),
     "drill_min_per_hole": ("Perforación", ""),
     "bundling_min": ("Bultos y clasificación", ""),
@@ -50,8 +51,19 @@ SITE = {
                              "Estimado hasta medirlo; se suma al tiempo por bulto solo cuando la orden elige etiquetar "
                              "cada pieza."),
     "racking_min": ("Acomodo en racks", ""),
-    "overproduction_pct": ("Tolerancia de sobreproducción",
-                           "Valor de la planta; un tipo de tela o un artículo puede llevar el suyo."),
+    "max_plies": ("Máximo de capas",
+                  "El tope de capas por tendido, para toda tela; de 1 hasta 100 o más con tela delgada o una "
+                  "cortadora de cuchilla alta."),
+    "roll_length_yd": ("Largo del rollo", ""),
+    "width_in": ("Ancho útil", ""),
+    "end_allowance_in": ("Margen en cada extremo de la capa", "1 in en cada extremo, así que 2 in por capa."),
+    "relaxation_h": ("Tiempo de reposo",
+                     "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de "
+                     "mesa."),
+    "splice_allowance": ("Margen de empalme",
+                         "Encendido suma los juegos de un trazo en cada unión de rollos, con trazos conocidos; "
+                         "apagado de inicio."),
+    "overproduction_pct": ("Tolerancia de sobreproducción", "Valor de la planta; un artículo puede llevar el suyo."),
     "ply_floor": ("Altura de capas mínima preferida",
                   "Una preferencia, no una regla: el modo estimado prefiere tendidos de al menos estas capas, y una "
                   "orden pequeña baja de ahí."),
@@ -67,7 +79,7 @@ SITE = {
                            "Valor público de ejemplo, igual en todo; ponga el costo de su planta."),
 }
 
-# Every fabric type setting, by its key.
+# A fabric type's settings, by key, as versions and runs saved before Dec 23 hold them (engine.settings.OLD_FABRIC).
 FABRIC = {
     "max_plies": ("Máximo de capas",
                   "El tope de capas por tendido de la tela; de 1 hasta 100 o más con tela delgada o una cortadora de "
@@ -114,9 +126,7 @@ def _phrases() -> dict[str, str]:
         out[entry["label"]] = label
         if entry.get("note"):
             out[entry["note"]] = note
-    for key, entry in profile["fabric_types"][0].items():
-        if key == "name":
-            continue
+    for key, entry in OLD_FABRIC.items():
         label, note = FABRIC[key]
         out[entry["label"]] = label
         if entry.get("note"):
@@ -164,7 +174,6 @@ FIXED = {
     "Optimize must be fewest spreads or shortest lay": "La optimización es menos tendidos o tendido más corto",
     "Only a PowerUser or Admin changes a setting, even for one run":
         "Solo un Usuario avanzado o un Administrador cambia un ajuste, aunque sea para un solo cálculo",
-    "Keep at least one fabric type": "Debe quedar al menos un tipo de tela",
     "Nothing changed": "No cambió nada",
     "Only a PowerUser or Admin can add a site profile":
         "Solo un Usuario avanzado o un Administrador puede agregar un perfil del sitio",
@@ -175,8 +184,8 @@ FIXED = {
     "An order line is not readable": "Una línea de la orden no se puede leer",
     "Only a PowerUser or Admin sets an item's overproduction tolerance":
         "Solo un Usuario avanzado o un Administrador fija la tolerancia de sobreproducción de un artículo",
-    "A new fabric type needs a name of up to 80 characters, not already in the list":
-        "Un tipo de tela nuevo necesita un nombre de hasta 80 caracteres que no esté en la lista",
+    "Settings hold one set of cutting values: there are no fabric types to change":
+        "La configuración tiene un solo juego de valores de corte: no hay tipos de tela que cambiar",
     "Loaded from the seed file": "Cargado del archivo inicial",
     "Copied from another profile": "Copiado de otro perfil",
 }
@@ -240,10 +249,10 @@ PATTERNS = [(re.compile(p), es) for p, es in [
      "{t_f}: estimado hasta medirlo ({n} {t_u})"),
     (r"^Fabric type (?P<v>.+) added$", "Tipo de tela {v} agregado"),
     (r"^Fabric type (?P<v>.+) removed$", "Tipo de tela {v} quitado"),
-    (r"^Unknown fabric type: (?P<v>.*)$", "Tipo de tela desconocido: {v}"),
-    (r"^The sample order uses the fabric type (?P<fab>.+), which this site profile does not have$",
-     "La orden de muestra usa el tipo de tela {fab}, que este perfil del sitio no tiene"),
-    (r"^Unknown fabric setting: (?P<v>.*)$", "Ajuste de tela desconocido: {v}"),
+    (r"^One-run changes for two fabric types give (?P<t_f>.+) different values; the site has one set of cutting "
+     r"values$",
+     "Los cambios de un solo cálculo para dos tipos de tela dan valores distintos a {t_f}; la planta tiene un solo "
+     "juego de valores de corte"),
     (r"^Unknown setting: (?P<v>.*)$", "Ajuste desconocido: {v}"),
     (r"^Unknown run choice: (?P<v>.*)$", "Opción de cálculo desconocida: {v}"),
     (r"^Unknown order line field: (?P<v>.*)$", "Campo de línea desconocido: {v}"),
@@ -317,13 +326,14 @@ def order_name(text: str, lang: str) -> str:
 # text is written when read, in the reader's language, with today's setting names. Older runs and versions kept
 # English sentences: one that reads as a shipped wording is read as its code; anything else stays as written.
 SEED_SITE = load_seed()["site_profiles"][0]["settings"]
-SEED_FABRIC = load_seed()["site_profiles"][0]["fabric_types"][0]
+SEED_FABRIC = OLD_FABRIC
 
 NOTE_TEXT = {
     "marker_making_off": ("Marker making is off: no value has been set yet",
                           "La hechura de trazos está apagada: aún no tiene valor"),
     "estimate": ("{label} is an estimate until timed ({value} {unit})", "{label}: estimado hasta medirlo ({value} {unit})"),
     "relaxation": ("{fabric}: relaxation is on ({value} h per spread)", "{fabric}: el reposo está encendido ({value} h por tendido)"),
+    "relaxation_on": ("Relaxation is on ({value} h per spread)", "El reposo está encendido ({value} h por tendido)"),
     "long_lay": ("{rows}: the lay ({lay} yd) is longer than the table ({table} yd)",
                  "{rows}: el tendido ({lay} yd) es más largo que la mesa ({table} yd)"),
     "search_limit": ("{group}: the lay plan search stopped at its work limit on this large group, so the plan cuts the "
@@ -339,9 +349,35 @@ NOTE_TEXT = {
     "fabric_removed": ("Fabric type {fabric} removed", "Tipo de tela {fabric} quitado"),
 }
 
+# The note of the one version in which a profile's fabric types became one set of cutting values (store.fold_version,
+# Dec 23). Kept as codes from the start, so no older English reads back as them.
+FOLD_TEXT = {
+    "folded": ("One set of cutting values, from fabric type {fabric}",
+               "Un solo juego de valores de corte, del tipo de tela {fabric}"),
+    "folded_empty": ("One set of cutting values", "Un solo juego de valores de corte"),
+    "fold_differed": ("{fabric} differed: {label} {value}, now {kept}",
+                      "{fabric} era distinto: {label} {value}, ahora {kept}"),
+}
+
+FOLD_WORDS = {"on": ("on", "encendido"), "off": ("off", "apagado"), "blank": ("blank", "en blanco")}
+
+
+def _fold_value(value, key: str, lang: str) -> str:
+    """A value a folded fabric type held, as its version note shows it: a number with its unit, on or off, blank."""
+    i = 1 if lang == "es" else 0
+    if isinstance(value, bool):
+        return FOLD_WORDS["on" if value else "off"][i]
+    if value is None:
+        return FOLD_WORDS["blank"][i]
+    shown_unit = SEED_SITE.get(key, {}).get("unit", "")
+    shown_unit = "" if shown_unit in ("count", "on/off") else unit(shown_unit, lang)
+    text = plain(value) if isinstance(value, (int, float)) else str(value)
+    return f"{text} {shown_unit}".strip()
+
 _NOTE_PATTERNS = [(re.compile(p), code) for p, code in [
     (r"^Marker making is off: no value has been set yet$", "marker_making_off"),
     (r"^(?P<label>.+) is an estimate until timed \((?P<value>[^ ]+) (?P<unit>.+)\)$", "estimate"),
+    (r"^Relaxation is on \((?P<value>[^ ]+) h per spread\)$", "relaxation_on"),
     (r"^(?P<fabric>.+): relaxation is on \((?P<value>[^ ]+) h per spread\)$", "relaxation"),
     (rf"^(?P<rows>Rows? [\d, ]+): the lay \((?P<lay>{_N}) yd\) is longer than the table \((?P<table>{_N}) yd\)$",
      "long_lay"),
@@ -409,20 +445,24 @@ def note_text(note, lang: str, taken=()) -> str:
         note = to_code(note)
         if isinstance(note, str):
             return say(note, lang)
-    if not isinstance(note, dict) or note.get("code") not in NOTE_TEXT:
+    if not isinstance(note, dict) or note.get("code") not in (*NOTE_TEXT, *FOLD_TEXT):
         return str(note)
     values = dict(note)
     code = values.pop("code")
     if code == "estimate":
         values["label"] = site_label(values.pop("name"), lang)
         values["unit"] = unit(values.get("unit", ""), lang)
+    if code == "fold_differed":
+        key = values.pop("name")
+        values.update(label=site_label(key, lang), value=_fold_value(values["value"], key, lang),
+                      kept=_fold_value(values["kept"], key, lang))
     if "fabric" in values:
         values["fabric"] = name(values["fabric"], lang, taken)
     if "group" in values:
         values["group"] = group(values["group"], lang, taken)
     if "rows" in values and lang == "es":
         values["rows"] = term(values["rows"])
-    return NOTE_TEXT[code][0 if lang != "es" else 1].format(**values)
+    return (NOTE_TEXT.get(code) or FOLD_TEXT[code])[0 if lang != "es" else 1].format(**values)
 
 
 def version_note(codes, note: str, lang: str, hide=lambda c: False, taken=()) -> str:
@@ -514,10 +554,11 @@ def localize(view: dict, lang: str, profiles=()) -> dict:
     the same way. `profiles` is every site profile's name, for the same rule on the profile's own name."""
     out = dict(view)
     out["name"] = order_name(view["name"], lang)
-    # The fabric types this run's settings hold: a shipped one keeps its English name where a person named another
-    # with its Spanish name, so in the flags, warnings, settings, changes and tables of the view one name never stands
-    # for two fabrics.
-    taken = {row["scope"][7:] for row in view["settings_used"] if row["scope"].startswith("fabric:")}
+    # The fabrics this run names (its order's lines, and a run saved before Dec 23 its fabric types' settings too): a
+    # shipped name keeps its English where the person typed another fabric with its Spanish name, so in the flags,
+    # warnings, settings, changes and tables of the view one name never stands for two fabrics.
+    taken = {row["scope"][7:] for row in view["settings_used"] if row["scope"].startswith("fabric:")} | \
+        {line["fabric_type"] for line in view["output"].get("lines", []) if isinstance(line.get("fabric_type"), str)}
     output = dict(view["output"])
     output["warnings"] = [note_text(w, lang, taken) for w in output.get("warnings", [])]
     output["flags"] = [note_text(f, lang, taken) for f in output.get("flags", [])]
