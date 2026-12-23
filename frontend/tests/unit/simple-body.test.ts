@@ -3,7 +3,7 @@ import type { BaseLine, CutMarker, SampleAbout, SimpleOrder, SimpleRow } from '@
 import type { System } from '@/lib/units'
 import { describe, expect, it } from 'vitest'
 import { checkLine, countedLines, formFromFill, isBlank, planBody } from '@/lib/order'
-import { convertLength, markerProblems, readOrder, sampleMarker, simpleBody, simpleFill, SIZE_KEYS } from '@/lib/simple'
+import { convertLength, fabricProblem, markerProblems, readOrder, sampleMarker, simpleBody, simpleFill, SIZE_KEYS } from '@/lib/simple'
 import { fromShown, toShown } from '@/lib/units'
 
 // The simple screen sends the full planner's own request for the same order (the builder brief, Dec 23: "the body the
@@ -42,7 +42,11 @@ const BASE: BaseLine = { item: 'Sweatshirt', fabric_type: 'Body', pieces_per_mar
 const ABOUT: SampleAbout = { name: 'Sample order', product: 'Crew-neck sweatshirt, style S-100', description: 'Made-up product for the published sample order' }
 const SAMPLE_MARKER: CutMarker = { length: '8.749', perMarker: '8' }
 const sampleRows = (): SimpleRow[] => [{ id: 1, color: 'Heather', total: '1378', split: false, sizes: {} }]
-const own = (rows: SimpleRow[], marker: CutMarker = SAMPLE_MARKER, horizon = 1): SimpleOrder => ({ base: BASE, about: ABOUT, marker, rows, horizon, sample: false })
+const own = (rows: SimpleRow[], marker: CutMarker = SAMPLE_MARKER, horizon = 1, fabric = 'Body'): SimpleOrder => ({ base: BASE, about: ABOUT, marker, fabric, rows, horizon, sample: false })
+
+// Fabric names as a person types them: the sample's word in either language, others with accents, spaces at either
+// end or inside, one letter, a long one, and the names the planner's check turns down (blank, spaces only).
+const FABRICS = ['Body', 'Cuerpo', 'Denim', 'Mezclilla', 'Felpa perchada', 'Piqué', 'Forro ñ', '  Jersey  ', 'Cuero sintético', 'A', 'Lona 12 oz, crudo', 'x'.repeat(120), '', ' ', '   ']
 
 function randomMarker(g: ReturnType<typeof generator>, system: System): CutMarker {
   // Lengths with up to 9 decimals, a comma for decimals, spaces, and the values the planner's checks turn down: blank,
@@ -60,7 +64,7 @@ function randomOrder(g: ReturnType<typeof generator>, n: number, system: System)
   // The sample as it loads, untouched, with any due date, its marker shown in the page's units: it keeps its own
   // 40 maximum plies.
   if (n % 10 === 0)
-    return { base: BASE, about: ABOUT, marker: sampleMarker(BASE, system), rows: sampleRows(), horizon: g.int(1, 5), sample: true }
+    return { base: BASE, about: ABOUT, marker: sampleMarker(BASE, system), fabric: BASE.fabric_type, rows: sampleRows(), horizon: g.int(1, 5), sample: true }
   const marker = n % 4 === 0 ? sampleMarker(BASE, system) : randomMarker(g, system)
   const count = () => g.pick(['', '0', '1', '7', '1378', '1,378', ' 250 ', '12.5', 'abc', '-3', '999999', '1000000', '1000001', String(g.int(1, 50000)), String(g.int(1, 200))])
   const rows: SimpleRow[] = Array.from({ length: g.int(1, 6) }, (_, i) => {
@@ -70,21 +74,24 @@ function randomOrder(g: ReturnType<typeof generator>, n: number, system: System)
       : {}
     return { id: i + 1, color: g.pick(['', '  ', 'Navy', 'Heather', 'Red', 'Jaspeado', 'Black ', 'Navy']), total: count(), split, sizes }
   })
-  return { base: BASE, about: ABOUT, marker, rows, horizon: g.int(1, 5), sample: false }
+  return { base: BASE, about: ABOUT, marker, fabric: g.pick(FABRICS), rows, horizon: g.int(1, 5), sample: false }
 }
 
 describe('the simple screen sends the full planner\'s request', () => {
-  it('for 600 generated orders, small, large and incomplete, with varied markers in yards and meters, in both languages and for every role', () => {
+  it('for 600 generated orders, small, large and incomplete, with varied markers in yards and meters and varied fabric names, in both languages and for every role', () => {
     const g = generator(20261223)
     let compared = 0
     let withBody = 0
     let metricWithBody = 0
     let markerTurnedDown = 0
+    let fabricTurnedDown = 0
+    let typedFabric = 0
     let differ = 0
     for (let n = 0; n < 600; n++) {
       const system: System = n % 3 === 1 ? 'metric' : 'imperial'
       const order = randomOrder(g, n, system)
-      const markerBad = Object.keys(markerProblems(order.marker, system)).length > 0
+      const fabricBad = !order.sample && fabricProblem(order.fabric) !== undefined
+      const markerBad = Object.keys(markerProblems(order.marker, system)).length > 0 || fabricBad
       for (const lang of ['en', 'es']) {
         for (const configurator of [false, true]) {
           const planner = plannerBody(order, lang, configurator, system)
@@ -96,11 +103,18 @@ describe('the simple screen sends the full planner\'s request', () => {
             metricWithBody++
           if (markerBad)
             markerTurnedDown++
+          if (fabricBad)
+            fabricTurnedDown++
+          if (simple && !order.sample && order.fabric.trim() !== 'Body')
+            typedFabric++
+          // Every color line carries the typed name, trimmed as the planner's field sends it.
+          if (simple && !order.sample)
+            expect(simple.lines.every(l => l.fabric_type === order.fabric.trim()), `order ${n}`).toBe(true)
           if (JSON.stringify(simple) !== JSON.stringify(planner.body))
             differ++
           expect(simple, `order ${n}, ${lang}, ${system}`).toEqual(planner.body)
-          // The lines the answer leaves out ("at least") are the lines the planner leaves out; a marker the planner's
-          // checks turn down leaves the whole answer out on both.
+          // The lines the answer leaves out ("at least") are the lines the planner leaves out; a marker or a fabric
+          // name the planner's checks turn down leaves the whole answer out on both.
           if (!markerBad)
             expect(readOrder(order.rows).skipped, `order ${n}, ${lang}, ${system}`).toEqual(planner.partial)
         }
@@ -111,10 +125,12 @@ describe('the simple screen sends the full planner\'s request', () => {
     expect(withBody).toBeGreaterThan(800)
     expect(metricWithBody).toBeGreaterThan(200)
     expect(markerTurnedDown).toBeGreaterThan(200)
+    expect(fabricTurnedDown).toBeGreaterThan(200)
+    expect(typedFabric).toBeGreaterThan(600)
   })
 
   it('sends the sample as the sample, in English, with its due date', () => {
-    const body = simpleBody({ base: BASE, about: ABOUT, marker: SAMPLE_MARKER, rows: sampleRows(), horizon: 3, sample: true }, 1, 'es', 'imperial')
+    const body = simpleBody({ base: BASE, about: ABOUT, marker: SAMPLE_MARKER, fabric: 'Body', rows: sampleRows(), horizon: 3, sample: true }, 1, 'es', 'imperial')
     expect(body).toEqual({
       profile_id: 1,
       name: 'Sample order',
@@ -131,7 +147,7 @@ describe('the simple screen sends the full planner\'s request', () => {
     const metric = sampleMarker(BASE, 'metric')
     expect(metric).toEqual({ length: '8.000086', perMarker: '8' })
     expect(convertLength(metric.length, 'metric', 'imperial')).toBe('8.749')
-    const line = simpleBody({ base: BASE, about: ABOUT, marker: metric, rows: sampleRows(), horizon: 1, sample: true }, 1, 'en', 'metric')!.lines[0]!
+    const line = simpleBody({ base: BASE, about: ABOUT, marker: metric, fabric: 'Body', rows: sampleRows(), horizon: 1, sample: true }, 1, 'en', 'metric')!.lines[0]!
     expect(Math.abs(Number(line.marker_length_yd) - 8.749)).toBeLessThan(1e-6 * 8.749)
     expect(Math.abs(Number(line.perimeter_in) - 120)).toBeLessThan(1e-6 * 120)
   })
@@ -192,6 +208,30 @@ describe('the simple screen sends the full planner\'s request', () => {
         expect(simple!.lines[0]!.marker_length_yd, `${length} ${system}`).toBe(fromShown(Number(shown), 'yd', system))
       }
     }
+  })
+
+  it('puts the typed fabric name on every color and into the planner\'s fabric field; a blank one leaves the answer out with the planner\'s word', () => {
+    const rows: SimpleRow[] = [
+      { id: 1, color: 'Navy', total: '600', split: false, sizes: {} },
+      { id: 2, color: 'Red', total: '', split: true, sizes: { s: '100', l: '250' } },
+    ]
+    for (const [typed, sent] of [['Mezclilla', 'Mezclilla'], ['  Felpa perchada ', 'Felpa perchada'], ['Piqué ñ', 'Piqué ñ'], ['Cuerpo', 'Cuerpo']]) {
+      const order = own(rows, SAMPLE_MARKER, 1, typed)
+      expect(simpleBody(order, 1, 'es', 'imperial')!.lines.map(l => l.fabric_type), typed).toEqual([sent, sent])
+      const form = formFromFill(simpleFill(order, 1, 'es', 'imperial'), (v, u) => toShown(v, u, 'imperial') as number, 'es')
+      expect(form.lines.map(l => l.values.fabric_type), typed).toEqual([sent, sent])
+      // The name is a label: the same order with the sample's fabric word sends the same lines but for the name.
+      const strip = (b: RunBody) => b.lines.map(({ fabric_type: _f, ...l }) => l)
+      expect(strip(simpleBody(order, 1, 'es', 'imperial')!)).toEqual(strip(simpleBody(own(rows), 1, 'es', 'imperial')!))
+    }
+    for (const blank of ['', ' ', '   ']) {
+      expect(fabricProblem(blank), JSON.stringify(blank)).toBe('needed')
+      expect(simpleBody(own(rows, SAMPLE_MARKER, 1, blank), 1, 'en', 'imperial'), JSON.stringify(blank)).toBeNull()
+      expect(plannerBody(own(rows, SAMPLE_MARKER, 1, blank), 'en', false, 'imperial').body).toBeNull()
+    }
+    expect(fabricProblem('Denim')).toBeUndefined()
+    // While the order is the sample, it sends the sample's own fabric, whatever the field held.
+    expect(simpleBody({ ...own(sampleRows()), sample: true, fabric: '' }, 1, 'en', 'imperial')!.lines[0]!.fabric_type).toBe('Body')
   })
 
   it('leaves out a line that is not complete, and numbers the rest as the page does', () => {

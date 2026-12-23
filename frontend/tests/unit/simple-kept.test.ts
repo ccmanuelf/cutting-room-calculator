@@ -8,6 +8,7 @@ import { keptOrder } from '@/lib/simple'
 const OWN = {
   system: 'metric',
   marker: { length: '6.5', perMarker: '6' },
+  fabric: 'Denim',
   rows: [
     { color: 'Navy', total: '600', split: false, sizes: {} },
     { color: 'Red', total: '', split: true, sizes: { s: '100', l: '250' } },
@@ -20,6 +21,16 @@ describe('the last order kept in this browser', () => {
   it('reads back an order the screen kept, as it was left', () => {
     expect(keptOrder(JSON.parse(JSON.stringify(OWN)))).toEqual(OWN)
     expect(keptOrder({ ...OWN, sample: true, horizon: 1 })).toEqual({ ...OWN, sample: true, horizon: 1 })
+    // The fabric's name is kept as typed, accents, spaces and blank included.
+    for (const fabric of ['Mezclilla ñ', '  Felpa  ', ''])
+      expect(keptOrder({ ...OWN, fabric })).toEqual({ ...OWN, fabric })
+  })
+
+  it('reads an order kept before the screen asked the fabric, with no fabric (the screen gives it the sample\'s)', () => {
+    const older: Partial<typeof OWN> = { ...OWN }
+    delete older.fabric
+    expect(keptOrder(older)).toEqual(older)
+    expect(keptOrder(older)).not.toHaveProperty('fabric')
   })
 
   it('reads anything else as no order, so the visit opens on the sample', () => {
@@ -42,6 +53,9 @@ describe('the last order kept in this browser', () => {
       { ...OWN, rows: [{ ...OWN.rows[0], sizes: { s: 4 } }] },
       { ...OWN, rows: [{ ...OWN.rows[0], sizes: [] }] },
       { ...OWN, rows: [{ ...OWN.rows[0], total: 'x'.repeat(201) }] },
+      { ...OWN, fabric: 7 },
+      { ...OWN, fabric: null },
+      { ...OWN, fabric: 'x'.repeat(201) },
     ]
     for (const raw of bad)
       expect(keptOrder(raw), JSON.stringify(raw)).toBeNull()

@@ -163,6 +163,7 @@ owner's settled list, updated Dec 19, 2026.
     the marker length (yd, or m under the metric switch) and the garments per marker, filled in from the sample's
     marker and editable right there (the owner: "Yes, do that"); both go on every color's line, the rest of the line
     comes from the sample's, and an order of one's own sends the generic item word "Garment" ("Prenda") and no product.
+    Since Dec 23 the line also takes the fabric's name, typed (60).
 56. The simple screen keeps 41 too: a returning visit shows the last order the person left on this browser, kept in
     the browser's own storage per person, as the embroidery calculator's quick answer does; a first visit opens on the
     sample (the separate review, Dec 23, quoting 41).
@@ -182,3 +183,15 @@ owner's settled list, updated Dec 19, 2026.
     an order cut on it works out as before; its note names every value another fabric type held that differed (the
     seed's list held 8 plies for vinyl or upholstery). A result saved before keeps its fabric types' values and shows
     what it used.
+
+## Settled Dec 23 (the quick screen's inputs)
+
+60. The quick screen asks only what the floor reads from the order (the owner: "Perimeter per piece? No way. Nobody
+    at the shop floor level has this information. Fabric type, yes but never as a list. Again, this is open and
+    generic."): the pieces per color (a total or by size), the marker length, the garments per marker, the due date and
+    the fabric's name, typed in a plain Fabric ("Tela") field on the "What you're cutting" line, with no list or
+    suggestions. The perimeter per piece, drill holes and panels stay the sample line's, as defaults. The name goes on
+    every color's line, into the full planner's fabric field and on every export, and is kept with the last order; it
+    is a label and never changes a figure (57). While the sample is untouched the field shows Body (Cuerpo) and the
+    request carries Body; editing it makes the order one's own and Bring the sample back restores it; a blank name gets
+    the planner's own check and word. An order kept before this reads with the sample's fabric word.

@@ -17,6 +17,8 @@ const state = reactive({
   sampleRow: null as { color: string, total: string } | null,
   sampleHorizon: 1,
   marker: { length: '', perMarker: '' } as CutMarker,
+  /** The fabric's name as typed (a label on the order; the owner, Dec 23: "Fabric type, yes but never as a list"). */
+  fabric: '',
   rows: [] as SimpleRow[],
   horizon: 1,
   sample: false,
@@ -39,15 +41,14 @@ import { useUndoNote } from '@/composables/useUndoNote'
 import { exactNumber, number } from '@/lib/format'
 import { cuttingSetting, longSpreads, setting, tableLength } from '@/lib/result'
 import { sampleWord } from '@/lib/sample'
-import { shippedName } from '@/lib/names'
 import { session } from '@/lib/session'
 import { settingShown } from '@/lib/settingWords'
-import { answerFigures, convertLength, keptOrder, markerProblems, parseCount, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
+import { answerFigures, convertLength, fabricProblem, keptOrder, markerProblems, parseCount, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
 import { shownUnit, toShown, units } from '@/lib/units'
 
 // The simple first screen (the owner, Dec 23: "Looks perfect!!!" on the mock, and "Yes, for every role"): one floor
 // question, what is being cut (the marker's length and garments per marker, the owner's "Yes, do that", Dec 23: the
-// app lists no styles), the pieces for each color and when the order is due; the sample's marker line and the site's
+// app lists no styles; and the fabric's name, typed: "Fabric type, yes but never as a list"), the pieces for each color and when the order is due; the sample's marker line and the site's
 // settings give the rest. The request is the plan screen's own for the same order (lib/simple.ts), sent to the same live answer, and
 // every number below is read from its response and shown with the page's rounding. The full planner is one tap away.
 const emit = defineEmits<{ planner: [Fill] }>()
@@ -70,6 +71,7 @@ const loadFailed = ref(false)
 // ------------------------------------------------------------------ opening
 function loadSample() {
   state.marker = sampleMarker(state.base!, units.value)
+  state.fabric = state.base!.fabric_type
   state.rows = [newRow({ ...state.sampleRow! })]
   state.horizon = state.sampleHorizon
   state.sample = true
@@ -94,6 +96,8 @@ function restore() {
     return
   }
   state.marker = { length: convertLength(kept.marker.length, kept.system, units.value), perMarker: kept.marker.perMarker }
+  // An order kept before the screen asked the fabric sent the sample's: it reads as the sample's word in this language.
+  state.fabric = kept.fabric ?? sampleWord(state.base!.fabric_type, 'fabric_type', locale.value)
   state.rows = kept.rows.map(r => newRow(r))
   state.horizon = kept.horizon
   state.sample = false
@@ -123,13 +127,14 @@ onMounted(async () => {
 })
 
 // Every change is kept for this person's next visit, with the units its length was typed in.
-watch(() => [state.marker, state.rows, state.horizon, state.sample], () => {
+watch(() => [state.marker, state.fabric, state.rows, state.horizon, state.sample], () => {
   if (!state.ready)
     return
   try {
     localStorage.setItem(storeKey(), JSON.stringify({
       system: units.value,
       marker: state.marker,
+      fabric: state.fabric,
       rows: state.rows.map(r => ({ color: r.color, total: r.total, split: r.split, sizes: r.sizes })),
       horizon: state.horizon,
       sample: state.sample,
@@ -143,12 +148,15 @@ watch(() => [state.marker, state.rows, state.horizon, state.sample], () => {
 // ------------------------------------------------------------------ the order
 const reading = computed(() => readOrder(state.rows))
 const order = computed(() => state.base && state.about
-  ? { base: state.base, about: state.about, marker: state.marker, rows: state.rows, horizon: state.horizon, sample: state.sample }
+  ? { base: state.base, about: state.about, marker: state.marker, fabric: state.fabric, rows: state.rows, horizon: state.horizon, sample: state.sample }
   : null)
 const markerBad = computed(() => markerProblems(state.marker, units.value))
+const fabricBad = computed(() => (state.sample ? undefined : fabricProblem(state.fabric)))
 
 /** The sample's own color word, shown in the page's language while the order is still the sample. */
 const shownColor = (row: SimpleRow) => (state.sample ? sampleWord(row.color, 'color', locale.value) : row.color)
+/** The sample's fabric word ("Body", "Cuerpo"), likewise. */
+const shownFabric = computed(() => (state.sample ? sampleWord(state.fabric, 'fabric_type', locale.value) : state.fabric))
 
 /** The first change that makes the order the person's own: the sample's color stays as it reads on the page, the way
  * the planner keeps it once the sample is edited. */
@@ -157,6 +165,7 @@ function ownOrder() {
     return
   for (const row of state.rows)
     row.color = sampleWord(row.color, 'color', locale.value)
+  state.fabric = sampleWord(state.fabric, 'fabric_type', locale.value)
   state.sample = false
 }
 
@@ -214,6 +223,13 @@ function setMarker(key: 'length' | 'perMarker', value: string) {
   if (state.sample && value.trim() !== state.marker[key].trim())
     ownOrder()
   state.marker[key] = value
+  undoNote.edited()
+}
+/** The fabric's name: a change makes the order the person's own, as any other edit does. */
+function setFabric(value: string) {
+  if (state.sample && value.trim() !== shownFabric.value.trim())
+    ownOrder()
+  state.fabric = value
   undoNote.edited()
 }
 // Lengths are typed in the chosen system: the switch converts the marker's length, as the planner converts its fields.
@@ -337,14 +353,14 @@ const uses = computed(() => {
   const line = lastBody.value?.lines[0]
   if (!v || !base || !line)
     return []
-  const plies = cuttingSetting(v, base.fabric_type, 'max_plies')
-  const roll = cuttingSetting(v, base.fabric_type, 'roll_length_yd')
+  const plies = cuttingSetting(v, String(line.fabric_type ?? ''), 'max_plies')
+  const roll = cuttingSetting(v, String(line.fabric_type ?? ''), 'roll_length_yd')
   const crew = setting(v, 'site', 'crew')
   const support = setting(v, 'site', 'support_crew')
   const list = [
     { key: 'marker', label: t('simple.uMarker'), value: t('simple.uMarkerV', { s: exactNumber(Number(line.pieces_per_marker)), l: `${exactNumber(yd(Number(line.marker_length_yd)))} ${lu.value}` }) },
     { key: 'item', label: t('cut.field.item'), value: sampleWord(String(line.item ?? ''), 'item', locale.value) },
-    { key: 'fabric', label: t('cut.field.fabric_type'), value: shippedName(String(line.fabric_type ?? '')) },
+    { key: 'fabric', label: t('simple.fabricName'), value: lastBody.value?.choices.sample ? sampleWord(String(line.fabric_type ?? ''), 'fabric_type', locale.value) : String(line.fabric_type ?? '') },
     { key: 'perimeter', label: t('cut.field.perimeter_in'), value: settingShown({ value: Number(line.perimeter_in), unit: 'in', kind: 'number' }) },
     { key: 'drill', label: t('cut.field.drill_holes'), value: exactNumber(Number(line.drill_holes ?? 0)) },
     { key: 'panels', label: t('cut.field.panels'), value: exactNumber(Number(line.panels ?? 1)) },
@@ -424,6 +440,20 @@ function toAnswer() {
             @input="setMarker('perMarker', ($event.target as HTMLInputElement).value)"
           >
           <span v-if="markerBad.perMarker" id="s-pm-msg" class="rowmsg" role="status" data-testid="per-marker-msg">{{ t(`cut.problem.${markerBad.perMarker}`) }}</span>
+        </div>
+        <div class="cutf">
+          <label class="fl" for="s-fab">{{ t('simple.fabricName') }}</label>
+          <input
+            id="s-fab"
+            class="qin"
+            autocomplete="off"
+            data-testid="fabric-name"
+            :value="shownFabric"
+            :aria-invalid="!!fabricBad"
+            :aria-describedby="fabricBad ? 's-fab-msg' : undefined"
+            @input="setFabric(($event.target as HTMLInputElement).value)"
+          >
+          <span v-if="fabricBad" id="s-fab-msg" class="rowmsg" role="status" data-testid="fabric-name-msg">{{ t(`cut.problem.${fabricBad}`) }}</span>
         </div>
       </fieldset>
 

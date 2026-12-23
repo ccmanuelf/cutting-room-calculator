@@ -206,3 +206,13 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     cutting values among the site's settings, with the values they shipped with; the fabric a typed name that labels
     and groups the lines; a store with fabric types folds once into Body's values, else the first's, and its runs keep
     what they used. No figure changed for the shipped values (the figures check in the pull request).
+
+- **2026-12-23 — The quick screen asks the fabric's name, typed** (pull request 14)
+  - Produced: a quick screen whose fabric was the sample's, fixed, with no field for the order's own fabric.
+  - Wrong: the fabric is a name the floor reads from the order, so the screen gave no place for it; a perimeter per
+    piece is not known on the floor, and a list of fabrics breaks an open, generic calculator.
+  - Caught by: the owner: "Perimeter per piece? No way. Nobody at the shop floor level has this information. Fabric
+    type, yes but never as a list. Again, this is open and generic."
+  - Decision: the owner's inputs: pieces per color, marker length, pieces per marker, due date and the fabric's name,
+    typed. A plain Fabric field on the "What you're cutting" line, the sample's Body while untouched; the name goes on
+    every line, into the planner and the exports, and changes no figure.

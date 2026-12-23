@@ -6,11 +6,12 @@ Los métodos siguen la práctica publicada de salas de corte y se compararon con
 
 ## La respuesta rápida
 
-La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo y las prendas por trazo. Luego escriba las piezas de cada color de tela, o divida un color por talla (las tallas se suman en el único trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, los tendidos y las capas, la tela a surtir con sus rollos y las piezas a cortar. El resto de la línea sale del ejemplo y todo lo demás de la configuración de su sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear un pedido. Al volver, ve su última orden, guardada en este navegador.
+La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo, las prendas por trazo y el nombre de la tela, una etiqueta que no cambia las cifras. Luego escriba las piezas de cada color, o divida un color por talla (las tallas se suman en un trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, tendidos y capas, la tela a surtir con sus rollos y las piezas a cortar. Lo demás sale del ejemplo y de la configuración del sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear un pedido. Al volver, ve su última orden, guardada en este navegador.
 
 ```quick
 Largo del trazo: 8.749 yd
 Prendas por trazo: 8
+Tela: Mezclilla
 Color: Marino
 Piezas: 600
 ¿Para cuándo es?: Mañana

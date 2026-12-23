@@ -6,11 +6,12 @@ The methods follow published cutting room practice and were checked against publ
 
 ## The quick answer
 
-The app opens on one question: how long will this order take to cut? Under What you're cutting, type the marker length and the garments one marker holds. Then type the pieces for each fabric color, or split a color by size (the sizes add up into the one marker), and pick when the order is due, one cutting shift a day. The answer gives the cutting hours, the shifts, the spreads and plies, the fabric to pull with its rolls, and the pieces to cut. The rest of the marker line comes from the sample's line, and everything else from your site's settings, so the figures are the full planner's for the same order. See how it's figured lists what it uses and each step; Open the full planner opens this order in Plan an order. A returning visit shows your last order, kept in this browser.
+The app opens on one question: how long will this order take to cut? Under What you're cutting, type the marker length, the garments one marker holds and the fabric's name, a label that changes no figure. Then type the pieces for each color, or split a color by size (the sizes add up into the one marker), and pick the due date, one cutting shift a day. The answer gives the cutting hours, the shifts, the spreads and plies, the fabric to pull with its rolls, and the pieces to cut. The rest comes from the sample's line and your site's settings, so the figures are the full planner's for the same order. See how it's figured lists what it uses and each step; Open the full planner opens this order in Plan an order. A returning visit shows your last order, kept in this browser.
 
 ```quick
 Marker length: 8.749 yd
 Garments per marker: 8
+Fabric: Denim
 Color: Navy
 Pieces: 600
 When is it due?: Tomorrow

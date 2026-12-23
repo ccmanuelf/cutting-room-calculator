@@ -2,8 +2,8 @@
 
 frontend/src/guide/{en,es}.md hold a ```quick block of "Label: value" inputs and "=> Label: value" expectations,
 each label a word the quick answer shows (frontend/src/locales, "simple"). The request is the one the quick answer
-sends for those inputs (frontend/src/lib/simple.ts: the typed marker on one line per color, the due date as the planning
-horizon; frontend/tests/unit/simple-guide.test.ts checks the page builds this same request), and each
+sends for those inputs (frontend/src/lib/simple.ts: the typed marker and fabric name on one line per color, the due date
+as the planning horizon; frontend/tests/unit/simple-guide.test.ts checks the page builds this same request), and each
 expectation is checked as the page shows it, in the same language. The browser test e2e simple.spec.ts runs the same
 example on the real screen.
 """
@@ -58,8 +58,8 @@ def shown(value: float, places: int) -> str:
 
 def request(example: dict, lang: str, pid: int) -> dict:
     """The quick answer's request for the example's inputs (lib/simple.ts simpleBody, for an order of one's own): the
-    typed marker on one line per color, the rest of the line from the sample's, the generic item word in the page's
-    language, no name or product."""
+    typed marker and fabric name on one line per color, the rest of the line from the sample's, the generic item word in
+    the page's language, no name or product."""
     s = words(lang)["simple"]
     length = example["inputs"][s["markerLength"]]
     assert length.endswith(" yd"), f"{lang}: the example's marker length is in yards"
@@ -67,8 +67,8 @@ def request(example: dict, lang: str, pid: int) -> dict:
     quantity = int(example["inputs"][s["pieces"]].replace(",", ""))
     due = example["inputs"][s["dueHead"]]
     horizon = [s["due"][f"d{n}"] for n in range(1, 6)].index(due) + 1
-    line = {k: SAMPLE_LINES[0][k] for k in ("fabric_type", "perimeter_in", "drill_holes", "panels")}
-    line |= {"item": s["item"], "marker_length_yd": float(length.removesuffix(" yd")),
+    line = {k: SAMPLE_LINES[0][k] for k in ("perimeter_in", "drill_holes", "panels")}
+    line |= {"item": s["item"], "fabric_type": example["inputs"][s["fabricName"]].strip(), "marker_length_yd": float(length.removesuffix(" yd")),
              "pieces_per_marker": int(example["inputs"][s["perMarker"]])}
     return {"profile_id": pid, "name": "", "product": "", "description": "",
             "lines": [{**line, "color": color, "quantity": quantity, "line_no": 1}],
@@ -134,3 +134,16 @@ def test_an_altered_quick_marker_fails(server) -> None:
     longer = quick_examples(text.replace("Marker length: 8.749 yd", "Marker length: 12 yd", 1))[0]
     fabric = next(v for n, v in longer["expects"] if n == "Fabric to pull")
     assert answer(server, longer, "en")["Fabric to pull"] != fabric
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_typed_fabric_name_changes_no_figure(server, lang) -> None:
+    """The fabric is a label on the order (the owner, Dec 23: "Fabric type, yes but never as a list"): the example's
+    own name and the sample's give the same quick answer."""
+    text = (GUIDE / f"{lang}.md").read_text(encoding="utf-8")
+    example = quick_examples(text)[0]
+    label = words(lang)["simple"]["fabricName"]
+    assert example["inputs"][label] != SAMPLE_LINES[0]["fabric_type"]
+    shows = answer(server, example, lang)
+    for name in (SAMPLE_LINES[0]["fabric_type"], "Cuerpo", "Piqué ñ", "x" * 120):
+        assert answer(server, {**example, "inputs": {**example["inputs"], label: name}}, lang) == shows, name
