@@ -23,7 +23,10 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
+import { shippedName, storedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
+import { guideSettingsDiffer } from '@/lib/result'
+import { sampleLine, sampleWord } from '@/lib/sample'
 import { session } from '@/lib/session'
 import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
@@ -37,6 +40,8 @@ export interface Fill {
   choices: Partial<RunChoices>
   profile_id?: number
   one_run?: OneRun
+  /** Set by the guide's "Try it": the example's fabric type, and whether its own maximum plies could not be set. */
+  guide?: { fabric: string, pliesSkipped: boolean }
 }
 
 // The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
@@ -61,6 +66,7 @@ const lines = ref<Line[]>([blankLine()])
 const mode = ref<Mode>('known')
 const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
 const sample = ref(false)
+const fromGuide = ref<Fill['guide'] | null>(null)
 const oneRunSite = reactive<Record<string, string>>({})
 const oneRunFabrics = reactive<Record<string, Record<string, string | boolean>>>({})
 const oneRunPick = ref('')
@@ -96,6 +102,14 @@ function apply(fill: Partial<Fill>, isSample = false) {
   const { horizon_days: oldHorizon, ...c } = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
   Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? oldHorizon ?? 1 })
   sample.value = isSample || !!c.sample
+  // The sample's own words read in the page's language; the request carries them in English (body()).
+  if (sample.value) {
+    lines.value = lines.value.map(l => ({ ...l, values: sampleLine(l.values, locale.value) }))
+    name.value = sampleWord(name.value, 'name', locale.value)
+    product.value = sampleWord(product.value, 'product', locale.value)
+    description.value = sampleWord(description.value, 'description', locale.value)
+  }
+  fromGuide.value = fill.guide ?? null
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
   for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
   // The Dec 17 review found "Run again" dropped the one-run changes; they come back with the inputs now.
@@ -109,9 +123,6 @@ async function loadSample(remember = true) {
   const saved = snapshot()
   const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
   apply(await api.sample(), true)
-  name.value = t('cut.sample.name')
-  product.value = t('cut.sample.product')
-  description.value = t('cut.sample.description')
   if (remember && hadOwn)
     undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
@@ -181,13 +192,16 @@ function fabricUnit(fabric: string, key: string) {
   return typeof entry === 'object' ? entry.unit : ''
 }
 function body(only: Line[]): RunBody {
+  // While the order is still the sample, its words go in English in every language, so a saved sample reads the same
+  // on an English page and in the hand-off file (the second review, Dec 23).
+  const en = (text: string, key: 'name' | 'product' | 'description') => (sample.value ? sampleWord(text, key, 'en') : text)
   return {
     profile_id: profileId.value!,
-    name: name.value,
-    product: product.value,
-    description: description.value,
+    name: en(name.value, 'name'),
+    product: en(product.value, 'product'),
+    description: en(description.value, 'description'),
     // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
-    lines: only.map(l => ({ ...toSend(l, mode.value, toStored, configurator.value), line_no: lines.value.indexOf(l) + 1 })),
+    lines: only.map(l => ({ ...(sample.value ? sampleLine(toSend(l, mode.value, toStored, configurator.value), 'en') : toSend(l, mode.value, toStored, configurator.value)), line_no: lines.value.indexOf(l) + 1 })),
     choices: { ...choices, sample: sample.value },
     one_run: oneRun(),
   }
@@ -253,6 +267,7 @@ async function save() {
 // ------------------------------------------------------------------ editing (rules 14, 15, 17)
 function edited() {
   sample.value = false
+  fromGuide.value = null
   undoNote.edited()
 }
 function onEdit(id: number, key: FieldKey, value: string) {
@@ -418,6 +433,22 @@ const emptyDetail = computed(() => {
 })
 const sampleSource = computed(() => t('cut.sample.source'))
 
+// A guide example opened with "Try it" on settings that are not the guide's: said plainly, so a different number is
+// never read as the guide's (the Dec 22 review, C16). The settings that differ are the run's own list against the
+// shipped defaults: every site setting but rates and costs, and the example's fabric type, less what the example
+// sets for its own run (lib/result.ts guideSettingsDiffer).
+const guideNote = computed(() => {
+  const g = fromGuide.value
+  if (!g)
+    return ''
+  if (settings.value && !fabrics.value.includes(g.fabric))
+    return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric, fabrics.value) })
+  if (g.pliesSkipped)
+    return t('cut.guideIn.ownPlies')
+  const overridden = [...Object.keys(oneRunSite), ...Object.entries(oneRunFabrics).flatMap(([f, c]) => Object.keys(c).map(k => `${f}.${k}`))]
+  return guideSettingsDiffer(view.value?.differs_from_default ?? [], g.fabric, overridden) ? t('cut.guideIn.differs') : ''
+})
+
 // ------------------------------------------------------------------ one-run settings (PowerUser and Admin)
 const settingOptions = computed(() => {
   const s = settings.value
@@ -425,7 +456,7 @@ const settingOptions = computed(() => {
     return []
   const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
   const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${settingFabricLabel(k, e as { label: string })}` })))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${shippedName(f.name, fabrics.value)}: ${settingFabricLabel(k, e as { label: string })}` })))
   return [...site, ...fab]
 })
 function addOverride() {
@@ -461,7 +492,7 @@ const oneRunLabel = (key: string) => {
 }
 const fabricLabel = (fabric: string, key: string) => {
   const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${fabric}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
+  return `${shippedName(fabric, fabrics.value)}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -496,7 +527,7 @@ const fabricLabel = (fabric: string, key: string) => {
       <label class="pick">
         <span>{{ t('cut.order.profile') }}</span>
         <select v-model="profileId" data-testid="profile">
-          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ p.name }}</option>
+          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ shippedName(p.name, profiles.map(q => q.name)) }}</option>
         </select>
       </label>
     </div>
@@ -515,6 +546,7 @@ const fabricLabel = (fabric: string, key: string) => {
               <ExportLinks v-if="savedId !== null" :id="savedId" />
             </template>
           </PlanAnswer>
+          <p v-if="guideNote" class="problem" data-testid="guide-differs">{{ guideNote }}</p>
           <p v-if="problem" role="alert" class="problem" data-testid="problem">{{ problem }}</p>
         </div>
         <OrderPanel

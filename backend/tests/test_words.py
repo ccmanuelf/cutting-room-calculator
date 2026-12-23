@@ -77,6 +77,8 @@ def messages() -> list[tuple[str, str]]:
             if name not in ("HTTPException", "InputError", "PlanError", "warnings.append", "flags.append"):
                 continue
             arg = node.args[-1] if name == "HTTPException" else node.args[0]
+            if isinstance(arg, ast.Dict):  # a note kept as a code: test_every_note_code_has_its_spanish
+                continue
             if ast.unparse(arg) == "str(err)":  # an engine message passed on, checked where it is written
                 continue
             found.append((f"{path.name}:{node.lineno}", _sample(arg, path.name)))
@@ -104,9 +106,40 @@ def test_plural_fields_take_plural_verbs():
 
 
 def test_a_name_the_person_typed_stays_as_typed():
-    assert words.say("Body: Maximum plies", "es") == "Body: Máximo de capas"
-    assert words.say("Body · Heather", "es") == "Body · Heather"
+    assert words.say("Denim: Maximum plies", "es") == "Denim: Máximo de capas"
+    assert words.say("Denim · Heather", "es") == "Denim · Heather"
     assert words.say("Not Found", "es") == "Not Found"
+
+
+def test_the_seed_names_read_in_spanish_and_stay_stored_in_english():
+    assert words.say("Body: Maximum plies", "es") == "Cuerpo: Máximo de capas"
+    assert words.group("Body · Heather", "es") == "Cuerpo · Heather"
+    assert words.name("Site A", "es") == "Planta A" and words.name("Site A", "en") == "Site A"
+    page = json.loads((LOCALES / "es.json").read_text(encoding="utf-8"))["names"]
+    assert page == words.NAMES
+    seed = load_seed()["site_profiles"]
+    assert {p["name"] for p in seed} | {f["name"] for p in seed for f in p["fabric_types"]} == set(words.NAMES)
+
+
+def test_every_note_code_has_its_spanish():
+    values = {"name": "spread_fixed_min", "value": "0.3627", "unit": "min/ply", "fabric": "Body", "rows": "Rows 1, 2",
+              "lay": "12.06", "table": "12", "group": "Body · Navy", "hours": "48", "year": "2027", "legal": "46",
+              "row": "3", "n": "4"}
+    for code, (english, spanish) in words.NOTE_TEXT.items():
+        note = {"code": code} | {k: v for k, v in values.items() if "{" + k + "}" in english or k == "name"
+                                 and code == "estimate"}
+        es = words.note_text(note, "es")
+        assert es != words.note_text(note, "en"), code
+        assert not re.findall(r"\b(the|is|must|missing|than|and|or|per|Row|Rows|not|Body)\b", es), es
+        # The English a run kept before the codes reads as the same code.
+        assert words.to_code(words.note_text(note, "en")) == note, code
+
+
+def test_an_older_note_reads_part_by_part_in_todays_words():
+    note = "Crew; Plotters; Body: Maximum plies; Fabric type Denim added; Cutting ra"
+    assert words.version_note(None, note, "es") == \
+        "Cuadrilla de corte; Plotters; Cuerpo: Máximo de capas; Tipo de tela Denim agregado; Cutting ra"
+    assert words.version_note(None, note, "en").startswith("Cutting crew; Plotters; Body: Maximum plies")
 
 
 # ----- the settings' words, the same on the page and in the reports -----------------------------------------------
@@ -216,8 +249,64 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
     settings = {r[0]: r for r in rows if len(r) >= 3}
     assert settings["Cuadrilla de apoyo"][1:3] == ["1", "personas"]
     assert settings["Manejo del plotter"][1:3] == ["3", "min/trazo impreso"]
-    assert settings["Body: Máximo de capas"][1] == "32"
+    assert settings["Cuerpo: Máximo de capas"][1] == "32"
     flags = [r[1] for r in rows if r and r[0] == "Aviso"]
     assert flags and all("estimate" not in f for f in flags)
     english = {r[0] for r in rows if r}
-    assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies"}
+    assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies", "Body: Máximo de capas"}
+
+
+def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_name(db):
+    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports."""
+    pid = db.query(Profile).first().id
+    view = service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]})
+    view["settings_used"] = view["settings_used"] + [dict(r, scope="fabric:Cuerpo", label="Cuerpo: " +
+                                                          r["label"].split(": ", 1)[1])
+                                                     for r in view["settings_used"] if r["scope"] == "fabric:Body"]
+    shown = words.localize(view, "es")
+    scopes = [r["scope"] for r in shown["settings_used"] if r["scope"].startswith("fabric:")]
+    assert "fabric:Body" in scopes and "fabric:Cuerpo" in scopes
+    assert "Body: Máximo de capas" in {r["label"] for r in shown["settings_used"]}
+    assert shown["output"]["bom"]["groups"][0]["group"].startswith("Body · ")
+    assert words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}),
+                          "es")["output"]["bom"]["groups"][0]["group"].startswith("Cuerpo · ")
+
+
+def test_the_sample_words_are_the_same_on_the_page_and_in_the_reports():
+    """The page shows the sample's words from its locales and sends the English back (frontend/src/lib/sample.ts);
+    the backend shows a saved sample's words in Spanish (words.sample_word). Both read the same words."""
+    from app.sample import SAMPLE_ABOUT, SAMPLE_LINES, SAMPLE_WORDS, sample_order
+    page = {lang: json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))["cut"]["sample"]
+            for lang in ("en", "es")}
+    english = SAMPLE_LINES[0] | SAMPLE_ABOUT
+    assert {k: page["en"][k] for k in SAMPLE_WORDS["es"]} == {k: english[k] for k in SAMPLE_WORDS["es"]}
+    assert {k: page["es"][k] for k in SAMPLE_WORDS["es"]} == SAMPLE_WORDS["es"]
+    assert sample_order()["name"] == page["en"]["name"]
+
+
+def test_the_reports_and_the_math_name_each_activity_as_the_page_does():
+    """Second review finding (Dec 23): the reports said "Manejo" and "Impresión" where the page says "Bultos y
+    etiquetado" and "Impresión de trazos"."""
+    from app import mathview
+    for i, lang in enumerate(("en", "es")):
+        act = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))["cut"]["act"]
+        for key, word in act.items():
+            assert exports.W[lang][key] == word, (lang, key)
+        for key in ("spreading", "cutting", "handling", "plotter_handling", "printing", "roll_loading", "marker_making"):
+            assert mathview.N[key][i].startswith(act[key] + ","), (lang, key)
+
+
+def test_a_sample_an_earlier_version_saved_in_spanish_reads_in_english_on_an_english_page(db):
+    """Before Dec 23 the Spanish page sent the sample's name, product and description in Spanish, and a run kept
+    them so. On an English page they read in English; the store keeps them as saved."""
+    from app.sample import sample_order
+    pid = db.query(Profile).first().id
+    body = sample_order() | {"profile_id": pid}
+    view = service.preview_view(db, ADMIN, body)
+    view["name"] = "Orden de muestra"
+    view["inputs"] = dict(view["inputs"], product="Sudadera de cuello redondo, estilo S-100")
+    shown = words.localize(view, "en")
+    assert (shown["name"], shown["inputs"]["product"]) == ("Sample order", "Crew-neck sweatshirt, style S-100")
+    assert view["name"] == "Orden de muestra"
+    own = dict(view, inputs=dict(view["inputs"], choices=dict(view["inputs"]["choices"], sample=False)))
+    assert words.localize(own, "en")["name"] == "Orden de muestra"  # an order of a person's own keeps its words

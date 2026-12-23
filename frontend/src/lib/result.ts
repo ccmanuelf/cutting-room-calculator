@@ -99,3 +99,11 @@ export function subjectLine(view: Result, t: (key: string, values?: Record<strin
   const named = [view.inputs?.product, view.inputs?.description].map(v => (v ?? '').trim()).filter(Boolean).join(' · ')
   return named ? t('cut.answer.product', { product: named }) : t('cut.answer.noProduct')
 }
+
+/** Whether a guide example opened with "Try it" runs on settings other than the guide's: a site setting (rates and
+ * costs aside) or a setting of the example's fabric type differs from the shipped default, and the run does not set
+ * it itself. A setting the example sets for its own run (its maximum plies) is the guide's, whatever the site keeps
+ * (the second review, Dec 23). `overridden` names the run's own settings as the differences do: "crew", "Body.max_plies". */
+export function guideSettingsDiffer(differs: Result['differs_from_default'], fabric: string, overridden: readonly string[]): boolean {
+  return differs.some(d => !d.cost && !overridden.includes(d.name) && (!d.name.includes('.') || d.name.startsWith(`${fabric}.`)))
+}

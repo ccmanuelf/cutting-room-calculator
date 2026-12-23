@@ -186,43 +186,55 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         service._profile(session, profile_id)
         rows = session.scalars(select(SettingsVersion).where(SettingsVersion.profile_id == profile_id)
                                .order_by(SettingsVersion.number.desc())).all()
+        # Every fabric type the profile has held, so a note never names a shipped one like a person's own (words.name).
+        taken = {f["name"] for v in rows for f in v.data.get("fabric_types", [])}
         out = []
         for v in rows:
-            note = v.note
-            if not me.configurator and any(e.get("cost") for e in v.data["settings"].values()):
-                note = "; ".join(part for part in note.split("; ")
-                                 if not any(part == e["label"] for e in v.data["settings"].values() if e.get("cost")))
+            cost = {k for k, e in v.data["settings"].items() if e.get("cost")} | \
+                {k for k, e in words.SEED_SITE.items() if e.get("cost")}
+
+            def hidden(code: dict, cost=cost) -> bool:  # a rate or cost an everyday user does not see
+                return not me.configurator and code.get("code") == "changed" and code.get("scope") == "site" \
+                    and code.get("name") in cost
+            # A seed version from before the codes names its note by its own English (store.seed_if_empty).
+            codes = v.data.get("note_codes")
             out.append({"number": v.number, "created_by": v.created_by, "created_at": v.created_at,
-                        "note": words.say(note, lang)})
+                        "note": words.version_note(codes, v.note, lang, hidden, taken)})
         return out
 
     # ----- runs and saved results -----------------------------------------------------------------------------------
 
-    def with_math(view: dict, lang: str, units: str) -> dict:
+    def profile_names(session: Session) -> set[str]:
+        return set(session.scalars(select(Profile.name)).all())
+
+    def with_math(view: dict, lang: str, units: str, profiles=()) -> dict:
         """The view plus the math behind every number, in the page's language and units (mathview)."""
         if lang not in ("en", "es") or units not in ("us", "metric"):
             raise HTTPException(422, "lang is en or es; units is us or metric")
-        return {**words.localize(view, lang), "math": [] if view["older"] else mathview.steps(view, lang, units)}
+        shown = words.localize(view, lang, profiles)
+        return {**shown, "math": [] if view["older"] else mathview.steps(shown, lang, units)}
 
     @router.post("/preview")
     def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
                 session: Session = Depends(db)) -> dict:
         """The live answer: worked out on every change, never saved."""
-        return with_math(service.preview_view(session, me, body), lang, units)
+        return with_math(service.preview_view(session, me, body), lang, units, profile_names(session))
 
     @router.get("/sample")
     def sample(me: Who = Depends(person)) -> dict:
-        """The published sample order the page loads with its note."""
+        """The published sample order the page loads with its note, in English: the page shows its item and color in
+        its own language and sends these words back."""
         return sample_order()
 
     @router.post("/runs", status_code=201)
     def run(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
             session: Session = Depends(db)) -> dict:
-        return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units)
+        return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units,
+                         profile_names(session))
 
     @router.get("/runs")
-    def runs(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
-        return service.list_results(session)
+    def runs(request: Request, me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
+        return service.list_results(session, words.request_language(None, request.headers.get("accept-language")))
 
     @router.get("/runs/{run_id}")
     def one_run(run_id: int, lang: str = "en", units: str = "us", me: Who = Depends(person),
@@ -230,7 +242,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         row = session.get(Result, run_id)
         if row is None:
             raise HTTPException(404, "No such saved result")
-        return with_math(service.view_result(session, me, row), lang, units)
+        return with_math(service.view_result(session, me, row), lang, units, profile_names(session))
 
     @router.get("/runs/{run_id}/export/{kind}")
     def export(run_id: int, kind: str, lang: str = "en", units: str = "us", tz: str | None = None,
@@ -249,10 +261,10 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         if view["older"]:
             raise HTTPException(409, "This result was saved by an earlier version of the calculator: run it again to "
                                      "export it")
-        safe = re.sub(r"[^A-Za-z0-9._-]+", "-", row.name).strip("-") or "order"
-        suffix = "handoff.json" if kind == "json" else kind
         # The hand-off file is read by another app, so it stays in English whatever the page's language.
-        shown = view if kind == "json" else words.localize(view, lang)
+        shown = view if kind == "json" else words.localize(view, lang, profile_names(session))
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "-", shown["name"]).strip("-") or "order"
+        suffix = "handoff.json" if kind == "json" else kind
         return Response(make(shown, lang, units, tz), media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 

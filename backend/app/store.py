@@ -111,7 +111,8 @@ def seed_if_empty(db: Session) -> None:
         db.add(row)
         db.flush()
         db.add(SettingsVersion(profile_id=row.id, number=1, created_by="seed", note="Loaded from the seed file",
-                               data={"settings": prof["settings"], "fabric_types": prof["fabric_types"]}))
+                               data={"settings": prof["settings"], "fabric_types": prof["fabric_types"],
+                                     "note_codes": [{"code": "seed"}]}))
     db.add(Config(key="mode", value="solo"))
     db.commit()
 

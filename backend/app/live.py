@@ -171,9 +171,13 @@ def tidy(n: float):
 
 
 def plain(v):
-    """What the CSV and the PDF appendix show: a number rounded to its places, or the text."""
+    """What the CSV and the PDF appendix show: a number rounded half up to its places, as the page and the workbook
+    round it (22.985 is 22.99, where Python's round gives 22.98), with its trailing zeros (1.00); or the text."""
     if isinstance(v, X):
-        return tidy(round(v.value, v.places) if v.places is not None else float(_num_text(v.value, None)))
+        if v.places is None:
+            return tidy(float(_num_text(v.value, None)))
+        shown = mathview.half_up(v.value, v.places)
+        return int(shown) if v.places == 0 else shown
     if isinstance(v, (Pick, Cond, Live)):
         return v.text
     return v

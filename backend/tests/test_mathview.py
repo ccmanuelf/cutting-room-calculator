@@ -99,7 +99,11 @@ def test_the_published_sample_reads_as_the_mock_shows_it(db):
         "Spreads, marker 1 = round up of (((Marker repeats, line 1) ÷ (Maximum plies, Body)))")
     assert mathview.as_text(spreads["values"]) == "= round up of (((173) ÷ (40))) = 5"
     hours = next(s for s in steps if s["key"] == "hours")
-    assert mathview.as_text(hours["formulas"][-1]["values"]) == "= ((0.507417) × (8)) = 4.06"
+    by_code = {f["code"]: f for f in hours["formulas"]}
+    assert mathview.as_text(by_code["hours"]["values"]) == "= ((0.507417) × (8)) = 4.06"
+    # The step ends on the cutting hours as the answer shows them, to one decimal (second review, Dec 23).
+    assert hours["formulas"][-1]["code"] == "hours_shown" and hours["result"] == "4.1 h"
+    assert mathview.as_text(hours["formulas"][-1]["values"]) == "= rounded to one decimal of ((4.06)) = 4.1"
 
 
 def test_a_mixed_marker_takes_the_larger_of_its_lines_repeats(db):

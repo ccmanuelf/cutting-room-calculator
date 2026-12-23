@@ -16,6 +16,8 @@ import math
 from dataclasses import dataclass, field
 from itertools import product
 
+from .rounding import plain
+
 EPS = 1e-9
 
 
@@ -242,7 +244,7 @@ def plan_estimate_group(
         ypp = line["yd_per_piece"]
         max_bites = math.floor(capacity / ypp + EPS)
         if max_bites < 1:
-            raise PlanError(f"Row {line.get('no', i + 1)}: one piece ({ypp:g} yd) is longer than the table allows")
+            raise PlanError(f"Row {line.get('no', i + 1)}: one piece ({plain(ypp)} yd) is longer than the table allows")
         # More bites than pieces never helps: such a plan only adds overproduction to a shape with fewer bites.
         max_bites = min(max_bites, line["quantity"])
         targets = set(range(1, p_max + 1))

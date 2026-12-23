@@ -19,7 +19,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+
+from .engine.rounding import half_up
 
 # ---------------------------------------------------------------- the tree
 
@@ -60,6 +61,7 @@ def sub(a, b): return _group("−", (a, b))
 def mul(*t): return _group("×", t)
 def div(a, b): return _group("÷", (a, b))
 def round_up(t): return Term("fn", op="roundUp", terms=[_leaf(t)])
+def to_tenth(t): return Term("fn", op="toTenth", terms=[_leaf(t)])
 def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
 def total(*t): return t[0] if len(t) == 1 else add(*t)
 def if_above_0(cond, then, other):
@@ -67,25 +69,23 @@ def if_above_0(cond, then, other):
     return Term("fn", op="ifAbove0", terms=[_leaf(cond), _leaf(then), _leaf(other)])
 
 
-def half_up(value: float, decimals: int) -> Decimal:
-    """Rounded as a spreadsheet rounds: on the number's first 15 digits, half away from zero, so 0.125 is 0.13 and
-    1134 ÷ 60 ÷ 12.8 (1.4765625, held as 1.47656249999...) is 1.476563 to six places."""
-    return Decimal(f"{float(value):.15g}").quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
-
-
 def shown(value: float, decimals: int | None) -> float:
     return value if decimals is None else float(half_up(value, decimals))
+
+
+def grouped(value: float, decimals: int) -> str:
+    """A number for a heading: rounded half up to its decimals, with a thousands separator (1,234.50)."""
+    return f"{half_up(value, decimals):,.{decimals}f}"
 
 
 def show_number(value: float, decimals: int | None = None) -> str:
     """As the page's showNumber: rounded to its decimals, no thousands separator, no trailing zeros."""
     if not math.isfinite(value):
         return "—"
-    v = shown(value, decimals)
-    if float(v).is_integer():
-        return str(int(v))
-    text = f"{v:.{decimals if decimals is not None else 10}f}".rstrip("0").rstrip(".")
-    return text
+    text = format(half_up(value, decimals if decimals is not None else 10), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
 
 
 def evaluate(term: Term) -> float:
@@ -97,6 +97,8 @@ def evaluate(term: Term) -> float:
     if term.kind == "fn":
         if term.op == "roundUp":
             return float(math.ceil(values[0] - 1e-9))
+        if term.op == "toTenth":
+            return float(half_up(values[0], 1))
         return max(values) if term.op == "larger" else min(values)
     if term.op == "+":
         return sum(values)
@@ -114,8 +116,9 @@ def evaluate(term: Term) -> float:
 
 
 FN_WORDS = {
-    "en": {"roundUp": "round up of", "larger": "larger of", "ifAbove0": ("if ", " is above 0, ", ", else ")},
-    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de",
+    "en": {"roundUp": "round up of", "larger": "larger of", "toTenth": "rounded to one decimal of",
+           "ifAbove0": ("if ", " is above 0, ", ", else ")},
+    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de", "toTenth": "redondeo a un decimal de",
            "ifAbove0": ("si ", " es mayor que 0, ", ", si no ")},
 }
 
@@ -164,6 +167,8 @@ def excel(term: Term, names: dict[str, str]) -> str:
     if term.kind == "fn":
         if term.op == "roundUp":
             return f"ROUNDUP(ROUND({inner[0]},9),0)"
+        if term.op == "toTenth":
+            return f"ROUND({inner[0]},1)"
         if term.op == "ifAbove0":
             return f"IF({inner[0]}>0,{inner[1]},{inner[2]})"
         return f"MAX({','.join(inner)})"
@@ -291,24 +296,24 @@ N = {
     "holes": ("Drill holes", "Perforaciones"),
     "drill": ("Drill hole, min per hole", "Perforación, min por perforación"),
     "panels": ("Panels per piece", "Paneles por pieza"),
-    "bundle": ("Bundling, min per stack", "Bulteo, min por bulto"),
-    "number": ("Numbering, min per stack", "Numerado, min por bulto"),
-    "rack": ("Racking, min per stack", "Acomodo, min por bulto"),
+    "bundle": ("Bundling, min per stack", "Bultos y clasificación, min por bulto"),
+    "number": ("Numbering, min per stack", "Numeración, min por bulto"),
+    "rack": ("Racking, min per stack", "Acomodo en racks, min por bulto"),
     "per_piece": ("Ticketing, min per piece", "Etiquetado, min por pieza"),
     "ph": ("Plotter handling, min per marker job", "Manejo del plotter, min por trazo"),
     "plot_min": ("Plotter, min per yd", "Plotter, min por yd"),
-    "roll_min": ("Roll loading, min per roll", "Carga de rollo, min por rollo"),
-    "nest": ("Marker making, min per new marker", "Trazado, min por trazo nuevo"),
+    "roll_min": ("Roll loading, min per roll", "Carga de rollos, min por rollo"),
+    "nest": ("Marker making, min per new marker", "Hechura de trazos, min por trazo nuevo"),
     "new_markers": ("New markers", "Trazos nuevos"),
     "spreading": ("Spreading, min", "Tendido, min"),
     "cut_set": ("Cutting per ply set, min", "Corte por juego de capa, min"),
     "cutting": ("Cutting, min", "Corte, min"),
     "stacks": ("Stacks", "Bultos"),
-    "handling": ("Handling, min", "Manejo, min"),
+    "handling": ("Bundling and ticketing, min", "Bultos y etiquetado, min"),
     "plotter_handling": ("Plotter handling, min", "Manejo del plotter, min"),
-    "printing": ("Printing, plotter min", "Impresión, min de plotter"),
-    "roll_loading": ("Roll loading, min", "Carga de rollo, min"),
-    "marker_making": ("Marker making, min", "Trazado, min"),
+    "printing": ("Marker printing, plotter min", "Impresión de trazos, min de plotter"),
+    "roll_loading": ("Roll loading, min", "Carga de rollos, min"),
+    "marker_making": ("Marker making, min", "Hechura de trazos, min"),
     "crew_min": ("Cutting crew minutes", "Minutos de la cuadrilla de corte"),
     "support_min": ("Support crew minutes", "Minutos de la cuadrilla de apoyo"),
     "work_h": ("Crew work hours", "Horas de trabajo de las cuadrillas"),
@@ -331,6 +336,7 @@ N = {
     "table_shifts": ("Table shifts", "Turnos de mesa"),
     "shifts": ("Shifts needed", "Turnos necesarios"),
     "hours": ("Cutting hours", "Horas de corte"),
+    "hours_shown": ("Cutting hours, as the answer shows them", "Horas de corte, como las muestra la respuesta"),
     "horizon": ("Horizon, shifts", "Horizonte, turnos"),
     "past": ("Cutting hours past the horizon", "Horas de corte más allá del horizonte"),
     "week": ("Hours per week", "Horas por semana"),
@@ -349,15 +355,15 @@ N = {
     "plies_week": ("Plies per week", "Capas por semana"),
     "pieces_hour": ("Pieces per shift hour", "Piezas por hora de turno"),
     "marker_yd": ("Marker paper, yd", "Papel de trazo, yd"),
-    "rate_spread": ("Spreading and roll loading rate, $ per h", "Tarifa de tendido y carga, $ por h"),
+    "rate_spread": ("Spreading and roll loading rate, $ per h", "Tarifa de tendido y carga de rollos, $ por h"),
     "rate_cut": ("Cutting rate, $ per h", "Tarifa de corte, $ por h"),
     "rate_handle": ("Handling rate, $ per h", "Tarifa de manejo, $ por h"),
-    "rate_nest": ("Marker making rate, $ per h", "Tarifa de trazado, $ por h"),
-    "paper": ("Marker paper and printing, $ per yd", "Papel e impresión de trazo, $ por yd"),
-    "cost_spread": ("Spreading and roll loading cost, $", "Costo de tendido y carga, $"),
+    "rate_nest": ("Marker making rate, $ per h", "Tarifa de hechura de trazos, $ por h"),
+    "paper": ("Marker paper and printing, $ per yd", "Papel e impresión de trazos, $ por yd"),
+    "cost_spread": ("Spreading and roll loading cost, $", "Costo de tendido y carga de rollos, $"),
     "cost_cut": ("Cutting cost, $", "Costo de corte, $"),
     "cost_handle": ("Handling cost, $", "Costo de manejo, $"),
-    "cost_nest": ("Marker making cost, $", "Costo de trazado, $"),
+    "cost_nest": ("Marker making cost, $", "Costo de hechura de trazos, $"),
     "labor": ("Labor cost, $", "Costo de mano de obra, $"),
     "marker_cost": ("Marker cost, $", "Costo de trazo, $"),
     "order_cost": ("Order cost, $", "Costo de la orden, $"),
@@ -652,6 +658,8 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     horizon = b.q("horizon", cap["horizon_shifts"], 0, src="input:choice:horizon_shifts")
     if cap["past_horizon_hours"] > 0:
         hours_f.append(b.f("past", sub(hours.result, mul(horizon, shift)), 2, cap["past_horizon_hours"], unit="h"))
+    # The answer, the PDF and the capacity table show the cutting hours to one decimal: the step ends on that value.
+    hours_f.append(b.f("hours_shown", to_tenth(hours.result), 1, float(half_up(cap["cutting_hours"], 1)), unit="h"))
 
     # The totals the tiles show.
     tot_f: list[Formula] = []
@@ -702,11 +710,13 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     b.step("order", order_f, f'{out["order"]["quantity"]:,} {pcs}')
     # The step's summary follows the page's units, as its numbers do there.
     k, lu = (0.9144, "m") if units == "metric" else (1.0, "yd")
+    # Each step's summary rounds as its formulas do (half up), so a heading never reads 22.98 over "= 22.99".
     b.step("layplan", plan_f,
-           f'{n["spreads"]} · {n["plies"]:,} · {out["bom"]["fabric_yd"] * k:,.1f} {lu} · {out["bom"]["rolls"]}')
-    b.step("minutes", min_f, f'{m_out["crew"] + m_out["marker_making"]:,.2f} · {m_out["printing"]:,.2f}')
-    b.step("hours", hours_f, f'{cap["cutting_hours"]:,.2f} h')
-    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {out["bom"]["fabric_yd_per_piece"] * k:.4f} {lu}/{pc}')
+           f'{n["spreads"]} · {n["plies"]:,} · {grouped(out["bom"]["fabric_yd"] * k, 1)} {lu} · {out["bom"]["rolls"]}')
+    b.step("minutes", min_f, f'{grouped(m_out["crew"] + m_out["marker_making"], 2)} · {grouped(m_out["printing"], 2)}')
+    b.step("hours", hours_f, f'{grouped(cap["cutting_hours"], 1)} h')
+    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {grouped(out["bom"]["fabric_yd_per_piece"] * k, 4)} '
+                            f'{lu}/{pc}')
     return b
 
 

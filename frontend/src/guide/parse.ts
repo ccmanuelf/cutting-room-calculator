@@ -53,6 +53,7 @@ export function exampleOrder(
   fieldNames: Record<string, string>,
   lineWord: string,
   maxPliesLabel: string,
+  stored: (name: string) => string = name => name,
 ): { lines: Record<string, string | number>[], maxPlies: number | null } {
   const byName = Object.fromEntries(Object.entries(fieldNames).map(([key, name]) => [name, key]))
   const lines: Record<string, string | number>[] = []
@@ -68,7 +69,10 @@ export function exampleOrder(
     if (!key || !Number.isInteger(n) || n < 1)
       continue
     lines[n - 1] ??= {}
-    lines[n - 1][key] = Number.isNaN(Number(value)) || ['item', 'size', 'color', 'fabric_type', 'marker'].includes(key) ? value : Number(value)
+    // A fabric type the guide names as the page shows it ("Cuerpo") goes to the plan by its stored name ("Body").
+    lines[n - 1][key] = key === 'fabric_type'
+      ? stored(value)
+      : Number.isNaN(Number(value)) || ['item', 'size', 'color', 'marker'].includes(key) ? value : Number(value)
   }
   return { lines: lines.filter(Boolean), maxPlies }
 }

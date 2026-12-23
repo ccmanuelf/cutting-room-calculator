@@ -91,7 +91,7 @@
     "fabricAdded": "{name} se agrega al guardar. Empieza con los valores del primer tipo de tela.",
     "save": "Guardar como versión nueva",
     "saved": "Guardado como versión {version}",
-    "newProfile": "Nuevo perfil de planta",
+    "newProfile": "Nuevo perfil del sitio",
     "profileName": "Nombre del perfil",
     "copyProfile": "Copiar de {name}",
     "profileAdded": "{name} agregado",
@@ -432,6 +432,8 @@
       "name": "Orden de muestra",
       "product": "Sudadera de cuello redondo, estilo S-100",
       "description": "Producto inventado para la orden de muestra publicada",
+      "item": "Sudadera",
+      "color": "Jaspeado",
       "loaded": "Orden de muestra cargada",
       "undo": "Recuperar mi orden",
       "source": "Basada en un caso de estudio publicado en una revista textil europea y comparada con otros ejemplos publicados."
@@ -449,7 +451,10 @@
       "name": "Ejemplo de la guía",
       "line": "Línea",
       "maxPlies": "Capas máximas para esta corrida",
-      "everyday": "Este ejemplo usa sus propias capas máximas, que solo un PowerUser o Admin puede fijar para un cálculo. Su resultado sigue el valor del sitio."
+      "everyday": "Este ejemplo usa sus propias capas máximas, que solo un PowerUser o Admin puede fijar para un cálculo. Su resultado sigue el valor del sitio.",
+      "differs": "Su configuración difiere de la que usó el ejemplo de la guía, así que sus números pueden no coincidir con los de la guía.",
+      "noFabric": "El ejemplo de la guía usa el tipo de tela {fabric}, que este perfil del sitio no tiene, así que no puede correr aquí tal como está escrito.",
+      "ownPlies": "Las capas máximas propias del ejemplo no se fijan en esta corrida (solo un PowerUser o Admin puede), así que sus números pueden no coincidir con los de la guía."
     },
     "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} pieza. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual. | Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual.",
     "count": {
@@ -679,5 +684,13 @@
       "yd_piece": "yd/pieza",
       "m_piece": "m/pieza"
     }
+  },
+  "names": {
+    "Site A": "Planta A",
+    "Site B": "Planta B",
+    "Body": "Cuerpo",
+    "Main": "Principal",
+    "Lining": "Forro",
+    "Vinyl or upholstery": "Vinil o tapicería"
   }
 }

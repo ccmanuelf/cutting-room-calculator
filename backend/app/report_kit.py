@@ -16,6 +16,8 @@ from pathlib import Path
 
 from fpdf import FPDF
 
+from .engine.rounding import half_up, plain
+
 HERE = Path(__file__).resolve().parent
 FONTS = HERE / "fonts"
 ICONS = json.loads((HERE / "icons" / "tabler.json").read_text(encoding="utf-8"))["icons"]
@@ -504,7 +506,7 @@ class _Draw:
         gap = 0.7
         tw = (width - gap * (ticks - 1)) / ticks
         share = used / available if available else 0
-        filled = min(ticks, round(share * ticks))
+        filled = min(ticks, int(half_up(share * ticks, 0)))  # half up, as the page's tick bar
         for k in range(ticks):
             color = PRIMARY if k < filled else TICK
             if share > 1 and k == ticks - 1:
@@ -617,7 +619,7 @@ class _Draw:
                 continue
             pdf.set_fill_color(*rgb(color))
             pdf.rect(x, y, w, bar_h, style="F")
-            share = f"{value / total * 100:.0f}%"
+            share = f"{half_up(value / total * 100, 0)}%"
             self.font("Sans", "B", 8.5, "FFFFFF" if color in (CHART_1, PRIMARY) else INK)
             if pdf.get_string_width(share) + 3 < w:
                 pdf.set_xy(x, y + 2.8)
@@ -756,10 +758,11 @@ def _nice_step(raw: float) -> float:
 
 
 def _short(v: float) -> str:
+    """An axis tick: 2.5k for 2500, half up as every shown number (2250 reads 2.3k)."""
     if v >= 1000:
         k = v / 1000
-        return f"{k:g}k" if k == int(k) else f"{k:.1f}k"
-    return f"{v:g}"
+        return f"{plain(k)}k" if k == int(k) else f"{half_up(k, 1)}k"
+    return plain(v)
 
 
 def render(report: Report) -> bytes:

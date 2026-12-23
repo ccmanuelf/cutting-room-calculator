@@ -3,7 +3,7 @@ import type { Result } from '@/api'
 import { IconGauge } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { number } from '@/lib/format'
+import { number, shownParts } from '@/lib/format'
 import { longSpreads } from '@/lib/result'
 
 // Where the shift goes: the cutting crew, the support crew (when the site has one), plotters and tables, each against
@@ -13,13 +13,15 @@ const props = defineProps<{ view: Result, partial: boolean }>()
 const { t } = useI18n()
 const c = computed(() => props.view.output.capacity)
 
-interface Meter { key: string, name: string, used: number, avail: number, shifts: number, pace: boolean, off?: string }
+interface Meter { key: string, name: string, used: number, shown?: number, avail: number, shifts: number, pace: boolean, off?: string }
 const meters = computed<Meter[]>(() => {
   const x = c.value
+  // The crews' hours as the tiles and the people section show them, so they add up to the work hours as shown.
+  const [crewShown, supportShown] = x.support_crew > 0 ? shownParts(x.work_hours, x.crew_hours, x.support_hours) : [x.crew_hours, 0]
   const list: Meter[] = [
-    { key: 'crew', name: t('cut.meters.crew', { n: x.crew }, x.crew), used: x.crew_hours, avail: x.crew_hours_per_shift, shifts: x.shifts_crew, pace: x.bottleneck === 'crew' },
+    { key: 'crew', name: t('cut.meters.crew', { n: x.crew }, x.crew), used: x.crew_hours, shown: crewShown, avail: x.crew_hours_per_shift, shifts: x.shifts_crew, pace: x.bottleneck === 'crew' },
     ...(x.support_crew > 0
-      ? [{ key: 'support', name: t('cut.meters.support', { n: x.support_crew }, x.support_crew), used: x.support_hours, avail: x.support_hours_per_shift, shifts: x.shifts_support, pace: x.bottleneck === 'support' }]
+      ? [{ key: 'support', name: t('cut.meters.support', { n: x.support_crew }, x.support_crew), used: x.support_hours, shown: supportShown, avail: x.support_hours_per_shift, shifts: x.shifts_support, pace: x.bottleneck === 'support' }]
       : []),
     { key: 'plotters', name: t('cut.meters.plotters', { n: x.plotters }), used: x.plotter_hours, avail: x.plotter_hours_per_shift, shifts: x.shifts_plotter, pace: x.bottleneck === 'plotters' },
   ]
@@ -51,7 +53,7 @@ const fill = (m: Meter) => Math.min(100, (m.shifts / horizon.value) * 100)
         <span v-if="m.off" class="mt-val">{{ m.off }}</span>
         <span v-else class="mt-val">
           <i18n-t :keypath="horizon > 1 ? 'cut.meters.valueMany' : 'cut.meters.valueOne'" scope="global">
-            <template #used><b class="num">{{ number(m.used, 2) }}</b></template>
+            <template #used><b class="num">{{ number(m.shown ?? m.used, 2) }}</b></template>
             <template #avail>{{ number(m.avail * horizon, 1) }}</template>
             <template #n>{{ horizon }}</template>
             <template #hours><span class="num">{{ number(m.shifts * c.shift_hours, 2) }}</span></template>

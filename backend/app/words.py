@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from .engine.settings import load_seed
+from .sample import SAMPLE_ABOUT, SAMPLE_LINES, SAMPLE_WORDS
 
 # Every site setting, by its key: Spanish label and note. The English is the seed file's.
 SITE = {
@@ -157,16 +158,16 @@ FIXED = {
         "Esta orden tiene demasiadas formas de tendido para buscar en un cálculo; divídala en más de una orden",
     "The order is no longer the sample: send it without the sample choice":
         "La orden ya no es la de ejemplo: envíela sin la opción de ejemplo",
-    "No such site profile": "No existe ese perfil de planta",
+    "No such site profile": "No existe ese perfil del sitio",
     "Ticketing must be per stack or per piece": "El etiquetado es por bulto o por pieza",
     "Optimize must be fewest spreads or shortest lay": "La optimización es menos tendidos o tendido más corto",
     "Only a PowerUser or Admin changes a setting, even for one run":
         "Solo un PowerUser o Admin cambia un ajuste, aunque sea para un solo cálculo",
     "Keep at least one fabric type": "Debe quedar al menos un tipo de tela",
     "Nothing changed": "No cambió nada",
-    "Only a PowerUser or Admin can add a site profile": "Solo un PowerUser o Admin puede agregar un perfil de planta",
+    "Only a PowerUser or Admin can add a site profile": "Solo un PowerUser o Admin puede agregar un perfil del sitio",
     "A site profile needs a name of up to 80 characters, not already in use":
-        "Un perfil de planta necesita un nombre de hasta 80 caracteres que no esté en uso",
+        "Un perfil del sitio necesita un nombre de hasta 80 caracteres que no esté en uso",
     "Efficiency must be 100% or less": "La eficiencia es 100% o menos",
     "Marker making is off: no value has been set yet": "La hechura de trazos está apagada: aún no tiene valor",
     "An order line is not readable": "Una línea de la orden no se puede leer",
@@ -189,8 +190,8 @@ PATTERNS = [(re.compile(p), es) for p, es in [
     (r"^Row (?P<row>\d+): the line is not readable$", "Fila {row}: la línea no se puede leer"),
     (r"^Row (?P<row>\d+): the line number is not readable$", "Fila {row}: el número de línea no se puede leer"),
     (r"^Row (?P<row>\d+): two lines have the same line number$", "Fila {row}: dos líneas tienen el mismo número"),
-    (r"^Row (?P<row>\d+): fabric type '(?P<v>.*)' is not in the list$",
-     "Fila {row}: el tipo de tela '{v}' no está en la lista"),
+    (r"^Row (?P<row>\d+): fabric type '(?P<fab>.*)' is not in the list$",
+     "Fila {row}: el tipo de tela '{fab}' no está en la lista"),
     (rf"^Row (?P<row>\d+): quantity is more than (?P<n>{_N}) pieces; split the line$",
      "Fila {row}: la cantidad pasa de {n} piezas; divida la línea"),
     (r"^Row (?P<row>\d+): panels must be 1 or more and drill holes 0 or more$",
@@ -238,6 +239,8 @@ PATTERNS = [(re.compile(p), es) for p, es in [
     (r"^Fabric type (?P<v>.+) added$", "Tipo de tela {v} agregado"),
     (r"^Fabric type (?P<v>.+) removed$", "Tipo de tela {v} quitado"),
     (r"^Unknown fabric type: (?P<v>.*)$", "Tipo de tela desconocido: {v}"),
+    (r"^The sample order uses the fabric type (?P<fab>.+), which this site profile does not have$",
+     "La orden de muestra usa el tipo de tela {fab}, que este perfil del sitio no tiene"),
     (r"^Unknown fabric setting: (?P<v>.*)$", "Ajuste de tela desconocido: {v}"),
     (r"^Unknown setting: (?P<v>.*)$", "Ajuste desconocido: {v}"),
     (r"^Unknown run choice: (?P<v>.*)$", "Opción de cálculo desconocida: {v}"),
@@ -256,6 +259,200 @@ PATTERNS = [(re.compile(p), es) for p, es in [
 ]]
 
 
+# The names the seed file ships inside its setting values (site profiles and fabric types), read in Spanish on the
+# Spanish page and reports while the stored name is still the shipped English one. Display only: the store keeps the
+# name, and a name a person typed stays as typed. frontend/src/locales/es.json "names" holds the same words
+# (test_words.py keeps them equal).
+NAMES = {"Site A": "Planta A", "Site B": "Planta B", "Body": "Cuerpo", "Main": "Principal", "Lining": "Forro",
+         "Vinyl or upholstery": "Vinil o tapicería"}
+
+# Shipped labels a later version replaced, by the setting they named (the crew became the cutting crew on Dec 22).
+# A store or a saved result from before reads them in today's wording.
+RETIRED_SITE_LABELS = {"Crew": "crew"}
+
+# The blank order name, stored as "" since Dec 23; "Untitled order" is what earlier versions stored.
+UNTITLED = {"en": "Untitled order", "es": "Orden sin nombre"}
+
+
+def name(text, lang: str, taken=()):
+    """A shipped site or fabric type name in the language; any other name as it is. A shipped name stays in English
+    where a person gave another of the same list the Spanish one (`taken`), so the two never read alike."""
+    if lang != "es" or not isinstance(text, str) or NAMES.get(text) in taken:
+        return text
+    return NAMES.get(text, text)
+
+
+def group(text, lang: str, taken=(), sample=False):
+    """A fabric and color group, "Body · Navy": the fabric type's shipped name in the language, the color as typed
+    (the sample's own color in the language, on a run of the sample)."""
+    if lang != "es" or not isinstance(text, str):
+        return text
+    fabric, sep, color = text.partition(" · ")
+    return f"{name(fabric, lang, taken)}{sep}{sample_word(color, lang, sample)}"
+
+
+# The sample order's own words (sample.py: its item, color, name, product and description) in Spanish, on a run of the
+# sample only: the request and the store keep the English, and the same words on an order of a person's own stay as
+# typed. frontend/src/locales/es.json cut.sample holds the same words (test_words.py keeps them equal).
+# A run of the sample an earlier version saved from the Spanish page kept its name, product and description in
+# Spanish: on an English page they read in English.
+SAMPLE_SPANISH = {(SAMPLE_LINES[0] | SAMPLE_ABOUT)[key]: word for key, word in SAMPLE_WORDS["es"].items()}
+SAMPLE_ENGLISH = {word: english for english, word in SAMPLE_SPANISH.items()}
+
+
+def sample_word(text, lang: str, sample: bool):
+    if not sample or not isinstance(text, str):
+        return text
+    return (SAMPLE_SPANISH if lang == "es" else SAMPLE_ENGLISH).get(text, text)
+
+
+def order_name(text: str, lang: str) -> str:
+    return UNTITLED[lang] if text in ("", UNTITLED["en"]) else text
+
+
+# ---------------------------------------------------------------- notes a run or a settings version keeps as codes
+# Since Dec 23 a run keeps its flags and warnings, and a settings version its note, as a code with its values; the
+# text is written when read, in the reader's language, with today's setting names. Older runs and versions kept
+# English sentences: one that reads as a shipped wording is read as its code; anything else stays as written.
+SEED_SITE = load_seed()["site_profiles"][0]["settings"]
+SEED_FABRIC = load_seed()["site_profiles"][0]["fabric_types"][0]
+
+NOTE_TEXT = {
+    "marker_making_off": ("Marker making is off: no value has been set yet",
+                          "La hechura de trazos está apagada: aún no tiene valor"),
+    "estimate": ("{label} is an estimate until timed ({value} {unit})", "{label}: estimado hasta medirlo ({value} {unit})"),
+    "relaxation": ("{fabric}: relaxation is on ({value} h per spread)", "{fabric}: el reposo está encendido ({value} h por tendido)"),
+    "long_lay": ("{rows}: the lay ({lay} yd) is longer than the table ({table} yd)",
+                 "{rows}: el tendido ({lay} yd) es más largo que la mesa ({table} yd)"),
+    "search_limit": ("{group}: the lay plan search stopped at its work limit on this large group, so the plan cuts the "
+                     "order but may not use the fewest spreads; splitting the order can help",
+                     "{group}: la búsqueda del plan de tendido llegó a su límite de trabajo en este grupo grande, así "
+                     "que el plan corta la orden pero puede no usar los menos tendidos; dividir la orden puede ayudar"),
+    "week_above_legal": ("Hours per week ({hours}) is above the legal maximum for {year} ({legal})",
+                         "Las horas por semana ({hours}) pasan del máximo legal de {year} ({legal})"),
+    "over": ("Row {row}: no exact plan fits; {n} pieces over", "Fila {row}: ningún plan da la cantidad exacta; {n} piezas de más"),
+    "seed": ("Loaded from the seed file", "Cargado del archivo inicial"),
+    "copied": ("Copied from another profile", "Copiado de otro perfil"),
+    "fabric_added": ("Fabric type {fabric} added", "Tipo de tela {fabric} agregado"),
+    "fabric_removed": ("Fabric type {fabric} removed", "Tipo de tela {fabric} quitado"),
+}
+
+_NOTE_PATTERNS = [(re.compile(p), code) for p, code in [
+    (r"^Marker making is off: no value has been set yet$", "marker_making_off"),
+    (r"^(?P<label>.+) is an estimate until timed \((?P<value>[^ ]+) (?P<unit>.+)\)$", "estimate"),
+    (r"^(?P<fabric>.+): relaxation is on \((?P<value>[^ ]+) h per spread\)$", "relaxation"),
+    (rf"^(?P<rows>Rows? [\d, ]+): the lay \((?P<lay>{_N}) yd\) is longer than the table \((?P<table>{_N}) yd\)$",
+     "long_lay"),
+    (r"^(?P<group>.+): the lay plan search stopped at its work limit on this large group, so the plan cuts the order but "
+     r"may not use the fewest spreads; splitting the order can help$", "search_limit"),
+    (rf"^Hours per week \((?P<hours>{_N})\) is above the legal maximum for (?P<year>\d+) \((?P<legal>{_N})\)$",
+     "week_above_legal"),
+    (rf"^Row (?P<row>\d+): no exact plan fits; (?P<n>{_N}) pieces over$", "over"),
+    (r"^Loaded from the seed file$", "seed"),
+    (r"^Copied from another profile$", "copied"),
+    (r"^Fabric type (?P<fabric>.+) added$", "fabric_added"),
+    (r"^Fabric type (?P<fabric>.+) removed$", "fabric_removed"),
+]]
+
+
+def site_key(label: str) -> str | None:
+    """The site setting a shipped label names, today's or a retired one."""
+    for key, entry in SEED_SITE.items():
+        if entry["label"] == label:
+            return key
+    return RETIRED_SITE_LABELS.get(label)
+
+
+def fabric_key(label: str) -> str | None:
+    return next((k for k, e in SEED_FABRIC.items() if k != "name" and e["label"] == label), None)
+
+
+def to_code(text):
+    """A stored note as its code and values, or the text itself when it is no shipped wording."""
+    if not isinstance(text, str):
+        return text
+    for pattern, code in _NOTE_PATTERNS:
+        match = pattern.match(text)
+        if match:
+            values = match.groupdict()
+            if code == "estimate":
+                key = site_key(values.pop("label"))
+                if key is None:
+                    return text
+                values["name"] = key
+            return {"code": code, **values}
+    return text
+
+
+def site_label(key: str, lang: str) -> str:
+    return SITE[key][0] if lang == "es" and key in SITE else SEED_SITE.get(key, {}).get("label", key)
+
+
+def fabric_label(key: str, lang: str) -> str:
+    return FABRIC[key][0] if lang == "es" and key in FABRIC else SEED_FABRIC.get(key, {}).get("label", key)
+
+
+def setting_label(scope: str, key: str, lang: str, taken=()) -> str:
+    """A setting's label from its scope and key, in the language: "Cutting crew", or "Body: Maximum plies". `taken`
+    is the fabric types' names in the same list (name())."""
+    if scope.startswith("fabric:"):
+        return f"{name(scope[7:], lang, taken)}: {fabric_label(key, lang)}"
+    return site_label(key, lang)
+
+
+def note_text(note, lang: str, taken=()) -> str:
+    """A kept note (a code with its values, or older text) as text in the language. `taken` is the fabric types'
+    names in the same list, so a shipped fabric's name never reads as a person's own (name())."""
+    if isinstance(note, str):
+        note = to_code(note)
+        if isinstance(note, str):
+            return say(note, lang)
+    if not isinstance(note, dict) or note.get("code") not in NOTE_TEXT:
+        return str(note)
+    values = dict(note)
+    code = values.pop("code")
+    if code == "estimate":
+        values["label"] = site_label(values.pop("name"), lang)
+        values["unit"] = unit(values.get("unit", ""), lang)
+    if "fabric" in values:
+        values["fabric"] = name(values["fabric"], lang, taken)
+    if "group" in values:
+        values["group"] = group(values["group"], lang, taken)
+    if "rows" in values and lang == "es":
+        values["rows"] = term(values["rows"])
+    return NOTE_TEXT[code][0 if lang != "es" else 1].format(**values)
+
+
+def version_note(codes, note: str, lang: str, hide=lambda c: False, taken=()) -> str:
+    """A settings version's note in the language: from its codes (Dec 23 on), or from the English it kept, a part at
+    a time (a part that is no shipped wording stays as written). `taken` is the profile's fabric type names."""
+    if codes is None:
+        codes = [_note_part(part) for part in note.split("; ")] if note else []
+    shown = []
+    for c in codes:
+        if isinstance(c, dict) and hide(c):
+            continue
+        if isinstance(c, dict) and c.get("code") == "changed":
+            shown.append(setting_label(c["scope"], c["name"], lang, taken))
+        else:
+            shown.append(note_text(c, lang, taken))
+    return "; ".join(shown)
+
+
+def _note_part(part: str):
+    """One part of an older version's note: a setting's label (today's or a retired one) as its code."""
+    coded = to_code(part)
+    if coded is not part:
+        return coded
+    key = site_key(part)
+    if key is not None:
+        return {"code": "changed", "scope": "site", "name": key}
+    fabric, sep, rest = part.partition(": ")
+    if sep and fabric_key(rest):
+        return {"code": "changed", "scope": f"fabric:{fabric}", "name": fabric_key(rest)}
+    return part
+
+
 def term(text: str) -> str:
     """A field, setting or unit name in Spanish; a fabric type's setting keeps the fabric's own name in front."""
     for table in (FIELDS, ABOUT, PHRASES, UNITS):
@@ -265,7 +462,7 @@ def term(text: str) -> str:
         return ("Filas " if text.startswith("Rows") else "Fila ") + text.split(" ", 1)[1]
     fabric, sep, rest = text.partition(": ")
     if sep and rest in PHRASES:
-        return f"{fabric}: {PHRASES[rest]}"
+        return f"{name(fabric, 'es')}: {PHRASES[rest]}"
     return text
 
 
@@ -277,17 +474,14 @@ def say(text: str, lang: str) -> str:
         return FIXED[text]
     if text in PHRASES or text in UNITS:
         return term(text)
-    if "; " in text:  # a settings version's note lists what changed
-        parts = text.split("; ")
-        if all(say(p, "es") != p for p in parts):
-            return "; ".join(say(p, "es") for p in parts)
     known = term(text)
     if known != text:
         return known
     for pattern, es in PATTERNS:
         match = pattern.match(text)
         if match:
-            groups = {k: term(v) if k.startswith("t_") else v for k, v in match.groupdict().items()}
+            groups = {k: term(v) if k.startswith("t_") else name(v, "es") if k == "fab" else v
+                      for k, v in match.groupdict().items()}
             many = match.groupdict().get("t_f") in PLURAL
             verbs = {"debe": "deben", "falta": "faltan", "pasa": "pasan", "number": "números",
                      "whole": "números enteros"} if many else \
@@ -307,17 +501,64 @@ def request_language(query_lang: str | None, accept: str | None) -> str:
     return "es" if (accept or "").strip().lower().startswith("es") else "en"
 
 
-def localize(view: dict, lang: str) -> dict:
-    """A saved run's view with its settings, changes, flags and warnings in the language (for the reports)."""
-    if lang != "es":
-        return view
+def _scope(scope: str, lang: str, taken=()) -> str:
+    return f"fabric:{name(scope[7:], lang, taken)}" if scope.startswith("fabric:") else scope
+
+
+def localize(view: dict, lang: str, profiles=()) -> dict:
+    """A run's view for a person (the page and the reports): its flags and warnings written from their codes, its
+    settings, changes, order name and the seed's names in the language. The names are changed everywhere the view
+    holds them (scopes included), so every table, flag, warning, condition and formula of one report names a fabric
+    the same way. `profiles` is every site profile's name, for the same rule on the profile's own name."""
     out = dict(view)
-    out["settings_used"] = [row | {"label": say(row["label"], lang), "note": say(row.get("note", ""), lang)}
-                            for row in view["settings_used"]]
-    out["one_run_changes"] = [c | {"label": say(c["label"], lang)} for c in view["one_run_changes"]]
-    out["differs_from_default"] = [d | {"label": say(d["label"], lang)} for d in view["differs_from_default"]]
+    out["name"] = order_name(view["name"], lang)
+    # The fabric types this run's settings hold: a shipped one keeps its English name where a person named another
+    # with its Spanish name, so in the flags, warnings, settings, changes and tables of the view one name never stands
+    # for two fabrics.
+    taken = {row["scope"][7:] for row in view["settings_used"] if row["scope"].startswith("fabric:")}
     output = dict(view["output"])
-    output["warnings"] = [say(w, lang) for w in output.get("warnings", [])]
-    output["flags"] = [say(f, lang) for f in output.get("flags", [])]
+    output["warnings"] = [note_text(w, lang, taken) for w in output.get("warnings", [])]
+    output["flags"] = [note_text(f, lang, taken) for f in output.get("flags", [])]
     out["output"] = output
+    sample = bool(((view.get("inputs") or {}).get("choices") or {}).get("sample"))
+    if sample:
+        out["name"] = sample_word(view["name"], lang, sample)
+        out["inputs"] = dict(view["inputs"], **{k: sample_word(view["inputs"][k], lang, sample)
+                                                for k in ("product", "description") if k in view["inputs"]})
+    if lang != "es":
+        return out
+    out["profile"] = name(view.get("profile", ""), lang, profiles)
+
+    def label(text: str) -> str:
+        fabric, sep, rest = text.partition(": ")
+        if sep and fabric in taken and NAMES.get(fabric) in taken:  # say() would rename it
+            return f"{fabric}: {say(rest, lang)}"
+        return say(text, lang)
+    out["settings_used"] = [row | {"scope": _scope(row["scope"], lang, taken), "label": label(row["label"]),
+                                   "note": say(row.get("note", ""), lang)}
+                            for row in view["settings_used"]]
+    out["one_run_changes"] = [c | {"scope": _scope(c["scope"], lang, taken), "label": label(c["label"]),
+                                   **({"fabric": name(c["fabric"], lang, taken)} if "fabric" in c else {})}
+                              for c in view["one_run_changes"]]
+    out["differs_from_default"] = [d | {"label": label(d["label"])} for d in view["differs_from_default"]]
+    for key in ("lines", "markers", "spreads"):
+        if key in output:
+            output[key] = [_named(row, lang, taken, sample) for row in output[key]]
+    if "bom" in output:
+        output["bom"] = dict(output["bom"], groups=[_named(g, lang, taken, sample)
+                                                    for g in output["bom"].get("groups", [])])
     return out
+
+
+def _named(row: dict, lang: str, taken=(), sample=False) -> dict:
+    row = dict(row)
+    if "fabric_type" in row:
+        row["fabric_type"] = name(row["fabric_type"], lang, taken)
+    if "group" in row:
+        row["group"] = group(row["group"], lang, taken, sample)
+    for key in ("item", "color", "style"):
+        if key in row:
+            row[key] = sample_word(row[key], lang, sample)
+    if sample and isinstance(row.get("items"), list):
+        row["items"] = [_named(item, lang, taken, sample) for item in row["items"]]
+    return row
