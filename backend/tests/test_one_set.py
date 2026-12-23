@@ -60,6 +60,27 @@ def test_the_fold_takes_the_first_fabric_type_without_body_and_its_own_tolerance
     assert {"fabric": "Lining", "name": "overproduction_pct", "value": 3, "kept": 5} in report["differed"]
 
 
+def test_the_fold_note_names_a_change_to_the_sites_tolerance():
+    """The separate review (Dec 23): the chosen fabric type's own tolerance became the site's (3 to 5 %) and the note
+    named only the other fabric types' differences."""
+    from app import words
+    from app.store import fold_codes
+    _, report = fold_fabric_types(old_data(old_fabric("Shell", overproduction_pct=5), old_fabric("Pocketing")))
+    assert report["site"] == {"name": "overproduction_pct", "value": 5, "was": 3}
+    codes = fold_codes(report)
+    assert codes[1] == {"code": "fold_site", "fabric": "Shell", "name": "overproduction_pct", "value": 5, "was": 3}
+    assert words.version_note(codes, "", "en") == (
+        "One set of cutting values, from fabric type Shell; Overproduction tolerance for the site: 3 %, now 5 %, from "
+        "fabric type Shell; Pocketing differed: Overproduction tolerance 3 %, now 5 %")
+    assert words.version_note(codes, "", "es") == (
+        "Un solo juego de valores de corte, del tipo de tela Shell; Tolerancia de sobreproducción de la planta: 3 %, "
+        "ahora 5 %, del tipo de tela Shell; Pocketing era distinto: Tolerancia de sobreproducción 3 %, ahora 5 %")
+    # A tolerance equal to the site's, or blank (the site's), changes nothing and the note says nothing of it.
+    for own in (3, None):
+        _, report = fold_fabric_types(old_data(old_fabric("Body", overproduction_pct=own)))
+        assert "site" not in report and all(c["code"] != "fold_site" for c in fold_codes(report))
+
+
 def test_fabric_types_that_all_hold_the_same_values_fold_without_a_difference():
     data, report = fold_fabric_types(old_data(old_fabric("Body"), old_fabric("Main"), old_fabric("Lining")))
     assert report == {"from": "Body", "differed": []}

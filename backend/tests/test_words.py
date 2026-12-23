@@ -254,7 +254,8 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
 
 
 def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_name(db):
-    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports."""
+    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports.
+    Since then a fabric on an order of one's own is a label as typed, so neither is renamed."""
     pid = db.query(Profile).first().id
     # Since Dec 23 a fabric is a name typed on the order: one line on Body and one on a typed "Cuerpo".
     two = [dict(LINE), dict(LINE, fabric_type="Cuerpo")]
@@ -262,8 +263,9 @@ def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_na
     groups = [g["group"] for g in shown["output"]["bom"]["groups"]]
     assert groups == ["Body · Navy", "Cuerpo · Navy"]
     assert [ln["fabric_type"] for ln in shown["output"]["lines"]] == ["Body", "Cuerpo"]
+    # On an order of one's own a typed Body is a label as typed too (the separate review, Dec 23).
     assert words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}),
-                          "es")["output"]["bom"]["groups"][0]["group"].startswith("Cuerpo · ")
+                          "es")["output"]["bom"]["groups"][0]["group"] == "Body · Navy"
 
 
 def test_the_sample_words_are_the_same_on_the_page_and_in_the_reports():

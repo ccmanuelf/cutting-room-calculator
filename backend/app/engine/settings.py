@@ -79,7 +79,8 @@ def fold_fabric_types(data: dict) -> tuple[dict, dict | None]:
     values of the fabric type named FOLD_FROM if the list has it, else of the first in the list, so an order cut on
     that fabric works out as it did. Its own overproduction tolerance, where it had one, becomes the site's; blank, the
     site's stays. Every other fabric type's value that differs from the set is reported (fabric, setting, value, and
-    the set's value), for the new version's note. A version with no list comes back as it is, with no report."""
+    the set's value), and so is a change its own tolerance makes to the site's ("site": the value, and the site's
+    before), for the new version's note. A version with no list comes back as it is, with no report."""
     if "fabric_types" not in data:
         return data, None
     fabrics = [f for f in data.get("fabric_types") or [] if isinstance(f, dict)]
@@ -105,7 +106,10 @@ def fold_fabric_types(data: dict) -> tuple[dict, dict | None]:
             theirs, kept = _effective(fabric, key, site_over), _effective(chosen, key, site_over)
             if theirs != kept:
                 differed.append({"fabric": str(fabric.get("name", "")), "name": key, "value": theirs, "kept": kept})
-    return out, {"from": str(chosen.get("name", "")), "differed": differed}
+    report = {"from": str(chosen.get("name", "")), "differed": differed}
+    if own is not None and "overproduction_pct" in settings and own != site_over:
+        report["site"] = {"name": "overproduction_pct", "value": own, "was": site_over}
+    return out, report
 
 
 def cutting_values(site: dict) -> dict:

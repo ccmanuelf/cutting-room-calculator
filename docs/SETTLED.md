@@ -174,14 +174,19 @@ owner's settled list, updated Dec 19, 2026.
     fix" to the plan). The calculators are open and generic, for any shop, so they carry no list of fabrics: Settings
     hold one set of cutting values for every fabric (maximum plies, roll length, cuttable width, end allowance,
     relaxation time, splice allowance, overproduction tolerance) with the values they shipped with. The fabric is a
-    name typed on the order, a label on the order and every export, which selects no value.
+    name typed on the order, a label on the order and every export, which selects no value. The label stays as
+    typed in every language and export; only the untouched sample's Body (Cuerpo) and a run saved before Dec 23, cut
+    on the site's fabric types, read their fabric names in the page's language (the separate review, Dec 23). Run
+    again on such a run brings its one-run changes by fabric type back on the one set, with a note that they now
+    cover every line; two that give one setting different values are sent as kept, so the backend refuses them, until
+    the person sets that setting.
 58. Two typed fabric names stay apart (the owner: "Keep them apart"): they never share a spread and each gets its own
-    roll count. Names are compared as the line sends them: the page trims spaces at either end, as on every text
-    field, and keeps the case, as the planner always compared them.
+    roll count. Names are compared exactly as typed (case kept, ends trimmed), the same way colors are, so "Denim" and
+    "denim" are two groups.
 59. A store saved with fabric types folds once, at start or when a version saved with them is first read, into a new
     settings version: the values of Body, the sample's fabric and the seed's first, else of the first in its list, so
     an order cut on it works out as before; its note names every value another fabric type held that differed (the
-    seed's list held 8 plies for vinyl or upholstery). A result saved before keeps its fabric types' values and shows
+    seed's list held 8 plies for vinyl or upholstery), and a change the fabric type's own tolerance made to the site's. A result saved before keeps its fabric types' values and shows
     what it used.
 
 ## Settled Dec 23 (the quick screen's inputs)

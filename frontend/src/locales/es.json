@@ -440,7 +440,8 @@
       "pick": "Elija un valor",
       "add": "Agregar",
       "remove": "Quitar {name}",
-      "used": "Cambiado para este cálculo: {list}"
+      "used": "Cambiado para este cálculo: {list}",
+      "covered": "Guardado solo para el tipo de tela {fabrics}, y ahora en todas las líneas, porque la planta tiene un solo juego de valores de corte: {settings}"
     },
     "guideIn": {
       "try": "Probarlo",

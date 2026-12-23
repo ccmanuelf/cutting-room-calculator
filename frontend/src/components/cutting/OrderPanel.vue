@@ -5,7 +5,6 @@ import { IconClipboardList, IconCopy, IconMinus, IconPlus, IconTags, IconTicket,
 import { computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GuideHint from '@/components/calc/GuideHint.vue'
-import { shippedName } from '@/lib/names'
 import { DEFAULTS, fieldsFor } from '@/lib/order'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { unitWord } from '@/lib/settingWords'
@@ -69,9 +68,8 @@ function described(line: Line, key: FieldKey) {
   return ids.length ? ids.join(' ') : undefined
 }
 const lineBad = (line: Line) => fields.value.some(f => message(line, f.key))
-// A shipped word (the sample's Body) reads in the page's language unless another line types its Spanish word.
-const typed = computed(() => props.lines.map(l => l.values.fabric_type.trim()))
-const title = (line: Line) => [line.values.item, line.values.size, line.values.color, shippedName(line.values.fabric_type.trim(), typed.value)].filter(Boolean).join(' · ')
+// The fabric is a label as typed (Dec 23); the sample's words already read in the page's language (lib/sample.ts).
+const title = (line: Line) => [line.values.item, line.values.size, line.values.color, line.values.fabric_type.trim()].filter(Boolean).join(' · ')
 
 async function onEnter(event: KeyboardEvent, line: Line, key: FieldKey) {
   const last = fields.value.at(-1)!.key

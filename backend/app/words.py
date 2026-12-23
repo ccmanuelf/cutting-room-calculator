@@ -270,9 +270,10 @@ PATTERNS = [(re.compile(p), es) for p, es in [
 ]]
 
 
-# The names the seed file ships inside its setting values (site profiles and fabric types), read in Spanish on the
-# Spanish page and reports while the stored name is still the shipped English one. Display only: the store keeps the
-# name, and a name a person typed stays as typed. frontend/src/locales/es.json "names" holds the same words
+# The names the seed file ships inside its setting values (site profiles, and until Dec 23 fabric types), read in
+# Spanish on the Spanish page and reports while the stored name is still the shipped English one. Display only: the
+# store keeps the name, and a name a person typed stays as typed. A fabric's name is read so only on the untouched
+# sample and on a run saved before Dec 23 (fabric_names); on any other order it is a label as typed. frontend/src/locales/es.json "names" holds the same words
 # (test_words.py keeps them equal).
 NAMES = {"Site A": "Planta A", "Site B": "Planta B", "Body": "Cuerpo", "Main": "Principal", "Lining": "Forro",
          "Vinyl or upholstery": "Vinil o tapicería"}
@@ -293,13 +294,23 @@ def name(text, lang: str, taken=()):
     return NAMES.get(text, text)
 
 
-def group(text, lang: str, taken=(), sample=False):
-    """A fabric and color group, "Body · Navy": the fabric type's shipped name in the language, the color as typed
-    (the sample's own color in the language, on a run of the sample)."""
+def group(text, lang: str, taken=(), sample=False, shipped=True):
+    """A fabric and color group, "Body · Navy": the color as typed (the sample's own color in the language, on a run
+    of the sample); the fabric's shipped name in the language where `shipped` says the run's fabric names are the
+    shipped ones (fabric_names), else as typed."""
     if lang != "es" or not isinstance(text, str):
         return text
     fabric, sep, color = text.partition(" · ")
-    return f"{name(fabric, lang, taken)}{sep}{sample_word(color, lang, sample)}"
+    return f"{name(fabric, lang, taken) if shipped else fabric}{sep}{sample_word(color, lang, sample)}"
+
+
+def fabric_names(view: dict) -> bool:
+    """Whether a run's fabric names are shipped words, read in the page's language: the untouched sample (its Body),
+    and a run saved before Dec 23, whose fabrics were the site's fabric types (its settings name them, by scope), so it
+    reads as it did. On any other order a fabric is a name the person typed, a label that stays as typed in every
+    language and export (settled 44, 57)."""
+    sample = bool(((view.get("inputs") or {}).get("choices") or {}).get("sample"))
+    return sample or any(row["scope"].startswith("fabric:") for row in view.get("settings_used", []))
 
 
 # The sample order's own words (sample.py: its item, color, name, product and description) in Spanish, on a run of the
@@ -357,6 +368,9 @@ FOLD_TEXT = {
     "folded_empty": ("One set of cutting values", "Un solo juego de valores de corte"),
     "fold_differed": ("{fabric} differed: {label} {value}, now {kept}",
                       "{fabric} era distinto: {label} {value}, ahora {kept}"),
+    # The fabric type the set came from had its own tolerance, which is now the site's.
+    "fold_site": ("{label} for the site: {was}, now {value}, from fabric type {fabric}",
+                  "{label} de la planta: {was}, ahora {value}, del tipo de tela {fabric}"),
 }
 
 FOLD_WORDS = {"on": ("on", "encendido"), "off": ("off", "apagado"), "blank": ("blank", "en blanco")}
@@ -438,9 +452,10 @@ def setting_label(scope: str, key: str, lang: str, taken=()) -> str:
     return site_label(key, lang)
 
 
-def note_text(note, lang: str, taken=()) -> str:
+def note_text(note, lang: str, taken=(), shipped=True) -> str:
     """A kept note (a code with its values, or older text) as text in the language. `taken` is the fabric types'
-    names in the same list, so a shipped fabric's name never reads as a person's own (name())."""
+    names in the same list, so a shipped fabric's name never reads as a person's own (name()); with `shipped` false
+    a fabric's name stays as typed (fabric_names)."""
     if isinstance(note, str):
         note = to_code(note)
         if isinstance(note, str):
@@ -452,14 +467,15 @@ def note_text(note, lang: str, taken=()) -> str:
     if code == "estimate":
         values["label"] = site_label(values.pop("name"), lang)
         values["unit"] = unit(values.get("unit", ""), lang)
-    if code == "fold_differed":
+    if code in ("fold_differed", "fold_site"):
         key = values.pop("name")
+        other = "kept" if code == "fold_differed" else "was"
         values.update(label=site_label(key, lang), value=_fold_value(values["value"], key, lang),
-                      kept=_fold_value(values["kept"], key, lang))
-    if "fabric" in values:
+                      **{other: _fold_value(values[other], key, lang)})
+    if "fabric" in values and shipped:
         values["fabric"] = name(values["fabric"], lang, taken)
     if "group" in values:
-        values["group"] = group(values["group"], lang, taken)
+        values["group"] = group(values["group"], lang, taken, shipped=shipped)
     if "rows" in values and lang == "es":
         values["rows"] = term(values["rows"])
     return (NOTE_TEXT.get(code) or FOLD_TEXT[code])[0 if lang != "es" else 1].format(**values)
@@ -549,9 +565,11 @@ def _scope(scope: str, lang: str, taken=()) -> str:
 
 def localize(view: dict, lang: str, profiles=()) -> dict:
     """A run's view for a person (the page and the reports): its flags and warnings written from their codes, its
-    settings, changes, order name and the seed's names in the language. The names are changed everywhere the view
-    holds them (scopes included), so every table, flag, warning, condition and formula of one report names a fabric
-    the same way. `profiles` is every site profile's name, for the same rule on the profile's own name."""
+    settings, changes, order name and the seed's names in the language. A fabric's name is changed only where the
+    run's fabric names are shipped words (fabric_names: the untouched sample, a run saved before Dec 23), and then
+    everywhere the view holds it (scopes included), so every table, flag, warning, condition and formula of one report
+    names a fabric the same way; on any other order it stays as typed. `profiles` is every site profile's name, for
+    the same rule on the profile's own name."""
     out = dict(view)
     out["name"] = order_name(view["name"], lang)
     # The fabrics this run names (its order's lines, and a run saved before Dec 23 its fabric types' settings too): a
@@ -559,9 +577,11 @@ def localize(view: dict, lang: str, profiles=()) -> dict:
     # warnings, settings, changes and tables of the view one name never stands for two fabrics.
     taken = {row["scope"][7:] for row in view["settings_used"] if row["scope"].startswith("fabric:")} | \
         {line["fabric_type"] for line in view["output"].get("lines", []) if isinstance(line.get("fabric_type"), str)}
+    # A fabric's name is a label as typed; only the sample's and an older run's shipped names read in the language.
+    shipped = fabric_names(view)
     output = dict(view["output"])
-    output["warnings"] = [note_text(w, lang, taken) for w in output.get("warnings", [])]
-    output["flags"] = [note_text(f, lang, taken) for f in output.get("flags", [])]
+    output["warnings"] = [note_text(w, lang, taken, shipped) for w in output.get("warnings", [])]
+    output["flags"] = [note_text(f, lang, taken, shipped) for f in output.get("flags", [])]
     out["output"] = output
     sample = bool(((view.get("inputs") or {}).get("choices") or {}).get("sample"))
     if sample:
@@ -582,27 +602,28 @@ def localize(view: dict, lang: str, profiles=()) -> dict:
                                    "note": say(row.get("note", ""), lang)}
                             for row in view["settings_used"]]
     out["one_run_changes"] = [c | {"scope": _scope(c["scope"], lang, taken), "label": label(c["label"]),
-                                   **({"fabric": name(c["fabric"], lang, taken)} if "fabric" in c else {})}
+                                   **({"fabric": name(c["fabric"], lang, taken) if shipped else c["fabric"]}
+                                      if "fabric" in c else {})}
                               for c in view["one_run_changes"]]
     out["differs_from_default"] = [d | {"label": label(d["label"])} for d in view["differs_from_default"]]
     for key in ("lines", "markers", "spreads"):
         if key in output:
-            output[key] = [_named(row, lang, taken, sample) for row in output[key]]
+            output[key] = [_named(row, lang, taken, sample, shipped) for row in output[key]]
     if "bom" in output:
-        output["bom"] = dict(output["bom"], groups=[_named(g, lang, taken, sample)
+        output["bom"] = dict(output["bom"], groups=[_named(g, lang, taken, sample, shipped)
                                                     for g in output["bom"].get("groups", [])])
     return out
 
 
-def _named(row: dict, lang: str, taken=(), sample=False) -> dict:
+def _named(row: dict, lang: str, taken=(), sample=False, shipped=True) -> dict:
     row = dict(row)
-    if "fabric_type" in row:
+    if "fabric_type" in row and shipped:
         row["fabric_type"] = name(row["fabric_type"], lang, taken)
     if "group" in row:
-        row["group"] = group(row["group"], lang, taken, sample)
+        row["group"] = group(row["group"], lang, taken, sample, shipped)
     for key in ("item", "color", "style"):
         if key in row:
             row[key] = sample_word(row[key], lang, sample)
     if sample and isinstance(row.get("items"), list):
-        row["items"] = [_named(item, lang, taken, sample) for item in row["items"]]
+        row["items"] = [_named(item, lang, taken, sample, shipped) for item in row["items"]]
     return row

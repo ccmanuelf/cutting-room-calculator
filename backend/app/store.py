@@ -122,13 +122,14 @@ def seed_if_empty(db: Session) -> None:
 def fold_codes(report: dict) -> list[dict]:
     """A fold's report as the new version's note codes (words.note_text writes them in the reader's language)."""
     return [{"code": "folded", "fabric": report["from"]} if report["from"] else {"code": "folded_empty"},
+            *([{"code": "fold_site", "fabric": report["from"], **report["site"]}] if report.get("site") else []),
             *({"code": "fold_differed", **d} for d in report["differed"])]
 
 
 def fold_version(db: Session, profile_id: int, version: SettingsVersion) -> SettingsVersion:
     """A version that still holds a list of fabric types, folded into one set of cutting values
     (engine.settings.fold_fabric_types) as the profile's next version, its note naming the fabric type the set came
-    from and every value of another that differed. The caller commits. The version folded, and the saved runs that
+    from, a change its own tolerance made to the site's, and every value of another that differed. The caller commits. The version folded, and the saved runs that
     point at it, stay as they were saved."""
     data, report = fold_fabric_types(version.data)
     data["note_codes"] = fold_codes(report)

@@ -440,7 +440,8 @@
       "pick": "Pick a setting",
       "add": "Add",
       "remove": "Remove {name}",
-      "used": "Changed for this run: {list}"
+      "used": "Changed for this run: {list}",
+      "covered": "Saved for fabric type {fabrics} only, and now on every line, since the site has one set of cutting values: {settings}"
     },
     "guideIn": {
       "try": "Try it",

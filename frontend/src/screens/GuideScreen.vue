@@ -7,7 +7,6 @@ import { useI18n } from 'vue-i18n'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 import { exampleOrder, parseGuide } from '@/guide/parse'
-import { storedName } from '@/lib/names'
 import { DEFAULT_CHOICES } from '@/lib/order'
 import { session } from '@/lib/session'
 
@@ -21,7 +20,7 @@ const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
 
 function tryIt(block: Extract<GuideBlock, { kind: 'example' }>) {
   const words = tm('cut.field') as Record<string, string>
-  const order = exampleOrder(block, Object.fromEntries(Object.keys(words).map(k => [k, t(`cut.field.${k}`)])), t('cut.guideIn.line'), t('cut.guideIn.maxPlies'), storedName)
+  const order = exampleOrder(block, Object.fromEntries(Object.keys(words).map(k => [k, t(`cut.field.${k}`)])), t('cut.guideIn.line'), t('cut.guideIn.maxPlies'))
   const ownPlies = order.maxPlies !== null && !!session.value?.configurator
   emit('try', {
     name: t('cut.guideIn.name'),

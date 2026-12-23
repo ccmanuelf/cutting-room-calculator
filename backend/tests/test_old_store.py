@@ -196,6 +196,19 @@ def test_an_older_result_exports_in_spanish_with_todays_words(server, old):
     assert handoff["flags"][0] == "Ticketing per piece is an estimate until timed (0.014 min/piece)"
 
 
+def test_an_older_result_names_its_fabric_types_as_before(server, old):
+    """A run saved before Dec 23 cut on the site's fabric types, so their shipped names read in Spanish as they did
+    (words.fabric_names); a fabric on an order since then is a label as typed (the separate review, Dec 23)."""
+    run_id = old["runs"]["dec19"]
+    view = ok(server, "GET", f"/api/runs/{run_id}?lang=es")
+    assert [g["group"] for g in view["output"]["bom"]["groups"]] == ["Cuerpo · Navy"]
+    assert [ln["fabric_type"] for ln in view["output"]["lines"]] == ["Cuerpo"]
+    csv_text = call(server, "GET", f"/api/runs/{run_id}/export/csv?lang=es")[2].decode("utf-8-sig")
+    assert "Cuerpo · Navy" in csv_text and "Body" not in csv_text
+    english = ok(server, "GET", f"/api/runs/{run_id}?lang=en")
+    assert [g["group"] for g in english["output"]["bom"]["groups"]] == ["Body · Navy"]
+
+
 def test_older_last_inputs_run_again(server, old):
     body = ok(server, "GET", "/api/last-inputs")
     assert body["choices"]["horizon_days"] == 1
