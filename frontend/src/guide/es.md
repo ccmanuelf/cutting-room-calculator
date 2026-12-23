@@ -6,11 +6,12 @@ Los métodos siguen la práctica publicada de salas de corte y se compararon con
 
 ## La respuesta rápida
 
-La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo y las prendas por trazo. Luego escriba las piezas de cada color de tela, o divida un color por talla (las tallas se suman en el único trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, los tendidos y las capas, la tela a surtir con sus rollos y las piezas a cortar. El resto de la línea sale del ejemplo y todo lo demás de la configuración de su sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear un pedido. Al volver, ve su última orden, guardada en este navegador.
+La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo, las prendas por trazo y el nombre de la tela, una etiqueta que no cambia las cifras. Luego escriba las piezas de cada color, o divida un color por talla (las tallas se suman en un trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, tendidos y capas, la tela a surtir con sus rollos y las piezas a cortar. Lo demás sale del ejemplo y de la configuración del sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear un pedido. Al volver, ve su última orden, guardada en este navegador.
 
 ```quick
 Largo del trazo: 8.749 yd
 Prendas por trazo: 8
+Tela: Mezclilla
 Color: Marino
 Piezas: 600
 ¿Para cuándo es?: Mañana
@@ -26,7 +27,7 @@ En la primera visita, Planear un pedido abre una orden de muestra, una sudadera 
 
 ## Capture una orden
 
-Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea. El producto o estilo y una descripción son opcionales: dicen para qué son los números en la respuesta y en cada exportación, y son etiquetas: el cálculo no los usa.
+Un campo con estrella es obligatorio: artículo, color, tipo de tela, cantidad y perímetro por pieza, y además piezas por trazo y largo del trazo cuando tiene trazos, o tela por pieza cuando estima. Los demás campos son opcionales y muestran su valor predeterminado: perforaciones 0, paneles por pieza 1. La respuesta se actualiza mientras escribe; nada se guarda hasta que presiona Guardar resultado. Una línea que aún no está completa queda fuera, y la respuesta dice "al menos" hasta que lo esté. Puede pegar filas de una hoja de cálculo, y Enter en el último campo agrega una línea. El producto o estilo y una descripción son opcionales: dicen para qué son los números en la respuesta y en cada exportación, y son etiquetas: el cálculo no los usa. El tipo de tela es un nombre que usted escribe: dos nombres nunca comparten un tendido, y cada uno lleva sus rollos.
 
 ## Lea la respuesta
 
@@ -68,13 +69,13 @@ Cada tendido es un poco más largo que su trazo: largo del tendido = (largo del 
 
 ## Trazos: el plan de tendidos
 
-Cada trazo se repite hasta cortar todas las piezas: repeticiones del trazo = redondeo hacia arriba de ((cantidad) ÷ (piezas por trazo)). Las repeticiones se reparten en tan pocos tendidos como permiten las capas máximas de la tela: tendidos = redondeo hacia arriba de ((repeticiones del trazo) ÷ (capas máximas)), y capas por tendido = redondeo hacia arriba de ((repeticiones del trazo) ÷ (tendidos)).
+Cada trazo se repite hasta cortar todas las piezas: repeticiones del trazo = redondeo hacia arriba de ((cantidad) ÷ (piezas por trazo)). Las repeticiones se reparten en tan pocos tendidos como permiten las capas máximas: tendidos = redondeo hacia arriba de ((repeticiones del trazo) ÷ (capas máximas)), y capas por tendido = redondeo hacia arriba de ((repeticiones del trazo) ÷ (tendidos)).
 
 ## Tallas en un mismo trazo
 
 Las líneas de una misma tela y color que nombran el mismo trazo compartido se cortan de un solo trazo, cada talla con sus propias piezas por trazo. Dé el largo del trazo en una de ellas. El trazo se repite tantas veces como lo pida su talla más exigente: repeticiones del trazo = el mayor de (las repeticiones de cada línea); las demás tallas salen con algunas piezas de más. Trazos por pedir muestra cada trazo con sus tallas, juegos, copias, color y capas.
 
-Con el margen de empalme encendido para una tela, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
+Con el margen de empalme encendido, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
 
 ```example
 Línea 1, Artículo: Producto 3
@@ -103,7 +104,7 @@ Línea 2, Trazo compartido: M1
 
 ## Estime antes de que existan los trazos
 
-Para una cotización, dé la tela por pieza en lugar de un trazo. La calculadora busca un plan de tendidos que quepa en la mesa y en las capas máximas de la tela, con los menos tendidos que encuentra; si dos planes empatan en tendidos, prefiere más capas por tendido, o tendidos más cortos si elige eso, y prefiere 16 capas o más donde los tendidos lo permiten. Con Mantener junta la familia de estilos encendido, un tendido lleva un solo estilo. El largo del trazo es entonces (piezas por capa) × (tela por pieza).
+Para una cotización, dé la tela por pieza en lugar de un trazo. La calculadora busca un plan de tendidos que quepa en la mesa y en las capas máximas, con los menos tendidos que encuentra; si dos planes empatan en tendidos, prefiere más capas por tendido, o tendidos más cortos si elige eso, y prefiere 16 capas o más donde los tendidos lo permiten. Con Mantener junta la familia de estilos encendido, un tendido lleva un solo estilo. El largo del trazo es entonces (piezas por capa) × (tela por pieza).
 
 ```example
 Línea 1, Artículo: Producto 2
@@ -127,7 +128,7 @@ El Usuario avanzado y el Administrador ven el costo: los minutos de cada activid
 
 ## Configuración para el Usuario avanzado y el Administrador
 
-Las capas máximas se fijan por tipo de tela: 32 para tela y 8 para vinil o tapicería de forma predeterminada, de 1 hasta 500. El margen de empalme está apagado de forma predeterminada. Cada cambio guardado crea una nueva versión de la configuración, que queda en el historial con su nota, y cada resultado conserva la versión que usó. Un valor cambiado solo para una corrida queda marcado en el resultado y regresa cuando la vuelve a calcular.
+La planta tiene un solo juego de valores de corte para toda tela: capas máximas (32 de forma predeterminada, de 1 hasta 500), largo del rollo, ancho útil, margen en cada extremo, tiempo de reposo, el margen de empalme (apagado de forma predeterminada) y la tolerancia de sobreproducción, que un artículo puede fijar para sí. El tipo de tela no elige ninguno. Cada cambio guardado crea una nueva versión de la configuración, que queda en el historial con su nota, y cada resultado conserva la versión que usó. Un valor cambiado solo para una corrida queda marcado en el resultado y regresa cuando la vuelve a calcular.
 
 ## Exportaciones
 

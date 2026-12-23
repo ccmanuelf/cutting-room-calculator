@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Lang, Profile, Result, RunBody, RunChoices, SettingsView } from '@/api'
+import type { KeptOneRun } from '@/lib/oneRunKept'
 import type { FieldKey, Line, Mode, OneRun, Problem } from '@/lib/order'
 import { IconClipboardText, IconDeviceFloppy, IconEraser, IconSettings, IconX } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -23,11 +24,12 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
-import { shippedName, storedName } from '@/lib/names'
+import { shippedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
+import { keptOneRun } from '@/lib/oneRunKept'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
-import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
+import { siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
 
 /** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
@@ -39,8 +41,8 @@ export interface Fill {
   choices: Partial<RunChoices>
   profile_id?: number
   one_run?: OneRun
-  /** Set by the guide's "Try it": the example's fabric type, and whether its own maximum plies could not be set. */
-  guide?: { fabric: string, pliesSkipped: boolean }
+  /** Set by the guide's "Try it": whether the example's own maximum plies could not be set. */
+  guide?: { pliesSkipped: boolean }
 }
 
 // The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
@@ -66,9 +68,13 @@ const mode = ref<Mode>('known')
 const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
 const sample = ref(false)
 const fromGuide = ref<Fill['guide'] | null>(null)
-const oneRunSite = reactive<Record<string, string>>({})
-const oneRunFabrics = reactive<Record<string, Record<string, string | boolean>>>({})
+// One-run changes to site settings: an on/off setting as true or false, any other as its typed text.
+const oneRunSite = reactive<Record<string, string | boolean>>({})
 const oneRunPick = ref('')
+// A run saved before Dec 23 (lib/oneRunKept.ts): the settings two of its fabric types changed to different values,
+// sent as kept; and the fabric types' changes that now cover every line, for the note.
+const keptFabric = ref<KeptOneRun['conflicts']>({})
+const covered = ref<KeptOneRun['covered']>([])
 
 const view = ref<Result | null>(null)
 const problem = ref('')
@@ -77,7 +83,6 @@ const savedId = ref<number | null>(null)
 
 const configurator = computed(() => !!session.value?.configurator)
 const canRun = computed(() => !!session.value?.can_run)
-const fabrics = computed(() => settings.value?.fabric_types.map(f => f.name) ?? [])
 const markerMaking = computed(() => Number(settings.value?.settings.marker_making_min?.value ?? 0) > 0 || 'marker_making_min' in oneRunSite)
 const toStored = (v: number, unit: string) => fromShown(v, unit, units.value) as number
 const toShownUnit = (v: number, unit: string) => toShown(v, unit, units.value) as number
@@ -100,12 +105,37 @@ function apply(fill: Partial<Fill>, isSample = false) {
   sample.value = form.sample
   fromGuide.value = fill.guide ?? null
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
-  for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
-  // The Dec 17 review found "Run again" dropped the one-run changes; they come back with the inputs now.
-  for (const [key, value] of Object.entries(fill.one_run?.site ?? {}))
-    oneRunSite[key] = value === null ? '' : String(toShownUnit(Number(value), settings.value?.settings[key]?.unit ?? ''))
-  for (const [fabric, changes] of Object.entries(fill.one_run?.fabric_types ?? {}))
-    oneRunFabrics[fabric] = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, typeof v === 'boolean' ? v : String(v ?? '')]))
+  // The Dec 17 review found "Run again" dropped the one-run changes; they come back with the inputs now. A run saved
+  // before Dec 23 kept its cutting values by fabric type: the site has one set of them now, so they come back on it and
+  // cover every line, which a note says. Where two fabric types gave one setting different values, nothing is picked:
+  // they are sent as kept, so the backend refuses them with its own message, until the person sets that setting's row.
+  const kept = keptOneRun(fill.one_run)
+  for (const [key, value] of Object.entries(kept.site)) {
+    oneRunSite[key] = typeof value === 'boolean'
+      ? value
+      : value === null ? '' : String(toShownUnit(Number(value), settings.value?.settings[key]?.unit ?? ''))
+  }
+  keptFabric.value = kept.conflicts
+  for (const key of new Set(Object.values(kept.conflicts).flatMap(Object.keys))) {
+    if (!(key in oneRunSite))
+      oneRunSite[key] = startValue(key)
+  }
+  covered.value = kept.covered
+}
+
+// A setting's one-run row starts at the value the site has now.
+function startValue(key: string): string | boolean {
+  const e = settings.value?.settings[key]
+  if (!e)
+    return ''
+  return typeof e.value === 'boolean' ? e.value : e.value === null ? '' : String(toShownUnit(Number(e.value), e.unit))
+}
+// A setting the person set (typed, ticked or removed) is theirs: a kept clash of fabric types on it is dropped.
+function settled(key: string) {
+  keptFabric.value = Object.fromEntries(Object.entries(keptFabric.value)
+    .map(([fabric, changes]) => [fabric, Object.fromEntries(Object.entries(changes).filter(([k]) => k !== key))] as const)
+    .filter(([, changes]) => Object.keys(changes).length))
+  covered.value = covered.value.filter(c => c.name !== key)
 }
 
 async function loadSample(remember = true) {
@@ -152,7 +182,7 @@ watch(units, (now, before) => {
 
 // ------------------------------------------------------------------ checking the order
 const checked = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
-  lines.value.map(l => [l.id, checkLine(l, mode.value, lines.value, fabrics.value, configurator.value)]),
+  lines.value.map(l => [l.id, checkLine(l, mode.value, lines.value, configurator.value)]),
 ))
 const complete = (l: Line) => Object.keys(checked.value[l.id] ?? {}).length === 0
 const counted = computed(() => countedLines(lines.value, complete))
@@ -168,17 +198,17 @@ const allBlank = computed(() => lines.value.every(isBlank))
 function oneRun(): OneRun | undefined {
   if (!configurator.value)
     return undefined
-  const site = Object.fromEntries(Object.entries(oneRunSite).filter(([, v]) => v.trim() !== '').map(([k, v]) => [
+  const clashing = new Set(Object.values(keptFabric.value).flatMap(Object.keys))
+  const site = Object.fromEntries(Object.entries(oneRunSite).filter(([k, v]) => !clashing.has(k) && (typeof v === 'boolean' || v.trim() !== '')).map(([k, v]) => [
     k,
-    toStored(readNumber(v) as number, settings.value?.settings[k]?.unit ?? ''),
+    typeof v === 'boolean' ? v : toStored(readNumber(v) as number, settings.value?.settings[k]?.unit ?? ''),
   ]))
-  const fab = Object.fromEntries(Object.entries(oneRunFabrics).map(([f, changes]) => [f, Object.fromEntries(Object.entries(changes)
-    .filter(([, v]) => v !== '').map(([k, v]) => [k, typeof v === 'boolean' ? v : toStored(readNumber(v) as number, fabricUnit(f, k))]))]))
-  return Object.keys(site).length || Object.keys(fab).length ? { site, fabric_types: fab } : undefined
-}
-function fabricUnit(fabric: string, key: string) {
-  const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return typeof entry === 'object' ? entry.unit : ''
+  const out: OneRun = {}
+  if (Object.keys(site).length)
+    out.site = site
+  if (clashing.size)
+    out.fabric_types = keptFabric.value
+  return Object.keys(out).length ? out : undefined
 }
 function body(only: Line[]): RunBody {
   return planBody({
@@ -200,10 +230,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A saved result stays saved while only the language or the units change; any change to what is planned starts a
 // new, unsaved answer, and Save works again.
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, profileId, product, description], () => {
+watch([lines, mode, choices, oneRunSite, keptFabric, profileId, product, description], () => {
   savedId.value = null
 }, { deep: true })
-watch([lines, mode, choices, oneRunSite, oneRunFabrics, locale, units, profileId, product, description], () => {
+watch([lines, mode, choices, oneRunSite, keptFabric, locale, units, profileId, product, description], () => {
   clearTimeout(timer)
   if (!canRun.value || !profileId.value || !counted.value.length) {
     asked++
@@ -423,18 +453,15 @@ const sampleSource = computed(() => t('cut.sample.source'))
 
 // A guide example opened with "Try it" on settings that are not the guide's: said plainly, so a different number is
 // never read as the guide's (the Dec 22 review, C16). The settings that differ are the run's own list against the
-// shipped defaults: every site setting but rates and costs, and the example's fabric type, less what the example
-// sets for its own run (lib/result.ts guideSettingsDiffer).
+// shipped defaults: every setting but rates and costs, less what the example sets for its own run
+// (lib/result.ts guideSettingsDiffer).
 const guideNote = computed(() => {
   const g = fromGuide.value
   if (!g)
     return ''
-  if (settings.value && !fabrics.value.includes(g.fabric))
-    return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric, fabrics.value) })
   if (g.pliesSkipped)
     return t('cut.guideIn.ownPlies')
-  const overridden = [...Object.keys(oneRunSite), ...Object.entries(oneRunFabrics).flatMap(([f, c]) => Object.keys(c).map(k => `${f}.${k}`))]
-  return guideSettingsDiffer(view.value?.differs_from_default ?? [], g.fabric, overridden) ? t('cut.guideIn.differs') : ''
+  return guideSettingsDiffer(view.value?.differs_from_default ?? [], Object.keys(oneRunSite)) ? t('cut.guideIn.differs') : ''
 })
 
 // ------------------------------------------------------------------ one-run settings (PowerUser and Admin)
@@ -442,45 +469,32 @@ const settingOptions = computed(() => {
   const s = settings.value
   if (!s)
     return []
-  const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
-  const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${shippedName(f.name, fabrics.value)}: ${settingFabricLabel(k, e as { label: string })}` })))
-  return [...site, ...fab]
+  return Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
 })
 function addOverride() {
   const pick = oneRunPick.value || settingOptions.value[0]?.value
   if (!pick)
     return
-  const [scope, a, b] = pick.split(':')
-  if (scope === 'site') {
-    const e = settings.value!.settings[a]
-    oneRunSite[a] = e.value === null ? '' : String(toShownUnit(Number(e.value), e.unit))
-  }
-  else {
-    const entry = settings.value!.fabric_types.find(f => f.name === a)![b] as { value: number | boolean | null, unit: string }
-    oneRunFabrics[a] ??= {}
-    oneRunFabrics[a][b] = typeof entry.value === 'boolean' ? entry.value : String(entry.value === null ? '' : toShownUnit(entry.value, entry.unit))
-  }
+  const key = pick.slice('site:'.length)
+  const e = settings.value!.settings[key]
+  oneRunSite[key] = typeof e.value === 'boolean' ? e.value : e.value === null ? '' : String(toShownUnit(Number(e.value), e.unit))
   oneRunPick.value = ''
   edited()
 }
 function removeSite(key: string) {
   delete oneRunSite[key]
+  settled(key)
   edited()
 }
-function removeFabric(fabric: string, key: string) {
-  delete oneRunFabrics[fabric][key]
-  if (!Object.keys(oneRunFabrics[fabric]).length)
-    delete oneRunFabrics[fabric]
-  edited()
-}
+const coveredNote = computed(() => covered.value.length
+  ? t('cut.oneRun.covered', {
+      fabrics: [...new Set(covered.value.flatMap(c => c.fabrics))].map(f => shippedName(f)).join(', '),
+      settings: covered.value.map(c => oneRunLabel(c.name)).join(', '),
+    })
+  : '')
 const oneRunLabel = (key: string) => {
   const entry = settings.value?.settings[key]
   return entry ? siteLabel(key, entry) : key
-}
-const fabricLabel = (fabric: string, key: string) => {
-  const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${shippedName(fabric, fabrics.value)}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -540,7 +554,6 @@ const fabricLabel = (fabric: string, key: string) => {
         <OrderPanel
           :lines="lines"
           :mode="mode"
-          :fabrics="fabrics"
           :problems="problems"
           :configurator="configurator"
           :marker-making="markerMaking"
@@ -570,23 +583,15 @@ const fabricLabel = (fabric: string, key: string) => {
             <fieldset v-if="configurator" class="one" data-testid="one-run">
               <legend class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('cut.oneRun.title') }}</legend>
               <p class="legend">{{ t('cut.oneRun.lead') }}</p>
+              <p v-if="coveredNote" class="legend" data-testid="one-run-covered">{{ coveredNote }}</p>
               <div v-for="(value, key) in oneRunSite" :key="`s-${key}`" class="orow">
                 <div class="f">
                   <label :for="`one-${key}`">{{ oneRunLabel(String(key)) }}</label>
-                  <input :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="edited">
+                  <input v-if="typeof value === 'boolean'" :id="`one-${key}`" v-model="oneRunSite[key]" type="checkbox" class="box" @change="settled(String(key)); edited()">
+                  <input v-else :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="settled(String(key)); edited()">
                 </div>
                 <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: oneRunLabel(String(key)) })" @click="removeSite(String(key))"><IconX class="ic" aria-hidden="true" /></button>
               </div>
-              <template v-for="(changes, fabric) in oneRunFabrics" :key="`f-${fabric}`">
-                <div v-for="(value, key) in changes" :key="`${fabric}-${key}`" class="orow">
-                  <div class="f">
-                    <label :for="`one-${fabric}-${key}`">{{ fabricLabel(String(fabric), String(key)) }}</label>
-                    <input v-if="typeof value === 'boolean'" :id="`one-${fabric}-${key}`" v-model="changes[key]" type="checkbox" class="box" @change="edited">
-                    <input v-else :id="`one-${fabric}-${key}`" v-model="changes[key]" inputmode="decimal" @input="edited">
-                  </div>
-                  <button type="button" class="ibtn" :aria-label="t('cut.oneRun.remove', { name: fabricLabel(String(fabric), String(key)) })" @click="removeFabric(String(fabric), String(key))"><IconX class="ic" aria-hidden="true" /></button>
-                </div>
-              </template>
               <div class="orow">
                 <div class="f">
                   <label for="one-pick">{{ t('cut.oneRun.pick') }}</label>

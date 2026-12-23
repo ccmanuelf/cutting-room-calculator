@@ -14,10 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from app.words import NAMES
-
-STORED_NAME = {spanish: english for english, spanish in NAMES.items()}
-
 from .http_client import ok, profile_id
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,8 +54,8 @@ def order(example: dict, lang: str) -> tuple[list[dict], int | None]:
         assert head.startswith(line_word + " "), f"{lang}: '{label}' does not start with '{line_word} N, '"
         assert field in by_name, f"{lang}: '{field}' is not a field label on the plan screen"
         key = by_name[field]
-        if key == "fabric_type":  # the Spanish guide names the seed's fabric types as the Spanish page shows them
-            value = STORED_NAME.get(value, value)
+        # A fabric is a name typed on the order (Dec 23): the Spanish guide's "Cuerpo" goes as "Cuerpo", as "Try it"
+        # sends it (frontend/src/guide/parse.ts exampleOrder).
         lines.setdefault(int(head[len(line_word) + 1:]), {})[key] = value if key in TEXT_FIELDS else float(value)
     return [lines[n] for n in sorted(lines)], max_plies
 
@@ -69,7 +65,7 @@ def shown(server, example: dict, lang: str) -> dict[str, str]:
     lines, max_plies = order(example, lang)
     body = {"profile_id": profile_id(server), "name": "Guide example", "lines": lines, "choices": {}}
     if max_plies is not None:
-        body["one_run"] = {"fabric_types": {lines[0]["fabric_type"]: {"max_plies": max_plies}}}
+        body["one_run"] = {"site": {"max_plies": max_plies}}  # on the one set of cutting values, as "Try it" sends it
     view = ok(server, "POST", f"/api/preview?lang={lang}&units=us", body)
     found = {}
     for step in view["math"]:

@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from app import service, words
 
 from .pdftext import pdf_text
-from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
+from .http_client import WORKED_LINE, call, ok, profile_id, worked_profile
 
 
 def test_solo_mode_needs_no_sign_in_and_is_admin(server) -> None:
@@ -33,7 +33,7 @@ def test_two_site_profiles_are_seeded_on_first_run(server) -> None:
 
 def test_the_worked_example_through_the_app(server) -> None:
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     result = ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "Worked example", "lines": [WORKED_LINE]},
                 status=201)
     cap, cost = result["output"]["capacity"], result["output"]["cost"]
@@ -47,7 +47,7 @@ def test_the_worked_example_through_the_app(server) -> None:
 
 def test_a_saved_result_is_kept_and_a_rerun_adds_a_new_one(server) -> None:
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     body = {"profile_id": pid, "name": "Rerun check", "lines": [WORKED_LINE]}
     first = ok(server, "POST", "/api/runs", body, status=201)
     second = ok(server, "POST", "/api/runs", body, status=201)
@@ -61,7 +61,7 @@ def test_a_saved_result_is_kept_and_a_rerun_adds_a_new_one(server) -> None:
 
 def test_a_saved_result_has_no_route_to_change_or_delete_it(server) -> None:
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     rid = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [WORKED_LINE]}, status=201)["id"]
     for method in ("PUT", "PATCH", "DELETE"):
         code, _, _ = call(server, method, f"/api/runs/{rid}", {"name": "changed"})
@@ -102,7 +102,7 @@ def test_hours_per_week_cannot_pass_the_legal_maximum_for_the_plan_year(server) 
 
 def test_a_one_run_change_is_marked_in_the_result_and_saves_nothing(server) -> None:
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     version = ok(server, "GET", f"/api/profiles/{pid}/settings")["version"]
     result = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [WORKED_LINE],
                                               "one_run": {"site": {"hours_per_week": 40}}}, status=201)
@@ -134,7 +134,7 @@ def test_a_new_site_profile_copies_another(server) -> None:
 @pytest.fixture(scope="module")
 def saved(server):
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     return ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "Export check", "lines": [WORKED_LINE]},
               status=201)
 
@@ -283,14 +283,21 @@ def test_a_saved_sample_keeps_its_english_words_and_reads_them_in_spanish_on_dis
     assert status == 422
 
 
-def test_a_site_without_the_samples_fabric_says_so_plainly(server) -> None:
-    pid = ok(server, "POST", "/api/profiles", {"name": "No body", "copy_from": profile_id(server)}, status=201)["id"]
-    ok(server, "PUT", f"/api/profiles/{pid}/settings", {"remove_fabric_types": ["Body"]})
-    sample = ok(server, "GET", "/api/sample")
-    status, _, data = call(server, "POST", "/api/preview?lang=es", {"profile_id": pid, **sample})
-    assert (status, data["detail"]) == (422, "La orden de muestra usa el tipo de tela Cuerpo, que este perfil del sitio "
-                                             "no tiene")
-    assert "Body" not in [f["name"] for f in ok(server, "GET", f"/api/profiles/{pid}/settings")["fabric_types"]]
+def test_the_samples_own_plies_go_on_the_one_set_for_its_run_only(server) -> None:
+    """Dec 23: the sample's fabric, Body, is a label that selects nothing, so the sample runs on any profile, its own
+    40 plies on the site's one set of cutting values for that run, and the profile's settings stay as they are."""
+    pid = ok(server, "POST", "/api/profiles", {"name": "Twenty plies", "copy_from": profile_id(server)}, status=201)["id"]
+    ok(server, "PUT", f"/api/profiles/{pid}/settings", {"settings": {"max_plies": 20}})
+    version = ok(server, "GET", f"/api/profiles/{pid}/settings")["version"]
+    view = ok(server, "POST", "/api/preview", {"profile_id": pid, **ok(server, "GET", "/api/sample")})
+    assert {s["plies"] for s in view["output"]["spreads"]} == {35}
+    assert view["one_run_changes"] == [{"scope": "sample", "name": "max_plies", "label": "Maximum plies",
+                                        "unit": "count", "from": 20, "to": 40, "cost": False}]
+    used = {(r["scope"], r["name"]): r for r in view["settings_used"]}
+    assert (used[("site", "max_plies")]["value"], used[("site", "max_plies")]["source"]) == (40, "sample")
+    assert not any(scope.startswith("fabric:") for scope, _ in used)
+    after = ok(server, "GET", f"/api/profiles/{pid}/settings")
+    assert (after["version"], after["settings"]["max_plies"]["value"]) == (version, 20)
 
 
 @pytest.mark.parametrize("change", [{"quantity": 2000}, {"marker": "M1"}, {"color": "Navy"}])
@@ -337,7 +344,7 @@ def test_an_unknown_export_kind_is_not_found(server, saved) -> None:
 def test_run_again_keeps_the_one_run_changes(server) -> None:
     """The saved inputs carry the one-run changes, so Run again gives the same answer, not the site's."""
     pid = profile_id(server)
-    add_worked_fabric(server, pid)
+    pid = worked_profile(server, pid)
     one_run = {"site": {"hours_per_week": 40}}
     first = ok(server, "POST", "/api/runs", {"profile_id": pid, "lines": [WORKED_LINE], "one_run": one_run}, status=201)
     saved = ok(server, "GET", f"/api/runs/{first['id']}")
@@ -487,11 +494,11 @@ def test_the_reports_print_the_run_time_in_the_reader_s_zone(server, saved) -> N
 def test_a_flag_shows_a_setting_without_float_noise() -> None:
     """The thread calculator's test, Dec 19: raw floats in what the reports print."""
     data = {"settings": {"spread_fixed_min": {"estimate": True, "label": "Spreading, fixed part (a)",
-                                              "value": 0.1 + 0.2, "unit": "min/ply"}},
-            "fabric_types": [{"name": "Body", "relaxation_h": {"value": 1 / 3}}]}
+                                              "value": 0.1 + 0.2, "unit": "min/ply"},
+                         "relaxation_h": {"value": 1 / 3}}}
     flags = [words.note_text(f, "en") for f in service._flags(data, {})]
     assert flags == ["Spreading, fixed part (a) is an estimate until timed (0.3 min/ply)",
-                     "Body: relaxation is on (0.333333 h per spread)"]
+                     "Relaxation is on (0.333333 h per spread)"]
 
 
 @pytest.mark.parametrize("stored", ["", "Untitled order"])

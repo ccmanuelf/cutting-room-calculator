@@ -100,7 +100,7 @@ def test_the_published_sample_reads_as_the_mock_shows_it(db):
     lay = next(s for s in steps if s["key"] == "layplan")
     spreads = next(f for f in lay["formulas"] if f["code"] == "spreads_m1")
     assert mathview.as_text(spreads["formula"]) == (
-        "Spreads, marker 1 = round up of (((Marker repeats, line 1) ÷ (Maximum plies, Body)))")
+        "Spreads, marker 1 = round up of (((Marker repeats, line 1) ÷ (Maximum plies)))")
     assert mathview.as_text(spreads["values"]) == "= round up of (((173) ÷ (40))) = 5"
     hours = next(s for s in steps if s["key"] == "hours")
     by_code = {f["code"]: f for f in hours["formulas"]}

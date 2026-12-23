@@ -6,7 +6,7 @@ import io
 import pytest
 from openpyxl import load_workbook
 
-from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
+from .http_client import WORKED_LINE, call, ok, profile_id, worked_profile
 
 PASSWORD = "a-long-test-password"
 COST_WORDS = ("rate", "cost", "$", "labor", "112.79")
@@ -21,14 +21,13 @@ def tokens(server) -> dict[str, str]:
         ok(server, "POST", "/api/users", {"username": name, "password": PASSWORD, "role": role},
            token=out["Admin"], status=201)
         out[role] = ok(server, "POST", "/api/login", {"username": name, "password": PASSWORD})["token"]
-    pid = profile_id(server, token=out["Admin"])
-    add_worked_fabric(server, pid, token=out["Admin"])
+    worked_profile(server, profile_id(server, token=out["Admin"]), token=out["Admin"])
     return out
 
 
 @pytest.fixture(scope="module")
 def admin_run(server, tokens) -> dict:
-    pid = profile_id(server, token=tokens["Admin"])
+    pid = worked_profile(server, profile_id(server, token=tokens["Admin"]), token=tokens["Admin"])
     return ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "Team run", "lines": [WORKED_LINE]},
               token=tokens["Admin"], status=201)
 

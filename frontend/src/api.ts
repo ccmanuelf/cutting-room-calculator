@@ -87,8 +87,6 @@ export interface SettingEntry {
   kind?: 'number' | 'bool'
 }
 
-export interface FabricType { name: string, [setting: string]: SettingEntry | string }
-
 export interface SettingsView {
   profile: { id: number, name: string }
   version: number
@@ -96,8 +94,9 @@ export interface SettingsView {
   created_at: string
   note: string
   editable: boolean
+  /** One set of settings; since Dec 23 the cutting values (plies, roll length, width, end allowance, relaxation,
+   * splice allowance, overproduction) are among them, the same for every fabric. */
   settings: Record<string, SettingEntry>
-  fabric_types: FabricType[]
   legal_hours_per_week?: number
 }
 
@@ -110,7 +109,7 @@ export interface OrderLine {
   line_no?: number
   item: string
   size: string
-  /** A marker name shared by lines of one fabric type and color: their sizes are cut from one marker. */
+  /** A marker name shared by lines of one fabric and color: their sizes are cut from one marker. */
   marker?: string
   color: string
   fabric_type: string
@@ -161,6 +160,7 @@ export interface SettingUsed {
 
 export interface OneRun {
   site?: Record<string, number | boolean | null>
+  /** Kept by a run saved before Dec 23, by fabric type; the backend applies it to the one set when run again. */
   fabric_types?: Record<string, Record<string, number | boolean | null>>
 }
 

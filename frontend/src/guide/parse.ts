@@ -51,13 +51,12 @@ export function parseGuide(text: string): GuideBlock[] {
 }
 
 /** An example's inputs as an order the plan screen can open ("Try it"). Labels are the page's own words: "Line 1,
- * Quantity" names a field of line 1, and the maximum plies line is a one-run change for the first line's fabric. */
+ * Quantity" names a field of line 1, and the maximum plies line is a one-run change to the site's one set of cutting values. */
 export function exampleOrder(
   example: Extract<GuideBlock, { kind: 'example' }>,
   fieldNames: Record<string, string>,
   lineWord: string,
   maxPliesLabel: string,
-  stored: (name: string) => string = name => name,
 ): { lines: Record<string, string | number>[], maxPlies: number | null } {
   const byName = Object.fromEntries(Object.entries(fieldNames).map(([key, name]) => [name, key]))
   const lines: Record<string, string | number>[] = []
@@ -73,10 +72,8 @@ export function exampleOrder(
     if (!key || !Number.isInteger(n) || n < 1)
       continue
     lines[n - 1] ??= {}
-    // A fabric type the guide names as the page shows it ("Cuerpo") goes to the plan by its stored name ("Body").
-    lines[n - 1][key] = key === 'fabric_type'
-      ? stored(value)
-      : Number.isNaN(Number(value)) || ['item', 'size', 'color', 'marker'].includes(key) ? value : Number(value)
+    // A fabric is a name typed on the order (Dec 23): the guide's goes to the plan as the guide writes it ("Cuerpo").
+    lines[n - 1][key] = Number.isNaN(Number(value)) || ['item', 'size', 'color', 'fabric_type', 'marker'].includes(key) ? value : Number(value)
   }
   return { lines: lines.filter(Boolean), maxPlies }
 }

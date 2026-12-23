@@ -4,11 +4,7 @@
 
 export interface PasteField {
   key: string
-  kind: 'text' | 'number' | 'choice'
-  /** For a choice: the allowed values, matched without regard to case. */
-  options?: string[]
-  /** The name the page shows for an option, when it differs from the stored one. */
-  shown?: (option: string) => string
+  kind: 'text' | 'number'
   /** A number that takes decimals. "8,749" is then ambiguous (thousands or a decimal comma) and is flagged. */
   decimals?: boolean
   /** Header words that name this field, lower case: the label and its common spellings. */
@@ -16,7 +12,6 @@ export interface PasteField {
 }
 
 export type PasteProblem =
-  | { code: 'notInList', raw: string }
   | { code: 'notNumber', raw: string }
   | { code: 'ambiguous', raw: string }
 
@@ -46,13 +41,6 @@ export function readValue(field: PasteField, raw: string): PasteValue {
   const value = raw.replace(/\u00A0/g, ' ').trim()
   if (value === '')
     return { value: '' }
-  if (field.kind === 'choice') {
-    // An option matches by its stored name or by the name the page shows for it ("Cuerpo" for Body), and the stored
-    // name is what the line keeps.
-    const match = field.options?.find(option => [option, field.shown?.(option) ?? option]
-      .some(name => name.toLowerCase() === value.toLowerCase()))
-    return match ? { value: match } : { problem: { code: 'notInList', raw: value } }
-  }
   if (field.kind === 'text')
     return { value }
   const number = value.replace(units, '').replace(/\s/g, '')

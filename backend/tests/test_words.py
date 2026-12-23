@@ -14,7 +14,7 @@ import pytest
 
 from app import exports, service, words
 from app.auth import Who
-from app.engine.settings import load_seed
+from app.engine.settings import OLD_FABRIC, load_seed
 from app.store import Profile, make_sessionmaker, seed_if_empty
 
 from .http_client import call, ok, profile_id
@@ -118,7 +118,10 @@ def test_the_seed_names_read_in_spanish_and_stay_stored_in_english():
     page = json.loads((LOCALES / "es.json").read_text(encoding="utf-8"))["names"]
     assert page == words.NAMES
     seed = load_seed()["site_profiles"]
-    assert {p["name"] for p in seed} | {f["name"] for p in seed for f in p["fabric_types"]} == set(words.NAMES)
+    # The seed's profiles, and the fabric types it shipped until Dec 23 (the sample's Body among them), which runs saved
+    # before then still name; the seed holds no fabric since (one set of cutting values).
+    assert {p["name"] for p in seed} | {"Body", "Main", "Lining", "Vinyl or upholstery"} == set(words.NAMES)
+    assert all("fabric_types" not in p for p in seed)
 
 
 def test_every_note_code_has_its_spanish():
@@ -150,13 +153,10 @@ def test_every_seeded_setting_has_its_spanish_label_and_note():
             label, note = words.SITE[key]
             assert label and words.say(entry["label"], "es") == label
             assert bool(note) == bool(entry["note"]), key
-        for fabric in profile["fabric_types"]:
-            for key, entry in fabric.items():
-                if key == "name":
-                    continue
-                label, note = words.FABRIC[key]
-                assert label and words.say(entry["label"], "es") == label
-                assert bool(note) == bool(entry.get("note")), key
+    for key, entry in OLD_FABRIC.items():  # a fabric type's settings in a run saved before Dec 23
+        label, note = words.FABRIC[key]
+        assert label and words.say(entry["label"], "es") == label
+        assert bool(note) == bool(entry.get("note")), key
 
 
 def test_the_page_shows_the_same_words_as_the_reports():
@@ -167,12 +167,9 @@ def test_the_page_shows_the_same_words_as_the_reports():
         assert en["site"][key]["label"] == entry["label"]
         assert en["site"][key].get("note", "") == entry["note"]
         assert (es["site"][key]["label"], es["site"][key].get("note", "")) == words.SITE[key]
-    for key, entry in profile["fabric_types"][0].items():
-        if key == "name":
-            continue
-        assert en["fabric"][key]["label"] == entry["label"]
-        assert en["fabric"][key].get("note", "") == entry.get("note", "")
-        assert (es["fabric"][key]["label"], es["fabric"][key].get("note", "")) == words.FABRIC[key]
+    # The page holds no fabric type's words since Dec 23 (one set of cutting values): a run saved before then names
+    # its fabric types' settings with the labels the backend gives it (words.FABRIC).
+    assert "fabric" not in en and "fabric" not in es
     slug = {u.replace("/", "_").replace(" ", "_"): u for u in words.UNITS}
     assert set(en["unit"]) == set(es["unit"]) == set(slug)
     for key, unit in slug.items():
@@ -184,7 +181,7 @@ def test_every_unit_that_is_a_word_has_its_spanish():
     symbols = {"h", "%", "yd", "in", "$/h", "$/yd", "min/yd", "min/in"}
     profile = load_seed()["site_profiles"][0]
     used = {e["unit"] for e in profile["settings"].values()}
-    used |= {e["unit"] for k, e in profile["fabric_types"][0].items() if k != "name"}
+    used |= {e["unit"] for e in OLD_FABRIC.values()}
     assert used - symbols <= set(words.UNITS)
 
 
@@ -249,7 +246,7 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
     settings = {r[0]: r for r in rows if len(r) >= 3}
     assert settings["Cuadrilla de apoyo"][1:3] == ["1", "personas"]
     assert settings["Manejo del plotter"][1:3] == ["3", "min/trazo impreso"]
-    assert settings["Cuerpo: Máximo de capas"][1] == "32"
+    assert settings["Máximo de capas"][1] == "32"
     flags = [r[1] for r in rows if r and r[0] == "Aviso"]
     assert flags and all("estimate" not in f for f in flags)
     english = {r[0] for r in rows if r}
@@ -257,19 +254,18 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
 
 
 def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_name(db):
-    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports."""
+    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports.
+    Since then a fabric on an order of one's own is a label as typed, so neither is renamed."""
     pid = db.query(Profile).first().id
-    view = service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]})
-    view["settings_used"] = view["settings_used"] + [dict(r, scope="fabric:Cuerpo", label="Cuerpo: " +
-                                                          r["label"].split(": ", 1)[1])
-                                                     for r in view["settings_used"] if r["scope"] == "fabric:Body"]
-    shown = words.localize(view, "es")
-    scopes = [r["scope"] for r in shown["settings_used"] if r["scope"].startswith("fabric:")]
-    assert "fabric:Body" in scopes and "fabric:Cuerpo" in scopes
-    assert "Body: Máximo de capas" in {r["label"] for r in shown["settings_used"]}
-    assert shown["output"]["bom"]["groups"][0]["group"].startswith("Body · ")
+    # Since Dec 23 a fabric is a name typed on the order: one line on Body and one on a typed "Cuerpo".
+    two = [dict(LINE), dict(LINE, fabric_type="Cuerpo")]
+    shown = words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": two}), "es")
+    groups = [g["group"] for g in shown["output"]["bom"]["groups"]]
+    assert groups == ["Body · Navy", "Cuerpo · Navy"]
+    assert [ln["fabric_type"] for ln in shown["output"]["lines"]] == ["Body", "Cuerpo"]
+    # On an order of one's own a typed Body is a label as typed too (the separate review, Dec 23).
     assert words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}),
-                          "es")["output"]["bom"]["groups"][0]["group"].startswith("Cuerpo · ")
+                          "es")["output"]["bom"]["groups"][0]["group"] == "Body · Navy"
 
 
 def test_the_sample_words_are_the_same_on_the_page_and_in_the_reports():

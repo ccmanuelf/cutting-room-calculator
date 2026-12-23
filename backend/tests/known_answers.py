@@ -2,14 +2,19 @@
 
 import copy
 
-from app.engine.settings import load_seed, values
+from app.engine.settings import cutting_values, load_seed, values
+
+
+# Fabric names the checks type on their lines. A fabric selects no value (Dec 23): the app gives every fabric an order
+# names the site's one set of cutting values, as here.
+FABRIC_NAMES = ("Body", "Main", "Lining")
 
 
 def site_and_fabrics(profile: str = "Site A", **overrides):
     seed = load_seed()
     prof = next(p for p in seed["site_profiles"] if p["name"] == profile)
     site = values(prof["settings"])
-    fabrics = {f["name"]: values({k: v for k, v in f.items() if k != "name"}) for f in prof["fabric_types"]}
+    fabrics = {name: cutting_values(site) for name in FABRIC_NAMES}
     site.update(overrides)
     return site, fabrics
 

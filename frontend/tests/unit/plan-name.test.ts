@@ -16,7 +16,7 @@ async function nameField(name: string, locale: 'en' | 'es' = 'en'): Promise<stri
   i18n.global.locale.value = locale
   session.value = { can_run: true, configurator: false } as never
   vi.spyOn(api, 'profiles').mockResolvedValue([{ id: 1, name: 'Site A' }] as never)
-  vi.spyOn(api, 'settings').mockResolvedValue({ settings: {}, fabric_types: [] } as never)
+  vi.spyOn(api, 'settings').mockResolvedValue({ settings: {} } as never)
   vi.spyOn(api, 'preview').mockReturnValue(new Promise(() => {}) as never)
   vi.spyOn(api, 'lastInputs').mockResolvedValue({} as never)
   vi.spyOn(api, 'sample').mockResolvedValue({ name: 'Sample order', lines: [], choices: {} } as never)

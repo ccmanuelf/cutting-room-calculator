@@ -5,7 +5,6 @@ import { IconClipboardList, IconCopy, IconMinus, IconPlus, IconTags, IconTicket,
 import { computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GuideHint from '@/components/calc/GuideHint.vue'
-import { shippedName } from '@/lib/names'
 import { DEFAULTS, fieldsFor } from '@/lib/order'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { unitWord } from '@/lib/settingWords'
@@ -17,7 +16,6 @@ import { shownUnit, units } from '@/lib/units'
 const props = defineProps<{
   lines: Line[]
   mode: Mode
-  fabrics: string[]
   problems: Record<number, Partial<Record<FieldKey, Problem>>>
   configurator: boolean
   /** Marker making is on: a line can be marked as a new marker to nest. */
@@ -70,7 +68,8 @@ function described(line: Line, key: FieldKey) {
   return ids.length ? ids.join(' ') : undefined
 }
 const lineBad = (line: Line) => fields.value.some(f => message(line, f.key))
-const title = (line: Line) => [line.values.item, line.values.size, line.values.color, shippedName(String(line.values.fabric_type ?? ''), props.fabrics)].filter(Boolean).join(' · ')
+// The fabric is a label as typed (Dec 23); the sample's words already read in the page's language (lib/sample.ts).
+const title = (line: Line) => [line.values.item, line.values.size, line.values.color, line.values.fabric_type.trim()].filter(Boolean).join(' · ')
 
 async function onEnter(event: KeyboardEvent, line: Line, key: FieldKey) {
   const last = fields.value.at(-1)!.key
@@ -84,9 +83,7 @@ async function onEnter(event: KeyboardEvent, line: Line, key: FieldKey) {
 
 const pasteFields = computed<PasteField[]>(() => fields.value.map(f => ({
   key: f.key,
-  kind: f.kind === 'choice' ? 'choice' : f.kind,
-  options: f.kind === 'choice' ? props.fabrics : undefined,
-  shown: f.kind === 'choice' ? (o: string) => shippedName(o, props.fabrics) : undefined,
+  kind: f.kind,
   decimals: f.kind === 'number' && !f.whole,
   names: [t(`cut.field.${f.key}`).toLowerCase(), ...(t(`cut.paste.${f.key}`).toLowerCase().split(';'))],
 })))
@@ -126,21 +123,7 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
             <label :for="fid(line, f.key)">
               {{ t(`cut.field.${f.key}`) }}<template v-if="f.unit"> <span class="u">{{ unitOf(f.unit) }}</span></template><i v-if="f.required" aria-hidden="true">*</i>
             </label>
-            <select
-              v-if="f.kind === 'choice'"
-              :id="fid(line, f.key)"
-              :value="line.values[f.key]"
-              :aria-required="f.required ? 'true' : undefined"
-              :aria-invalid="message(line, f.key) ? 'true' : 'false'"
-              :aria-describedby="described(line, f.key)"
-              @change="emit('edit', line.id, f.key, ($event.target as HTMLSelectElement).value)"
-              @paste="onPaste($event, line, f.key)"
-            >
-              <option value="">{{ t('cut.order.choose') }}</option>
-              <option v-for="o in fabrics" :key="o" :value="o">{{ shippedName(o, fabrics) }}</option>
-            </select>
             <input
-              v-else
               :id="fid(line, f.key)"
               :value="line.values[f.key]"
               :inputmode="f.kind === 'number' ? (f.whole ? 'numeric' : 'decimal') : undefined"

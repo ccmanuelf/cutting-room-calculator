@@ -382,7 +382,48 @@ test('the settings read in Spanish, with their notes and units', async ({ page }
   await expect(panel.getByText('min/bulto').first()).toBeVisible()
   await expect(panel.getByText('Support crew')).toHaveCount(0)
   await expect(panel.getByText('min/stack')).toHaveCount(0)
-  // The seed's names read in Spanish too; the store keeps them (Dec 23).
-  await expect(panel.getByTestId('fabric-Body').getByRole('heading', { name: 'Cuerpo' })).toBeVisible()
-  await expect(panel.getByRole('heading', { name: 'Body', exact: true })).toHaveCount(0)
+  // One set of cutting values, the same for every fabric, among the settings: no fabric list (Dec 23).
+  await expect(panel.getByText('Valores de corte', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Máximo de capas', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Tipos de tela')).toHaveCount(0)
+  await expect(panel.getByRole('checkbox', { name: 'Margen de empalme' })).not.toBeChecked()
+})
+
+test.describe('the settings at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  test('the one set of cutting values fits, its switch is a 44 px target and no text is under 14 px', async ({ page }) => {
+    for (const [lang, tab, group, splice] of [['en', 'Settings', 'Cutting values', 'Splice allowance'],
+      ['es', 'Configuración', 'Valores de corte', 'Margen de empalme']]) {
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await page.goto('/')
+      await page.getByRole('tab', { name: tab }).click()
+      const panel = page.getByRole('tabpanel')
+      await expect(panel.getByText(group, { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), lang).toBeLessThanOrEqual(0)
+      const card = panel.getByText(group, { exact: true }).locator('xpath=ancestor::*[@data-slot="card"][1]')
+      const small = await card.evaluate((root, name) => {
+        const out: string[] = []
+        const targets = [...root.querySelectorAll<HTMLElement>('input:not([type="checkbox"])'),
+          ...[...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(box => box.closest('label')!)]
+        for (const el of targets) {
+          const box = el.getBoundingClientRect()
+          if (box.height < 44)
+            out.push(`target "${el.getAttribute('aria-label') || el.textContent!.trim()}" is ${Math.round(box.height)} px tall`)
+        }
+        if (!targets.some(el => el.querySelector(`[aria-label="${name}"]`)))
+          out.push(`no switch for ${name}`)
+        // The table's own text; the shared sideways-scroll hint under any wide table is not part of this change.
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement!
+          if (node.textContent!.trim() && !el.closest('[data-testid="sideways-hint"]')
+            && Number.parseFloat(getComputedStyle(el).fontSize) < 14)
+            out.push(`text "${node.textContent!.trim().slice(0, 30)}" is ${getComputedStyle(el).fontSize}`)
+        }
+        return out
+      }, splice)
+      expect(small, lang).toEqual([])
+    }
+  })
 })

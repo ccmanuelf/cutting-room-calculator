@@ -194,3 +194,38 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent: the simple screen reads the marker as the planner's field holds it, and the check's
     planner side is the form the planner opens with; the last order is kept in this browser per person; the start
     shows the app's load message; each message is tied to its field and each field names its line. No figure changed.
+
+- **2026-12-23 — No fabric list: one set of cutting values, the fabric a typed name** (pull request 14)
+  - Produced: Settings carried a list of fabric types (Body, Main, Lining, Vinyl or upholstery), each with its own
+    maximum plies, roll length, width, end allowance, tolerance, relaxation and splice allowance, and the planner's
+    fabric was a pick from that list, which chose the values a line was cut with.
+  - Wrong: the calculators are open and generic, for any shop (apparel, upholstery, automotive seating); a built-in
+    list of fabrics breaks that, and a shop floor names its own fabrics.
+  - Caught by: the owner: "Fabric list? Are your serious?"
+  - Decision: the owner's "Yes, send the fix" to the plan, and "Keep them apart" on two typed names: one set of
+    cutting values among the site's settings, with the values they shipped with; the fabric a typed name that labels
+    and groups the lines; a store with fabric types folds once into Body's values, else the first's, and its runs keep
+    what they used. No figure changed for the shipped values (the figures check in the pull request).
+
+- **2026-12-23 — The quick screen asks the fabric's name, typed** (pull request 14)
+  - Produced: a quick screen whose fabric was the sample's, fixed, with no field for the order's own fabric.
+  - Wrong: the fabric is a name the floor reads from the order, so the screen gave no place for it; a perimeter per
+    piece is not known on the floor, and a list of fabrics breaks an open, generic calculator.
+  - Caught by: the owner: "Perimeter per piece? No way. Nobody at the shop floor level has this information. Fabric
+    type, yes but never as a list. Again, this is open and generic."
+  - Decision: the owner's inputs: pieces per color, marker length, pieces per marker, due date and the fabric's name,
+    typed. A plain Fabric field on the "What you're cutting" line, the sample's Body while untouched; the name goes on
+    every line, into the planner and the exports, and changes no figure.
+
+- **2026-12-23 — A typed fabric stays as typed; Run again keeps an older run's clash; the fold names the tolerance**
+  (pull request 14)
+  - Produced: the Spanish page and the Spanish exports read a typed "Lining" as "Forro" and a typed "Body" as
+    "Cuerpo"; Run again flattened an older run's one-run changes by fabric type into the one set, the last fabric
+    winning; the fold note left out the site's tolerance when the fabric type it came from had its own.
+  - Wrong: a fabric is a label as typed (settled 44, 57); two fabric types that disagree were to be refused (AC32),
+    and the page picked one in silence; a settings version changed a value its note did not name.
+  - Caught by: the reviewer agent (the separate review).
+  - Decision: settled by the agent: a fabric's name reads in the page's language only on the untouched sample and on
+    a run saved before Dec 23; Run again sends a clash as kept, so the backend refuses it with its own message until
+    the person sets that setting, and a change that agrees comes back on the one set with a note that it now covers
+    every line; the fold note names a change to the site's tolerance. No figure changed.

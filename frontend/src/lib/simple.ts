@@ -1,5 +1,6 @@
 // The simple first screen (the owner's approval, Dec 23: "Looks perfect!!!"): one floor question, what is being cut
-// (the marker's length and the garments one marker holds), the pieces for each color, and when the order is due.
+// (the marker's length, the garments one marker holds and the fabric's name as typed), the pieces for each color, and
+// when the order is due.
 // Everything else comes from the sample's marker line and the site's settings, the same ones the full planner uses.
 // The app lists no styles: it is generic, for whatever the person plans to cut (the owner, Dec 23). This module turns
 // the screen's few inputs into the plan screen's own fill, and the request into the one the plan screen sends for that
@@ -62,6 +63,14 @@ export function convertLength(text: string, from: System, to: System): string {
 
 export type MarkerKey = 'length' | 'perMarker'
 
+/** What is wrong with the fabric's name, if anything: the plan screen's own check for its fabric field (lib/order.ts
+ * checkLine), so a blank name, or one of spaces only, leaves the answer out with the planner's word. The name is a
+ * label on the order (the owner, Dec 23: "Fabric type, yes but never as a list"): it never changes a figure. */
+export function fabricProblem(fabric: string): Problem | undefined {
+  const line = blankLine({ fabric_type: fabric })
+  return checkLine(line, 'known', [line]).fabric_type
+}
+
 /** The marker as the planner's marker fields show it once "Open the full planner" fills them (lib/order.ts
  * fromSaved): a readable number is rounded to 6 decimals in the page's units, as the planner rounds a length it is
  * given (a typed 8.1234567 yd reads 8.123457 there); anything else stays as typed, for the checks to name. The simple
@@ -84,7 +93,7 @@ export function plannerMarker(marker: CutMarker, system: System): CutMarker {
 export function markerProblems(marker: CutMarker, system: System): Partial<Record<MarkerKey, Problem>> {
   const held = plannerMarker(marker, system)
   const line = blankLine({ marker_length_yd: held.length, pieces_per_marker: held.perMarker })
-  const bad = checkLine(line, 'known', [line], [])
+  const bad = checkLine(line, 'known', [line])
   const out: Partial<Record<MarkerKey, Problem>> = {}
   if (bad.marker_length_yd)
     out.length = bad.marker_length_yd
@@ -117,6 +126,8 @@ export interface SimpleOrder {
   base: BaseLine
   about: SampleAbout
   marker: CutMarker
+  /** The fabric's name as typed, on every color's line; while the order is the sample, the sample's own. */
+  fabric: string
   rows: SimpleRow[]
   /** When the order is due, in cutting shifts: 1 (today) to 5 (in 5 days), one cutting shift a day. */
   horizon: number
@@ -191,8 +202,8 @@ export function readOrder(rows: SimpleRow[]): Reading {
   return out
 }
 
-/** A row as an order line of the plan screen: the sample's marker line with this order's marker and item, the row's
- * color and its pieces. A row with nothing in it is a blank line there too, and a row that is not complete is a line
+/** A row as an order line of the plan screen: the sample's marker line with this order's marker, fabric and item, the
+ * row's color and its pieces. A row with nothing in it is a blank line there too, and a row that is not complete is a line
  * the planner also leaves out. */
 export function orderLine(order: SimpleOrder, row: SimpleRow, lang: string, system: System): Partial<OrderLine> {
   const q = rowCount(row)
@@ -200,9 +211,10 @@ export function orderLine(order: SimpleOrder, row: SimpleRow, lang: string, syst
   if (!color && 'blank' in q)
     return {}
   const b = order.base
+  const fabric = order.sample ? b.fabric_type : order.fabric.trim()
   return {
     item: order.sample ? b.item : ownItem(lang),
-    fabric_type: b.fabric_type,
+    ...(fabric ? { fabric_type: fabric } : {}),
     perimeter_in: b.perimeter_in,
     drill_holes: b.drill_holes,
     panels: b.panels,
@@ -226,10 +238,10 @@ export function simpleFill(order: SimpleOrder, profileId: number, lang: string, 
 
 /** The request for the simple answer: the plan screen's own request (lib/order.ts planBody) for the form "Open the full
  * planner" opens (formFromFill of the same fill, shown in the page's units), for the same complete lines. Null while
- * the marker has a problem or no row is complete. */
+ * the marker or the fabric's name has a problem or no row is complete. */
 export function simpleBody(order: SimpleOrder, profileId: number, lang: string, system: System): RunBody | null {
   const { counted } = readOrder(order.rows)
-  if (!counted.length || Object.keys(markerProblems(order.marker, system)).length)
+  if (!counted.length || Object.keys(markerProblems(order.marker, system)).length || (!order.sample && fabricProblem(order.fabric)))
     return null
   const form = formFromFill(simpleFill(order, profileId, lang, system), (v, u) => toShown(v, u, system) as number, lang)
   return planBody({ ...form, profileId, configurator: false }, counted.map(i => form.lines[i]!), (v, u) => fromShown(v, u, system) as number)
@@ -266,6 +278,8 @@ export function answerFigures(view: Result) {
 export interface KeptOrder {
   system: System
   marker: CutMarker
+  /** The fabric's name as typed. An order kept before the screen asked it carries none: it sent the sample's. */
+  fabric?: string
   rows: Omit<SimpleRow, 'id'>[]
   horizon: number
   sample: boolean
@@ -285,6 +299,7 @@ export function keptOrder(raw: unknown): KeptOrder | null {
   if ((o.system !== 'imperial' && o.system !== 'metric') || typeof o.sample !== 'boolean'
     || typeof o.horizon !== 'number' || !Number.isInteger(o.horizon) || o.horizon < 1 || o.horizon > 5
     || !marker || typeof marker !== 'object' || !text(marker.length) || !text(marker.perMarker)
+    || (o.fabric !== undefined && !text(o.fabric))
     || !Array.isArray(o.rows) || o.rows.length < 1 || o.rows.length > KEPT_ROWS)
     return null
   const rows: Omit<SimpleRow, 'id'>[] = []
@@ -298,5 +313,5 @@ export function keptOrder(raw: unknown): KeptOrder | null {
       return null
     rows.push({ color: row.color, total: row.total, split: row.split, sizes: { ...sizes } as Partial<Record<SizeKey, string>> })
   }
-  return { system: o.system, marker: { length: marker.length, perMarker: marker.perMarker }, rows, horizon: o.horizon, sample: o.sample }
+  return { system: o.system, marker: { length: marker.length, perMarker: marker.perMarker }, ...(o.fabric !== undefined ? { fabric: o.fabric as string } : {}), rows, horizon: o.horizon, sample: o.sample }
 }

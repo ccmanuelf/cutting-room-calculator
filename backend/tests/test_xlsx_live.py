@@ -85,8 +85,6 @@ def changed_view(db, case, change):
     kind, key, value = change
     if kind == "site":
         one_run.setdefault("site", {})[key] = value
-    elif kind == "fabric":
-        one_run.setdefault("fabric_types", {}).setdefault("Body", {})[key] = value
     else:
         lines[0][key] = value
     CASES["_changed"] = (lines, choices, one_run)
@@ -109,7 +107,7 @@ CHANGES = [
     ("the worked example", ("site", "spread_fixed_min", 0.5), "a", 0.5),
     ("the worked example", ("line", "quantity", 5000), "quantity_1", 5000),
     ("the worked example", ("line", "perimeter_in", 80), "perimeter_1", 80),
-    ("two markers, two colors", ("fabric", "roll_length_yd", 100), "roll_len_body", 100),
+    ("two markers, two colors", ("site", "roll_length_yd", 100), "roll_len", 100),
     ("two markers, two colors", ("line", "marker_length_yd", 5.5), "marker_len_m1", 5.5),
     ("a mixed marker", ("site", "cut_min_per_in", 0.05), "cut_min", 0.05),
     ("past the horizon", ("site", "shift_hours", 9), "shift", 9),

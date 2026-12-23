@@ -116,6 +116,8 @@ W = {
         "on": "on", "off": "off", "yes": "yes", "no": "no",
         "c_max_plies": "{fabric}: maximum plies", "c_end": "{fabric}: end allowance", "c_roll": "{fabric}: roll length",
         "c_splice": "{fabric}: splice allowance", "c_relax": "{fabric}: relaxation", "c_floor": "Preferred lowest ply height",
+        "c1_max_plies": "Maximum plies", "c1_end": "End allowance", "c1_roll": "Roll length",
+        "c1_splice": "Splice allowance", "c1_relax": "Relaxation",
         "c_table": "Table length", "c_rates": "Rates", "c_paper": "Marker paper and printing",
         "estimate": "estimate", "one_run": "this run only", "sample": "published sample", "default": "default",
         # tables
@@ -220,6 +222,8 @@ W = {
         "c_max_plies": "{fabric}: capas máximas", "c_end": "{fabric}: margen por extremo",
         "c_roll": "{fabric}: largo del rollo", "c_splice": "{fabric}: margen de empalme",
         "c_relax": "{fabric}: reposo", "c_floor": "Altura mínima preferida", "c_table": "Largo de la mesa",
+        "c1_max_plies": "Capas máximas", "c1_end": "Margen por extremo", "c1_roll": "Largo del rollo",
+        "c1_splice": "Margen de empalme", "c1_relax": "Reposo",
         "c_rates": "Tarifas", "c_paper": "Papel e impresión de trazos",
         "estimate": "estimado", "one_run": "solo esta corrida", "sample": "ejemplo publicado", "default": "por defecto",
         "t_lines": "Líneas de la orden", "t_markers": "Lista de trazos", "t_spreads": "Tendidos",
@@ -680,6 +684,14 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
             return (label or name, "—", [], False)
         return (label or row["label"], _setting_value(refs, row, w, metric), _tags(row, w), bool(row.get("estimate")))
 
+    # A run saved before Dec 23 names each fabric type's own cutting values; since then the site has one set of them.
+    by_fabric = any(scope.startswith("fabric:") for scope, _ in st)
+
+    def cutting(name: str, key: str) -> list[tuple]:
+        if by_fabric:
+            return [setting(f"fabric:{f}", name, w[key].format(fabric=f)) for f in fabrics]
+        return [setting("site", name, w["c1_" + key[2:]])]
+
     def plural(n: X) -> Pick:
         return Pick(n, "", "s")
 
@@ -733,10 +745,10 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         hour_conditions.append(setting("site", name))
     if choices.get("ticketing") == "piece":  # stack time then counts a ticket per piece too
         hour_conditions.append(setting("site", "ticket_per_piece_min"))
-    for f in fabrics:
-        relax = st.get((f"fabric:{f}", "relaxation_h"))
-        if relax and relax["value"]:
-            hour_conditions.append(setting(f"fabric:{f}", "relaxation_h", w["c_relax"].format(fabric=f)))
+    relax = [f"fabric:{f}" for f in fabrics] if by_fabric else ["site"]
+    for scope, cond in zip(relax, cutting("relaxation_h", "c_relax"), strict=True):
+        if (st.get((scope, "relaxation_h")) or {}).get("value"):
+            hour_conditions.append(cond)
     crew_shown, support_shown = crew_parts(refs, c)
     hour_parts = [(w["crew_h"], c["crew_hours"], c["shifts_crew"], crew_shown.value)]
     if c["support_crew"]:
@@ -804,10 +816,9 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
                       (w["c_over"], w["yes"] if choices.get("overproduction_allowed") else w["no"], [], False),
                       setting("site", "table_length_yd", w["c_table"]),
                       setting("site", "ply_floor", w["c_floor"])]
-    for f in fabrics:
-        lay_conditions += [setting(f"fabric:{f}", "max_plies", w["c_max_plies"].format(fabric=f)),
-                           setting(f"fabric:{f}", "end_allowance_in", w["c_end"].format(fabric=f)),
-                           setting(f"fabric:{f}", "splice_allowance", w["c_splice"].format(fabric=f))]
+    for parts in zip(cutting("max_plies", "c_max_plies"), cutting("end_allowance_in", "c_end"),
+                     cutting("splice_allowance", "c_splice"), strict=True):
+        lay_conditions += list(parts)
     spreads = refs.code(out["counts"]["spreads"], refs.first("spreads_all") or refs.spreads(out["markers"][0]["number"])
                         if n_markers == 1 or refs.has("spreads_all") else None)
     pieces = refs.code(out["order"]["pieces_cut"], refs.first("pieces_all") or (
@@ -834,10 +845,9 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
     # 3. Fabric and rolls
     groups = bom["groups"]
     mat_conditions = [order_cond]
-    for f in fabrics:
-        mat_conditions += [setting(f"fabric:{f}", "roll_length_yd", w["c_roll"].format(fabric=f)),
-                           setting(f"fabric:{f}", "end_allowance_in", w["c_end"].format(fabric=f)),
-                           setting(f"fabric:{f}", "splice_allowance", w["c_splice"].format(fabric=f))]
+    for parts in zip(cutting("roll_length_yd", "c_roll"), cutting("end_allowance_in", "c_end"),
+                     cutting("splice_allowance", "c_splice"), strict=True):
+        mat_conditions += list(parts)
     bom_rows = {r[0]: r for r in tables(view, lang, units, True, refs)[w["t_bom"]][1:]}
     if len(groups) == 1:
         one = bom_rows[groups[0]["group"]][1]

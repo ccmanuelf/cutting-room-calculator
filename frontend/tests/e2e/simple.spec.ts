@@ -61,6 +61,7 @@ test('a new visitor meets the simple screen first, with the sample order and its
   await expect(simple(page).getByRole('group', { name: 'What you\'re cutting' })).toBeVisible()
   await expect(simple(page).getByLabel('Marker length (yd)')).toHaveValue('8.749')
   await expect(simple(page).getByLabel('Garments per marker')).toHaveValue('8')
+  await expect(simple(page).getByLabel('Fabric', { exact: true })).toHaveValue('Body')
   await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
   await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 of an 8-hour shift')
   await expect(simple(page).getByTestId('simple-spreads-value')).toHaveText('5 × 35')
@@ -134,6 +135,7 @@ for (const lang of ['en', 'es'] as const) {
     await simple(page).getByTestId('start-own').click()
     await simple(page).getByTestId('marker-length').fill(input(words.markerLength).replace(/ yd$/, ''))
     await simple(page).getByTestId('per-marker').fill(input(words.perMarker))
+    await simple(page).getByLabel(words.fabricName, { exact: true }).fill(input(words.fabricName))
     const row = simple(page).getByTestId('srow-1')
     await row.getByLabel(words.color).fill(input(words.color))
     await row.getByLabel(words.pieces).fill(input(words.pieces))
@@ -159,6 +161,7 @@ test('the simple screen reads in Spanish', async ({ page }) => {
   await expect(simple(page).getByRole('group', { name: 'Lo que va a cortar' })).toBeVisible()
   await expect(simple(page).getByLabel('Largo del trazo (yd)')).toHaveValue('8.749')
   await expect(simple(page).getByLabel('Prendas por trazo')).toHaveValue('8')
+  await expect(simple(page).getByLabel('Tela', { exact: true })).toHaveValue('Cuerpo')
   await expect(simple(page).getByTestId('srow-1').getByLabel('Color')).toHaveValue('Jaspeado')
   await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 de un turno de 8 horas')
   await expect(simple(page).getByTestId('simple-verdict')).toHaveText('Cabe antes de la entrega (hoy).')
@@ -226,6 +229,50 @@ test('a marker the planner would turn down leaves the answer out with its plain 
   await expect(simple(page).getByTestId('marker-length-msg')).toHaveText('Needed')
   await simple(page).getByTestId('marker-length').fill('8.749')
   await expect(simple(page).getByTestId('answer-value')).toBeVisible()
+  // A blank fabric name: the planner's own check and word
+  const fabric = simple(page).getByTestId('fabric-name')
+  await fabric.fill('   ')
+  await expect(simple(page).getByTestId('fabric-name-msg')).toHaveText('Needed')
+  await expect(fabric).toHaveAttribute('aria-invalid', 'true')
+  await expect(fabric).toHaveAccessibleDescription('Needed')
+  await expect(simple(page).getByTestId('answer-empty')).toBeVisible()
+  await fabric.fill('Denim')
+  await expect(simple(page).getByTestId('fabric-name-msg')).toHaveCount(0)
+  await expect(simple(page).getByTestId('answer-value')).toBeVisible()
+})
+
+test('the typed fabric name goes to the full planner and changes no figure', async ({ page }) => {
+  await firstVisit(page)
+  // Editing the name makes the order one's own; Bring the sample back restores it
+  await simple(page).getByTestId('fabric-name').fill('Mezclilla ñ')
+  await expect(simple(page).getByTestId('sample-back')).toBeVisible()
+  await simple(page).getByTestId('sample-back').click()
+  await expect(simple(page).getByTestId('fabric-name')).toHaveValue('Body')
+  await expect(simple(page).getByTestId('sample-note')).toBeVisible()
+
+  // The same order with the sample's word and with a typed name: the same hours, in the quick answer and the planner
+  const byName: Record<string, Awaited<ReturnType<typeof samePlannerAnswer>>> = {}
+  for (const name of ['Body', '  Felpa perchada  ', 'Mezclilla ñ']) {
+    await page.getByRole('tab', { name: 'Quick answer' }).click()
+    await startOwn(page)
+    await simple(page).getByTestId('fabric-name').fill(name)
+    await typeRow(page, 1, 'Navy', '600')
+    await simple(page).getByTestId('add-color').click()
+    await typeRow(page, 2, 'Red', '450')
+    await simple(page).getByTestId('due-2').click()
+    byName[name] = await samePlannerAnswer(page)
+    // Every color line of the order opened in the planner carries the name, as its fabric field sends it
+    const planner = page.getByRole('tabpanel')
+    for (const n of [1, 2])
+      await expect(planner.getByTestId(`line-${n}`).getByLabel('Fabric type')).toHaveValue(name.trim())
+  }
+  expect(byName['  Felpa perchada  ']).toEqual(byName.Body)
+  expect(byName['Mezclilla ñ']).toEqual(byName.Body)
+
+  // A returning visit keeps the name as typed
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await page.reload()
+  await expect(simple(page).getByTestId('fabric-name')).toHaveValue('Mezclilla ñ')
 })
 
 test('a returning visit shows the last order, in the units now chosen; a first visit opens on the sample', async ({ page }) => {

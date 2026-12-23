@@ -16,7 +16,7 @@ import io
 import pytest
 from openpyxl import load_workbook
 
-from app.engine.settings import load_seed
+from app.engine.settings import CUTTING_KEYS, OLD_FABRIC, load_seed
 from app.store import LastInputs, Profile, Result, SettingsVersion, make_sessionmaker
 
 from .http_client import call, ok
@@ -33,11 +33,12 @@ def dec16_settings() -> dict:
     del settings["support_crew"], settings["ply_floor"]
     settings["crew"].update(label="Crew", note="")
     settings["plotters"]["note"] = "Two plotters keep six 30 yd tables supplied."
+    for key in CUTTING_KEYS:  # each fabric type held these until Dec 23
+        del settings[key]
     fabrics = []
     for fabric, plies in (("Body", 20), ("Main", 22), ("Lining", 25)):
-        f = copy.deepcopy(seed["fabric_types"][0])
+        f = {"name": fabric, **copy.deepcopy(OLD_FABRIC)}
         del f["splice_allowance"]
-        f["name"] = fabric
         f["max_plies"].update(value=plies, note="")
         fabrics.append(f)
     return {"settings": settings, "fabric_types": fabrics}
@@ -49,10 +50,12 @@ def worded_like_dec16() -> dict:
     seed = load_seed()["site_profiles"][0]
     data["settings"]["ply_floor"] = copy.deepcopy(seed["settings"]["ply_floor"])
     data["settings"]["support_crew"] = copy.deepcopy(seed["settings"]["support_crew"])
-    for f, today in zip(data["fabric_types"], seed["fabric_types"], strict=False):
-        f["max_plies"]["value"] = today["max_plies"]["value"]
-        f["splice_allowance"] = copy.deepcopy(today["splice_allowance"])
-    data["fabric_types"].append(copy.deepcopy(seed["fabric_types"][3]))
+    for f in data["fabric_types"]:  # the values the seed shipped on Dec 22
+        f["max_plies"]["value"] = OLD_FABRIC["max_plies"]["value"]
+        f["splice_allowance"] = copy.deepcopy(OLD_FABRIC["splice_allowance"])
+    vinyl = {"name": "Vinyl or upholstery", **copy.deepcopy(OLD_FABRIC)}
+    vinyl["max_plies"]["value"] = 8
+    data["fabric_types"].append(vinyl)
     return data
 
 
@@ -113,12 +116,12 @@ def test_older_settings_read_in_todays_shape_without_a_changed_value(server, old
     assert (s["crew"]["label"], s["crew"]["note"]) == ("Cutting crew", "Spreads, loads rolls and cuts.")
     assert s["plotters"]["note"] == load_seed()["site_profiles"][0]["settings"]["plotters"]["note"]
     assert s["crew"]["value"] == 2
-    fabrics = {f["name"]: f for f in view["fabric_types"]}
-    assert list(fabrics) == ["Body", "Main", "Lining"]  # none added, none removed
-    assert [fabrics[n]["max_plies"]["value"] for n in fabrics] == [20, 22, 25]  # the stored values
-    for f in fabrics.values():
-        assert f["splice_allowance"]["value"] is False  # missing, so off: what the engine read
-        assert f["max_plies"]["note"].startswith("The fabric's cap on plies")
+    # Dec 23: the fabric types folded into one set of cutting values, Body's, as a new version (store.fold_version).
+    assert "fabric_types" not in view and view["version"] == 3 and view["created_by"] == "app:fold"
+    assert s["max_plies"]["value"] == 20  # Body's stored value
+    assert s["splice_allowance"]["value"] is False  # missing, so off: what the engine read
+    assert s["max_plies"]["note"].startswith("The cap on plies per spread, for every fabric")
+    assert ok(server, "GET", f"/api/profiles/{old['profile']}/settings")["version"] == 3  # folded once
 
 
 def test_rewording_alone_lists_no_setting_that_differs(server, old):
@@ -128,9 +131,12 @@ def test_rewording_alone_lists_no_setting_that_differs(server, old):
 
 def test_an_older_version_note_reads_in_todays_words_in_both_languages(server, old):
     assert [v["note"] for v in ok(server, "GET", f"/api/profiles/{old['profile']}/versions")] == \
-        ["Cutting crew; Plotters", "Loaded from the seed file"]
+        ["One set of cutting values, from fabric type Body; Main differed: Maximum plies 22, now 20; Lining differed: "
+         "Maximum plies 25, now 20", "Cutting crew; Plotters", "Loaded from the seed file"]
     status, _, data = call(server, "GET", f"/api/profiles/{old['profile']}/versions", language="es")
-    assert [v["note"] for v in data] == ["Cuadrilla de corte; Plotters", "Cargado del archivo inicial"]
+    assert [v["note"] for v in data] == ["Un solo juego de valores de corte, del tipo de tela Cuerpo; Principal era "
+                                         "distinto: Máximo de capas 22, ahora 20; Forro era distinto: Máximo de capas "
+                                         "25, ahora 20", "Cuadrilla de corte; Plotters", "Cargado del archivo inicial"]
 
 
 def test_a_note_longer_than_its_column_reads_whole_in_spanish(server):
@@ -188,6 +194,19 @@ def test_an_older_result_exports_in_spanish_with_todays_words(server, old):
     assert 'filename="Untitled-order-' in call(server, "GET", f"/api/runs/{run_id}/export/json?lang=es")[1][
         "content-disposition"]
     assert handoff["flags"][0] == "Ticketing per piece is an estimate until timed (0.014 min/piece)"
+
+
+def test_an_older_result_names_its_fabric_types_as_before(server, old):
+    """A run saved before Dec 23 cut on the site's fabric types, so their shipped names read in Spanish as they did
+    (words.fabric_names); a fabric on an order since then is a label as typed (the separate review, Dec 23)."""
+    run_id = old["runs"]["dec19"]
+    view = ok(server, "GET", f"/api/runs/{run_id}?lang=es")
+    assert [g["group"] for g in view["output"]["bom"]["groups"]] == ["Cuerpo · Navy"]
+    assert [ln["fabric_type"] for ln in view["output"]["lines"]] == ["Cuerpo"]
+    csv_text = call(server, "GET", f"/api/runs/{run_id}/export/csv?lang=es")[2].decode("utf-8-sig")
+    assert "Cuerpo · Navy" in csv_text and "Body" not in csv_text
+    english = ok(server, "GET", f"/api/runs/{run_id}?lang=en")
+    assert [g["group"] for g in english["output"]["bom"]["groups"]] == ["Body · Navy"]
 
 
 def test_older_last_inputs_run_again(server, old):

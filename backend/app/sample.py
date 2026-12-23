@@ -17,9 +17,9 @@ SAMPLE_LINES = [{
 SAMPLE_MAX_PLIES = 40
 SAMPLE_CHOICES = {"ticketing": "stack", "optimize": "fewest_spreads", "overproduction_allowed": False,
                   "horizon_shifts": 1, "keep_styles_together": True}
-# The sample's item and color in Spanish, for display only (words.localize, and the page's own cut.sample words): the
+# The sample's item, color and fabric label in Spanish, for display only (words.localize, and the page's own cut.sample words): the
 # request and the store keep the English above, so a saved sample reads the same in either language (Dec 23).
-SAMPLE_WORDS = {"es": {"item": "Sudadera", "color": "Jaspeado", "name": "Orden de muestra",
+SAMPLE_WORDS = {"es": {"item": "Sudadera", "color": "Jaspeado", "fabric_type": "Cuerpo", "name": "Orden de muestra",
                        "product": "Sudadera de cuello redondo, estilo S-100",
                        "description": "Producto inventado para la orden de muestra publicada"}}
 SAMPLE_ABOUT = {"name": "Sample order", "product": "Crew-neck sweatshirt, style S-100",
@@ -44,17 +44,14 @@ def _same(given: dict, sample: dict) -> bool:
                                                                        "new_marker"))
 
 
-def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
-    """The sample's published 40 plies, for this run only, and only while the order is still the sample."""
+def apply_sample(settings: dict, lines: list[dict]) -> list[dict]:
+    """The sample's published 40 plies, for this run only, and only while the order is still the sample. Its fabric,
+    "Body", is the sample's label: it selects nothing, so the 40 plies go on the site's one set of cutting values."""
     if len(lines) != len(SAMPLE_LINES) or not all(_same(a, b) for a, b in zip(lines, SAMPLE_LINES, strict=True)):
         raise HTTPException(422, "The order is no longer the sample: send it without the sample choice")
-    fabric = fabrics_by_name.get(SAMPLE_LINES[0]["fabric_type"])
-    if fabric is None:  # said plainly; this function adds no fabric type to the person's list
-        raise HTTPException(422, f"The sample order uses the fabric type {SAMPLE_LINES[0]['fabric_type']}, which this "
-                                 "site profile does not have")
-    entry = fabric["max_plies"]
-    change = {"scope": "sample", "fabric": fabric["name"], "name": "max_plies", "label": f"{fabric['name']}: {entry['label']}",
-              "unit": entry["unit"], "from": entry["value"], "to": SAMPLE_MAX_PLIES, "cost": False}
+    entry = settings["max_plies"]
+    change = {"scope": "sample", "name": "max_plies", "label": entry["label"], "unit": entry["unit"],
+              "from": entry["value"], "to": SAMPLE_MAX_PLIES, "cost": False}
     entry["value"] = SAMPLE_MAX_PLIES
     entry["source"] = "sample"
     return [change]

@@ -13,7 +13,8 @@ from pathlib import Path
 from sqlalchemy import JSON, ForeignKey, Integer, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
-from .engine.settings import load_seed
+from . import words
+from .engine.settings import fold_fabric_types, load_seed
 
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "calculator.sqlite"
 
@@ -56,7 +57,8 @@ class Profile(Base):
 
 
 class SettingsVersion(Base):
-    """A full copy of one profile's settings and fabric types. Every saved change adds one; none is edited."""
+    """A full copy of one profile's settings (and, in a version saved before Dec 23, its fabric types). Every saved
+    change adds one; none is edited."""
 
     __tablename__ = "settings_versions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -98,6 +100,7 @@ def make_sessionmaker(db_path: Path | None = None) -> sessionmaker[Session]:
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as db:
         seed_if_empty(db)
+        fold_old_fabric_types(db)
     return factory
 
 
@@ -111,9 +114,39 @@ def seed_if_empty(db: Session) -> None:
         db.add(row)
         db.flush()
         db.add(SettingsVersion(profile_id=row.id, number=1, created_by="seed", note="Loaded from the seed file",
-                               data={"settings": prof["settings"], "fabric_types": prof["fabric_types"],
-                                     "note_codes": [{"code": "seed"}]}))
+                               data={"settings": prof["settings"], "note_codes": [{"code": "seed"}]}))
     db.add(Config(key="mode", value="solo"))
+    db.commit()
+
+
+def fold_codes(report: dict) -> list[dict]:
+    """A fold's report as the new version's note codes (words.note_text writes them in the reader's language)."""
+    return [{"code": "folded", "fabric": report["from"]} if report["from"] else {"code": "folded_empty"},
+            *([{"code": "fold_site", "fabric": report["from"], **report["site"]}] if report.get("site") else []),
+            *({"code": "fold_differed", **d} for d in report["differed"])]
+
+
+def fold_version(db: Session, profile_id: int, version: SettingsVersion) -> SettingsVersion:
+    """A version that still holds a list of fabric types, folded into one set of cutting values
+    (engine.settings.fold_fabric_types) as the profile's next version, its note naming the fabric type the set came
+    from, a change its own tolerance made to the site's, and every value of another that differed. The caller commits. The version folded, and the saved runs that
+    point at it, stay as they were saved."""
+    data, report = fold_fabric_types(version.data)
+    data["note_codes"] = fold_codes(report)
+    folded = SettingsVersion(profile_id=profile_id, number=version.number + 1, data=data, created_by="app:fold",
+                             note=words.version_note(data["note_codes"], "", "en")[:255])
+    db.add(folded)
+    db.flush()
+    return folded
+
+
+def fold_old_fabric_types(db: Session) -> None:
+    """Once, at start: every profile whose current settings still hold a list of fabric types (a store written before
+    Dec 23) gets its one set of cutting values as a new version (fold_version)."""
+    for prof in db.scalars(select(Profile)).all():
+        version = current_version(db, prof.id)
+        if version is not None and "fabric_types" in (version.data or {}):
+            fold_version(db, prof.id, version)
     db.commit()
 
 

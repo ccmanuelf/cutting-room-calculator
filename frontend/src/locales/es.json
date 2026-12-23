@@ -83,13 +83,9 @@
     "groups": {
       "capacity": "Capacidad",
       "time": "Tiempos",
+      "cutting": "Valores de corte",
       "cost": "Tarifas y costos"
     },
-    "fabricTypes": "Tipos de tela",
-    "removeFabric": "Quitar",
-    "newFabric": "Nuevo tipo de tela",
-    "addFabric": "Agregar tipo de tela",
-    "fabricAdded": "{name} se agrega al guardar. Empieza con los valores del primer tipo de tela.",
     "save": "Guardar como versión nueva",
     "saved": "Guardado como versión {version}",
     "newProfile": "Nuevo perfil del sitio",
@@ -178,7 +174,6 @@
       "whole": "Use un número entero",
       "aboveZero": "Debe ser mayor que 0",
       "atLeastOne": "Al menos 1",
-      "notInList": "Elija uno de la lista",
       "pasted": "Revise este valor"
     },
     "answer": {
@@ -378,7 +373,6 @@
       "modeLabel": "Trazos",
       "known": "Tengo los trazos",
       "estimate": "Estimar trazos",
-      "choose": "Elija",
       "default": "predeterminado {v}",
       "markerHint": "El mismo nombre en varias líneas = un trazo mixto",
       "newMarker": "Trazo nuevo por acomodar",
@@ -417,7 +411,7 @@
         "item": "Escriba el artículo. Las líneas de un mismo artículo se mantienen juntas cuando se puede.",
         "size": "Agregue la talla si el artículo tiene tallas; si no, déjela vacía.",
         "color": "Escriba el color de la tela. Un tendido nunca mezcla colores.",
-        "fabric_type": "Elija el tipo de tela. Sus capas máximas y el largo del rollo vienen de la configuración.",
+        "fabric_type": "Escriba el nombre de la tela. Nombra la línea, y dos nombres nunca comparten un tendido.",
         "quantity": "Escriba cuántas piezas necesita esta línea.",
         "pieces_per_marker": "Escriba cuántas piezas de esta línea caben en un trazo.",
         "marker_length_yd": "Escriba el largo del trazo. Otra línea que comparta el trazo puede darlo.",
@@ -435,6 +429,7 @@
       "description": "Producto inventado para la orden de muestra publicada",
       "item": "Sudadera",
       "color": "Jaspeado",
+      "fabric_type": "Cuerpo",
       "loaded": "Orden de muestra cargada",
       "undo": "Recuperar mi orden",
       "source": "Basada en un caso de estudio publicado en una revista textil europea y comparada con otros ejemplos publicados."
@@ -445,7 +440,8 @@
       "pick": "Elija un valor",
       "add": "Agregar",
       "remove": "Quitar {name}",
-      "used": "Cambiado para este cálculo: {list}"
+      "used": "Cambiado para este cálculo: {list}",
+      "covered": "Guardado solo para el tipo de tela {fabrics}, y ahora en todas las líneas, porque la planta tiene un solo juego de valores de corte: {settings}"
     },
     "guideIn": {
       "try": "Probarlo",
@@ -454,7 +450,6 @@
       "maxPlies": "Capas máximas para esta corrida",
       "everyday": "Este ejemplo usa sus propias capas máximas, que solo un Usuario avanzado o un Administrador puede fijar para un cálculo. Su resultado sigue el valor del sitio.",
       "differs": "Su configuración difiere de la que usó el ejemplo de la guía, así que sus números pueden no coincidir con los de la guía.",
-      "noFabric": "El ejemplo de la guía usa el tipo de tela {fabric}, que este perfil del sitio no tiene, así que no puede correr aquí tal como está escrito.",
       "ownPlies": "Las capas máximas propias del ejemplo no se fijan en esta corrida (solo un Usuario avanzado o un Administrador puede), así que sus números pueden no coincidir con los de la guía."
     },
     "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} pieza. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual. | Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual.",
@@ -518,7 +513,6 @@
       }
     },
     "paste": {
-      "notInList": "Lo pegado, \"{raw}\", no está en la lista",
       "notNumber": "Lo pegado, \"{raw}\", no es un número",
       "ambiguous": "Lo pegado, \"{raw}\", puede ser miles o un decimal; escríbalo con punto"
     }
@@ -528,7 +522,9 @@
     "solo": "en esta computadora",
     "seed": "como configuración inicial",
     "soloName": "Esta computadora",
-    "seedName": "Configuración inicial"
+    "seedName": "Configuración inicial",
+    "app": "por la aplicación, una vez",
+    "appName": "La aplicación"
   },
   "words": {
     "site": {
@@ -589,7 +585,7 @@
       },
       "roll_loading_min": {
         "label": "Carga de rollos",
-        "note": "Los rollos se cuentan por grupo de tipo de tela y color."
+        "note": "Los rollos se cuentan por grupo de tela y color."
       },
       "cut_min_per_in": {
         "label": "Corte, por pulgada de perímetro",
@@ -611,9 +607,31 @@
       "racking_min": {
         "label": "Acomodo en racks"
       },
+      "max_plies": {
+        "label": "Máximo de capas",
+        "note": "El tope de capas por tendido, para toda tela; de 1 hasta 100 o más con tela delgada o una cortadora de cuchilla alta."
+      },
+      "roll_length_yd": {
+        "label": "Largo del rollo"
+      },
+      "width_in": {
+        "label": "Ancho útil"
+      },
+      "end_allowance_in": {
+        "label": "Margen en cada extremo de la capa",
+        "note": "1 in en cada extremo, así que 2 in por capa."
+      },
+      "relaxation_h": {
+        "label": "Tiempo de reposo",
+        "note": "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de mesa."
+      },
+      "splice_allowance": {
+        "label": "Margen de empalme",
+        "note": "Encendido suma los juegos de un trazo en cada unión de rollos, con trazos conocidos; apagado de inicio."
+      },
       "overproduction_pct": {
         "label": "Tolerancia de sobreproducción",
-        "note": "Valor de la planta; un tipo de tela o un artículo puede llevar el suyo."
+        "note": "Valor de la planta; un artículo puede llevar el suyo."
       },
       "ply_floor": {
         "label": "Altura de capas mínima preferida",
@@ -638,34 +656,6 @@
       "marker_cost_per_yd": {
         "label": "Papel e impresión de trazos",
         "note": "Valor público de ejemplo, igual en todo; ponga el costo de su planta."
-      }
-    },
-    "fabric": {
-      "max_plies": {
-        "label": "Máximo de capas",
-        "note": "El tope de capas por tendido de la tela; de 1 hasta 100 o más con tela delgada o una cortadora de cuchilla alta."
-      },
-      "roll_length_yd": {
-        "label": "Largo del rollo"
-      },
-      "width_in": {
-        "label": "Ancho útil"
-      },
-      "end_allowance_in": {
-        "label": "Margen en cada extremo de la capa",
-        "note": "1 in en cada extremo, así que 2 in por capa."
-      },
-      "overproduction_pct": {
-        "label": "Tolerancia de sobreproducción",
-        "note": "En blanco usa el de la planta."
-      },
-      "relaxation_h": {
-        "label": "Tiempo de reposo",
-        "note": "0 lo apaga. La tela reposa tendida en la mesa, así que sus horas cuentan contra las horas de mesa."
-      },
-      "splice_allowance": {
-        "label": "Margen de empalme",
-        "note": "Encendido suma los juegos de un trazo en cada unión de rollos, con trazos conocidos; apagado de inicio."
       }
     },
     "unit": {
@@ -699,6 +689,7 @@
     "cutHead": "Lo que va a cortar",
     "markerLength": "Largo del trazo",
     "perMarker": "Prendas por trazo",
+    "fabricName": "Tela",
     "item": "Prenda",
     "piecesHead": "Piezas por color",
     "piecesHelp": "Una línea por cada color de tela. Escriba el total, o divídalo por talla.",
