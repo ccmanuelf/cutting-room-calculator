@@ -63,7 +63,8 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
   await expect(page.getByTestId('one-run-changes')).toContainText('40')
   await page.getByTestId('rerun').click()
   // The Dec 17 review: Run again dropped the one-run change; with it kept, the answer is the same
-  await expect(page.locator('#one-Body-max_plies')).toHaveValue('40')
+  // The one-run change is on the one set of cutting values since Dec 23, so its field names no fabric.
+  await expect(page.locator('#one-max_plies')).toHaveValue('40')
   await expect(page.getByTestId('answer-value')).toHaveText('4.5')
 })
 
