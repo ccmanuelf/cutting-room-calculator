@@ -445,4 +445,9 @@ task-list form GitHub draws as a box (`-`, `*`, `+` or numbered, indented or quo
 
 One entry per guardian: what goes wrong, why, the correct pattern, and the guardian's name.
 
-None yet.
+- **A shown number rounded with Python's `round()` or a format precision** (`f"{x:.2f}"`, `f"{x:g}"`,
+  `format(x, ".1f")`, `"%.2f" % x`). Why: both round the float's binary value half to even, so 22.985 (held as
+  22.98499999...) reads 22.98 in a report beside 22.99 on the page and in the workbook. Correct: round every shown
+  number through `backend/app/engine/rounding.py` (`half_up`, `places`, `significant`, `plain`); a format spec on the
+  result of `half_up` or `significant` is fine, since that number is already rounded. Guardian:
+  `backend/tests/guardians/test_shown_numbers_round_half_up.py` (fixture `backend/tests/fixtures/display_rounding.py`).
