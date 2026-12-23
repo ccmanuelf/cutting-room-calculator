@@ -9,7 +9,7 @@ async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
   // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
-  await page.getByRole('tab', { name: 'Plan an order' }).click()
+  await page.getByRole('tab', { name: /^(Plan an order|Planear un pedido)$/ }).click()
   await expect(page.getByTestId('order')).toBeVisible()
   await expect(page.getByTestId('answer-value')).toBeVisible()
 }

@@ -321,7 +321,7 @@ function toAnswer() {
 <template>
   <div class="crc simple" data-testid="simple">
     <p v-if="!canRun" class="wrap reader" data-testid="reader-note">{{ t('cut.readerNote') }}</p>
-    <div v-else class="wrap sw">
+    <div v-else class="wrap qwrap">
       <h2 id="simple-ask" class="ask">{{ t('simple.ask') }}</h2>
       <p class="styleline">
         <IconShirt class="ic" aria-hidden="true" />
@@ -332,18 +332,18 @@ function toAnswer() {
       <div class="sgrid">
         <section class="panel spanel" aria-labelledby="simple-ask" data-testid="simple-order">
           <div class="block">
-            <p class="step"><span class="n">1</span><span>{{ t('simple.piecesHead') }}</span></p>
+            <p class="qstep"><span class="qn">1</span><span>{{ t('simple.piecesHead') }}</span></p>
             <p class="help">{{ t('simple.piecesHelp') }}</p>
             <div v-for="(row, i) in state.rows" :key="row.id" class="srow" :data-testid="`srow-${i + 1}`">
               <div>
                 <label class="fl" :for="`sc-${row.id}`">{{ t('simple.color') }}</label>
-                <input :id="`sc-${row.id}`" class="t" :value="shownColor(row)" autocomplete="off" @input="setColor(row, ($event.target as HTMLInputElement).value)">
+                <input :id="`sc-${row.id}`" class="qin" :value="shownColor(row)" autocomplete="off" @input="setColor(row, ($event.target as HTMLInputElement).value)">
               </div>
               <div>
                 <label class="fl" :for="`sq-${row.id}`">{{ t('simple.pieces') }}</label>
                 <input
                   :id="`sq-${row.id}`"
-                  class="t num"
+                  class="qin num"
                   inputmode="numeric"
                   autocomplete="off"
                   :value="row.split && sizesTyped(row) ? ('n' in rowCount(row) ? (rowCount(row) as { n: number }).n : '') : row.total"
@@ -368,7 +368,7 @@ function toAnswer() {
                   <legend class="sr-only">{{ t('simple.sizesFor', { c: rowName(row, i) }) }}</legend>
                   <div v-for="k in SIZE_KEYS" :key="k">
                     <label class="fl" :for="`ss-${row.id}-${k}`">{{ t(`simple.sizes.${k}`) }}</label>
-                    <input :id="`ss-${row.id}-${k}`" class="t num" inputmode="numeric" autocomplete="off" :value="row.sizes[k] ?? ''" @input="setSize(row, k, ($event.target as HTMLInputElement).value)">
+                    <input :id="`ss-${row.id}-${k}`" class="qin num" inputmode="numeric" autocomplete="off" :value="row.sizes[k] ?? ''" @input="setSize(row, k, ($event.target as HTMLInputElement).value)">
                   </div>
                 </fieldset>
               </template>
@@ -382,7 +382,7 @@ function toAnswer() {
             </button>
           </div>
           <div class="block">
-            <p id="s-due-h" class="step"><span class="n">2</span><span>{{ t('simple.dueHead') }}</span></p>
+            <p id="s-due-h" class="qstep"><span class="qn">2</span><span>{{ t('simple.dueHead') }}</span></p>
             <p class="help">{{ t('simple.dueHelp') }}</p>
             <div class="due" role="group" aria-labelledby="s-due-h">
               <button v-for="n in 5" :key="n" type="button" :aria-pressed="state.horizon === n" :data-testid="`due-${n}`" @click="setHorizon(n)">
@@ -405,7 +405,7 @@ function toAnswer() {
           >
             <template #icon><IconScissors class="ic" aria-hidden="true" /></template>
             <template #empty>
-              <p class="sample">
+              <p v-if="!state.sample" class="sample">
                 <button type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
               </p>
             </template>
@@ -439,7 +439,7 @@ function toAnswer() {
                 <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
                 <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
               </button>
-              <div v-show="howOpen" id="simple-how" class="how" data-testid="simple-how">
+              <div v-show="howOpen" id="simple-how" class="qhow" data-testid="simple-how">
                 <h3>{{ t('simple.uses') }}</h3>
                 <dl class="uses">
                   <template v-for="u in uses" :key="u.key">
@@ -472,7 +472,7 @@ function toAnswer() {
 
 <style scoped>
 .reader { padding-top: 20px; color: var(--muted-foreground); }
-.sw { padding-top: 26px; padding-bottom: 40px; }
+.qwrap { padding-top: 26px; padding-bottom: 40px; }
 .ask { font: 800 clamp(28px, 4.2cqi, 42px)/1.08 var(--font-display); letter-spacing: -0.01em; margin: 0 0 6px; max-width: 22ch; }
 .styleline { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; color: var(--muted-foreground); font-size: 15px; margin: 0 0 16px; }
 .styleline > span { flex: 1 1 220px; }
@@ -485,22 +485,22 @@ function toAnswer() {
   .sbar { display: none !important; }
 }
 .spanel { padding: 18px 18px 20px; }
-.step { display: flex; align-items: center; gap: 8px; font: 700 18px/1.3 var(--font-display); margin: 0 0 4px; }
-.step .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--secondary); border: 1px solid var(--border-strong); font: 700 14px/1 var(--font-sans); }
+.qstep { display: flex; align-items: center; gap: 8px; font: 700 18px/1.3 var(--font-display); margin: 0 0 4px; }
+.qstep .qn { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--secondary); border: 1px solid var(--border-strong); font: 700 14px/1 var(--font-sans); }
 .help { margin: 0 0 12px; font-size: 15px; color: var(--subtle-foreground); }
 .block + .block { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
 .srow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 44px; gap: 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .srow:first-of-type { padding-top: 0; }
 .fl { display: block; font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
-.t { width: 100%; min-height: 46px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); padding: 0 12px; font-size: 17px; }
-.t.num { text-align: right; font-variant-numeric: tabular-nums; }
-.t[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
-.t[readonly] { background: var(--secondary); border-color: var(--border-strong); }
-.sdel { width: 44px; height: 46px; }
+.qin { width: 100%; min-height: 46px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); padding: 0 12px; font-size: 17px; }
+.qin.num { text-align: right; font-variant-numeric: tabular-nums; }
+.qin[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
+.qin[readonly] { background: var(--secondary); border-color: var(--border-strong); }
+.srow .sdel { width: 44px; height: 46px; }
 .keep { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--muted-foreground); }
 .sizes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; padding: 0; border: 0; }
 .sizes .fl { text-align: center; margin-bottom: 2px; }
-.sizes .t { text-align: center; padding: 0 4px; }
+.sizes .qin { text-align: center; padding: 0 4px; }
 .rowfoot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
 .rowfoot .link { font-size: 14px; }
 .rowmsg { color: var(--warning); font-weight: 600; }
@@ -529,9 +529,9 @@ function toAnswer() {
 .howbtn { margin-top: 14px; width: 100%; justify-content: space-between; border-color: var(--primary); color: var(--primary); font-size: 15px; }
 .chev { transition: transform var(--duration-base); }
 .chev.up { transform: rotate(180deg); }
-.how { margin-top: 14px; }
-.how h3 { font: 700 16px/1.3 var(--font-display); margin: 16px 0 6px; }
-.how h3:first-child { margin-top: 0; }
+.qhow { margin-top: 14px; }
+.qhow h3 { font: 700 16px/1.3 var(--font-display); margin: 16px 0 6px; }
+.qhow h3:first-child { margin-top: 0; }
 .uses { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; margin: 0; }
 .uses dt { color: var(--muted-foreground); }
 .uses dd { margin: 0; text-align: right; font-weight: 600; }

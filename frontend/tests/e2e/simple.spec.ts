@@ -16,6 +16,15 @@ async function firstVisit(page: Page) {
 
 const simple = (page: Page) => page.getByTestId('simple')
 
+/** A fresh order of one's own: back to the sample if the order is already one's own, then Start my own order. */
+async function startOwn(page: Page) {
+  await expect(simple(page).getByTestId('answer-card')).toBeVisible()
+  const back = simple(page).getByTestId('sample-back')
+  if (await back.count())
+    await back.click()
+  await simple(page).getByTestId('start-own').click()
+}
+
 async function typeRow(page: Page, n: number, color: string, pieces: string) {
   const row = simple(page).getByTestId(`srow-${n}`)
   await row.getByLabel('Color').fill(color)
@@ -80,14 +89,14 @@ test('the simple answer is the full planner\'s for the same order', async ({ pag
 
   // One color, due tomorrow
   await page.getByRole('tab', { name: 'Quick answer' }).click()
-  await simple(page).getByTestId('start-own').click()
+  await startOwn(page)
   await typeRow(page, 1, 'Navy', '600')
   await simple(page).getByTestId('due-2').click()
   await samePlannerAnswer(page)
 
   // A large order past its due date, a second color split by size
   await page.getByRole('tab', { name: 'Quick answer' }).click()
-  await simple(page).getByTestId('start-own').click()
+  await startOwn(page)
   await typeRow(page, 1, 'Navy', '20000')
   await simple(page).getByTestId('add-color').click()
   await simple(page).getByTestId('srow-2').getByLabel('Color').fill('Red')
@@ -100,7 +109,7 @@ test('the simple answer is the full planner\'s for the same order', async ({ pag
 
   // A color with no pieces yet: both say "at least"
   await page.getByRole('tab', { name: 'Quick answer' }).click()
-  await simple(page).getByTestId('start-own').click()
+  await startOwn(page)
   await typeRow(page, 1, 'Navy', '600')
   await simple(page).getByTestId('add-color').click()
   await simple(page).getByTestId('srow-2').getByLabel('Color').fill('Red')
