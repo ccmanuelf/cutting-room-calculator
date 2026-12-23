@@ -61,8 +61,8 @@ watch([() => props.id, locale, units], async () => {
     </div>
     <div class="sec">
       <Fabric :view="view" />
-      <LayPlan :view="view" style="margin-top:16px" />
       <MarkerList :view="view" />
+      <LayPlan :view="view" style="margin-top:16px" />
     </div>
     <Minutes :view="view" />
     <MathView id="saved-math" :steps="view.math" />

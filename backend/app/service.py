@@ -477,7 +477,10 @@ def view_result(db: Session, person: Who, row: Result) -> dict:
 def list_results(db: Session, lang: str = "en") -> list[dict]:
     rows = db.scalars(select(Result).order_by(Result.id.desc())).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
-    return [{"id": r.id, "name": words.order_name(r.name, lang), "created_at": r.created_at,
+    # A run of the sample lists its own name in the language, as it opens (words.sample_word, Dec 23 sweep).
+    return [{"id": r.id, "name": words.sample_word(words.order_name(r.name, lang), lang,
+                                                   bool(((r.inputs or {}).get("choices") or {}).get("sample"))),
+             "created_at": r.created_at,
              "created_by": r.created_by, "profile": words.name(names.get(r.profile_id, ""), lang, set(names.values())),
              "quantity": r.output.get("order", {}).get("quantity"),
              "pieces_cut": r.output.get("order", {}).get("pieces_cut")} for r in rows]

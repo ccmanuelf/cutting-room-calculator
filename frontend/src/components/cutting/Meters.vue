@@ -3,7 +3,7 @@ import type { Result } from '@/api'
 import { IconGauge } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { number, shownParts } from '@/lib/format'
+import { crewParts, number } from '@/lib/format'
 import { longSpreads } from '@/lib/result'
 
 // Where the shift goes: the cutting crew, the support crew (when the site has one), plotters and tables, each against
@@ -17,7 +17,7 @@ interface Meter { key: string, name: string, used: number, shown?: number, avail
 const meters = computed<Meter[]>(() => {
   const x = c.value
   // The crews' hours as the tiles and the people section show them, so they add up to the work hours as shown.
-  const [crewShown, supportShown] = x.support_crew > 0 ? shownParts(x.work_hours, x.crew_hours, x.support_hours) : [x.crew_hours, 0]
+  const [crewShown, supportShown] = crewParts(x)
   const list: Meter[] = [
     { key: 'crew', name: t('cut.meters.crew', { n: x.crew }, x.crew), used: x.crew_hours, shown: crewShown, avail: x.crew_hours_per_shift, shifts: x.shifts_crew, pace: x.bottleneck === 'crew' },
     ...(x.support_crew > 0

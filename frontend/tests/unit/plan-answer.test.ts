@@ -20,7 +20,7 @@ function render(capacity: Record<string, unknown>, inputs: Record<string, unknow
 
 const base = {
   crew: 2, plotters: 2, tables: 1, shift_hours: 8, horizon_shifts: 1, horizon_hours: 8, shifts: 1.5,
-  bottleneck: 'crew', crew_hours: 12, crew_hours_per_shift: 12.8, plotter_hours: 1, plotter_hours_per_shift: 12.8,
+  bottleneck: 'crew', crew_hours: 12, work_hours: 12, crew_hours_per_shift: 12.8, plotter_hours: 1, plotter_hours_per_shift: 12.8,
   table_hours: 0, table_hours_per_shift: 0,
 }
 
@@ -40,13 +40,19 @@ describe('the answer past the planning horizon', () => {
 
 describe('the crew that sets the pace', () => {
   it('names the support crew and its own hours when it runs out first', () => {
-    const host = render({ ...base, bottleneck: 'support', support_crew: 1, support_hours: 9.25, support_hours_per_shift: 6.4, cutting_hours: 11.6, past_horizon_hours: 3.6, extra_shifts: 1 })
+    const host = render({ ...base, bottleneck: 'support', support_crew: 1, support_hours: 9.25, work_hours: 21.25, support_hours_per_shift: 6.4, cutting_hours: 11.6, past_horizon_hours: 3.6, extra_shifts: 1 })
     expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the support crew: 9.25 h of work against 6.4 h a shift')
   })
 
   it('names the cutting crew with its own hours', () => {
-    const host = render({ ...base, support_crew: 1, support_hours: 1, support_hours_per_shift: 6.4, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 })
+    const host = render({ ...base, support_crew: 1, support_hours: 1, work_hours: 13, support_hours_per_shift: 6.4, cutting_hours: 7.5, past_horizon_hours: 0, extra_shifts: 0 })
     expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the cutting crew: 12.00 h of work against 12.8 h a shift')
+  })
+
+  it('reads the crew\'s hours as the tiles and meters show them (the owner\'s Mac sweep, Dec 23: 6.49 beside 6.50)', () => {
+    // 6.4949 + 0.4921 = 6.987 worked: alone the crew reads 6.49, as a part of 6.99 it reads 6.50 (lib/format.ts crewParts).
+    const host = render({ ...base, crew_hours: 6.4949, support_crew: 1, support_hours: 0.4921, work_hours: 6.987, support_hours_per_shift: 6.4, cutting_hours: 4.1, past_horizon_hours: 0, extra_shifts: 0 })
+    expect(host.querySelector('[data-testid="answer-why"]')?.textContent).toContain('Set by the cutting crew: 6.50 h of work')
   })
 })
 

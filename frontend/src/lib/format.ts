@@ -49,6 +49,23 @@ export function shownParts(total: number, a: number, b: number, places = 2): [nu
   return [halfUp(ra + (gap && toA ? gap : 0), places), halfUp(rb + (gap && !toA ? gap : 0), places)]
 }
 
+/**
+ * The labor and the marker paper where the two show beside the order's cost (the cost tile, the minutes table's labor
+ * total, the reports' cost line), adding up to the cost as shown (the owner's Mac sweep, Dec 23: a large order's cost
+ * line missed its total by a hundredth). backend/app/exports.py cost_parts() is the same for the reports.
+ */
+export function costParts(cost: { total: number, labor: number, marker: number }): [number, number] {
+  return shownParts(cost.total, cost.labor, cost.marker)
+}
+
+/**
+ * The cutting and support crews' hours as every place shows them, adding up to the crews' work hours as shown; with no
+ * support crew the cutting crew's hours are the work hours. backend/app/exports.py crew_parts() is the same.
+ */
+export function crewParts(c: { work_hours: number, crew_hours: number, support_hours: number, support_crew: number }): [number, number] {
+  return c.support_crew > 0 ? shownParts(c.work_hours, c.crew_hours, c.support_hours) : [c.crew_hours, 0]
+}
+
 // Unit names that are words, so they follow the language switch. Symbols (yd, m, min, h, $) stay as they are.
 const UNIT_KEYS: Record<string, string> = {
   'pieces/week': 'piecesPerWeek',

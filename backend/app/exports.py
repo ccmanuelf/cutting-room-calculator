@@ -607,6 +607,16 @@ def crew_parts(refs: Refs, c: dict) -> tuple[live.X, live.X]:
     return shown_parts(work, crew_work, support_work)
 
 
+def cost_parts(refs: Refs, cost: dict) -> tuple[live.X, live.X]:
+    """The labor and the marker paper where the two show beside the order's cost (the cost line; on the page also the
+    cost tile and the minutes table's labor): each rounded, the two adding up to the cost as shown (shown_parts; the
+    owner's Mac sweep, Dec 23: a large order's cost line missed its total by a hundredth). The cost table and its
+    chart show the activities and the marker paper, each rounded alone. frontend/src/lib/format.ts costParts() is
+    the same for the page."""
+    return shown_parts(refs.code(cost["total"], "order_cost", 2), refs.code(cost["labor"], "labor", 2),
+                       refs.code(cost["marker"], "marker_cost", 2))
+
+
 def section_of(step_key: str, code: str, costs: bool) -> str:
     """Which report section shows a formula: each section carries the math behind its own answer."""
     if code.startswith(MATERIAL_CODES):
@@ -859,9 +869,12 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         cost_conditions = [order_cond] + [setting("site", n) for n in ("rate_spreading", "rate_cutting",
                                                                        "rate_handling", "rate_marker_making",
                                                                        "marker_cost_per_yd")]
+        labor_shown, marker_shown = cost_parts(refs, cost)
+        # The chart's slices are the activities and the marker paper, each rounded alone like the cost table's rows;
+        # the cost line, which shows the labor beside the marker paper, takes the parts that add up.
         split = [(w[key], v) for key, v in labor.items() if v > 0] + [(w["marker_paper"], cost["marker"])]
-        line = Live(w["cost_line"], labor=refs.code(cost["labor"], "labor", 2),
-                    marker=refs.code(cost["marker"], "marker_cost", 2), total=refs.code(cost["total"], "order_cost", 2))
+        line = Live(w["cost_line"], labor=labor_shown, marker=marker_shown,
+                    total=refs.code(cost["total"], "order_cost", 2))
         per_piece = refs.code(cost["per_piece"], "cost_piece", 4)
         parts.append(Part(
             "cost", "coin", w["cost"], w["q_cost"], cost_conditions, w["cost_label"], per_piece, "$", [line],
