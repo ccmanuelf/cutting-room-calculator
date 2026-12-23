@@ -24,6 +24,7 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 from . import APP_VERSION, live, mathview, report_kit, words
+from .engine.rounding import plain, significant
 
 FORMAT_VERSION = 1
 CONVENTIONS_VERSION = "1.3"
@@ -88,8 +89,8 @@ W = {
         "hours_axis": "Hours",
         "chart_minutes": "Crew minutes by activity", "chart_minutes_caption":
             "Where the crews' {total} minutes go. Printing runs on the plotters, apart from the crews.",
-        "spreading": "Spreading", "roll_loading": "Roll loading", "cutting": "Cutting", "handling": "Handling",
-        "plotter_handling": "Plotter handling", "marker_making": "Marker making", "printing": "Printing",
+        "spreading": "Spreading", "roll_loading": "Roll loading", "cutting": "Cutting", "handling": "Bundling and ticketing",
+        "plotter_handling": "Plotter handling", "marker_making": "Marker making", "printing": "Marker printing",
         "layplan_label": "Spreads", "spreads_unit": "spreads", "spread_unit": "spread",
         "layplan_line": "{plies} plies in all · {pieces} pieces cut for {ordered} ordered ({over} over).",
         "markers_line": "{markers} marker{s} to draw.",
@@ -190,8 +191,8 @@ W = {
         "hours_axis": "Horas",
         "chart_minutes": "Minutos de las cuadrillas por actividad", "chart_minutes_caption":
             "En qué se van los {total} minutos de las cuadrillas. La impresión corre en los plotters, aparte.",
-        "spreading": "Tendido", "roll_loading": "Carga de rollos", "cutting": "Corte", "handling": "Manejo",
-        "plotter_handling": "Manejo del plotter", "marker_making": "Hechura de trazos", "printing": "Impresión",
+        "spreading": "Tendido", "roll_loading": "Carga de rollos", "cutting": "Corte", "handling": "Bultos y etiquetado",
+        "plotter_handling": "Manejo del plotter", "marker_making": "Hechura de trazos", "printing": "Impresión de trazos",
         "layplan_label": "Tendidos", "spreads_unit": "tendidos", "spread_unit": "tendido",
         "layplan_line": "{plies} capas en total · {pieces} piezas cortadas para {ordered} pedidas ({over} de más).",
         "markers_line": "{markers} trazo{s} por dibujar.",
@@ -281,7 +282,7 @@ def _shown_setting(row: dict, metric: bool) -> tuple:
         unit = ""
     if metric and unit in METRIC_UNITS and isinstance(v, (int, float)) and not isinstance(v, bool):
         factor, unit = METRIC_UNITS[unit]
-        v = float(f"{v * factor:.6g}")
+        v = float(significant(v * factor, 6))
     return v, unit
 
 
@@ -291,7 +292,7 @@ def _value_text(row: dict, w: dict, metric: bool = False) -> str:
         return w["on"] if v else w["off"]
     if v is None or v == "":
         return "—"
-    return f"{v:g} {unit}".strip() if isinstance(v, (int, float)) else str(v)
+    return f"{plain(v)} {unit}".strip() if isinstance(v, (int, float)) else str(v)
 
 
 # ----------------------------------------------------------------------------------------------- the figures
@@ -810,7 +811,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         [Live(w["layplan_line"], plies=plies, pieces=pieces, ordered=ordered, over=pieces - ordered), markers_line],
         tables=[(w["marker_list"], marker_rows, [10, 34, 26, 14, 14, 16, 14, 20, 20], {0, 4, 5, 6, 7, 8})],
         visuals=[K.BarChart(w["chart_lays"],
-                            w["chart_lays_caption"].format(table=f"{(table_len * YD_TO_M if metric else table_len):.4g}",
+                            w["chart_lays_caption"].format(table=plain(table_len * YD_TO_M if metric else table_len, 4),
                                                            u=lu),
                             [str(m["number"]) for m in out["markers"]],
                             [m["lay_length_yd"] * k for m in out["markers"]],

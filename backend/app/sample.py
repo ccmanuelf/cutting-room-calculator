@@ -17,8 +17,13 @@ SAMPLE_LINES = [{
 SAMPLE_MAX_PLIES = 40
 SAMPLE_CHOICES = {"ticketing": "stack", "optimize": "fewest_spreads", "overproduction_allowed": False,
                   "horizon_shifts": 1, "keep_styles_together": True}
-# The sample's item and color in the page's language: the page loads them so, and either reads as the sample.
-SAMPLE_WORDS = {"es": {"item": "Sudadera", "color": "Jaspeado"}}
+# The sample's item and color in Spanish, for display only (words.localize, and the page's own cut.sample words): the
+# request and the store keep the English above, so a saved sample reads the same in either language (Dec 23).
+SAMPLE_WORDS = {"es": {"item": "Sudadera", "color": "Jaspeado", "name": "Orden de muestra",
+                       "product": "Sudadera de cuello redondo, estilo S-100",
+                       "description": "Producto inventado para la orden de muestra publicada"}}
+SAMPLE_ABOUT = {"name": "Sample order", "product": "Crew-neck sweatshirt, style S-100",
+                "description": "Made-up product for the published sample order"}
 COMPARED = ("item", "size", "color", "fabric_type", "quantity", "pieces_per_marker", "marker_length_yd",
             "perimeter_in", "drill_holes", "panels")
 
@@ -27,8 +32,6 @@ def _same(given: dict, sample: dict) -> bool:
     for key in COMPARED:
         a, b = given.get(key, sample.get(key)), sample.get(key)
         if a in (None, "") and b in (None, "", 0):
-            continue
-        if key in ("item", "color") and any(a == words.get(key) for words in SAMPLE_WORDS.values()):
             continue
         try:
             # A length typed in meters comes back in yards with floating-point noise; the sample is the same order.
@@ -57,8 +60,8 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
     return [change]
 
 
-def sample_order(lang: str = "en") -> dict:
-    lines = [dict(line) | SAMPLE_WORDS.get(lang, {}) for line in SAMPLE_LINES]
-    return {"lines": lines, "choices": dict(SAMPLE_CHOICES) | {"sample": True},
-            "name": "Sample order", "product": "Crew-neck sweatshirt, style S-100",
-            "description": "Made-up product for the published sample order"}
+def sample_order() -> dict:
+    """The sample as the request carries it, in English in every language: the page shows its item and color in its
+    own words and sends these back."""
+    return {"lines": [dict(line) for line in SAMPLE_LINES], "choices": dict(SAMPLE_CHOICES) | {"sample": True},
+            **SAMPLE_ABOUT}

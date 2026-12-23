@@ -432,6 +432,8 @@
       "name": "Sample order",
       "product": "Crew-neck sweatshirt, style S-100",
       "description": "Made-up product for the published sample order",
+      "item": "Sweatshirt",
+      "color": "Heather",
       "loaded": "Sample order loaded",
       "undo": "Bring my order back",
       "source": "Based on a published case study from a European textile journal, and checked against other published examples."

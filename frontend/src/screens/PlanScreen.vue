@@ -23,8 +23,10 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
-import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { shippedName, storedName } from '@/lib/names'
+import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
+import { guideSettingsDiffer } from '@/lib/result'
+import { sampleLine, sampleWord } from '@/lib/sample'
 import { session } from '@/lib/session'
 import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
@@ -100,6 +102,13 @@ function apply(fill: Partial<Fill>, isSample = false) {
   const { horizon_days: oldHorizon, ...c } = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
   Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? oldHorizon ?? 1 })
   sample.value = isSample || !!c.sample
+  // The sample's own words read in the page's language; the request carries them in English (body()).
+  if (sample.value) {
+    lines.value = lines.value.map(l => ({ ...l, values: sampleLine(l.values, locale.value) }))
+    name.value = sampleWord(name.value, 'name', locale.value)
+    product.value = sampleWord(product.value, 'product', locale.value)
+    description.value = sampleWord(description.value, 'description', locale.value)
+  }
   fromGuide.value = fill.guide ?? null
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
   for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
@@ -114,9 +123,6 @@ async function loadSample(remember = true) {
   const saved = snapshot()
   const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
   apply(await api.sample(), true)
-  name.value = t('cut.sample.name')
-  product.value = t('cut.sample.product')
-  description.value = t('cut.sample.description')
   if (remember && hadOwn)
     undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
@@ -186,13 +192,16 @@ function fabricUnit(fabric: string, key: string) {
   return typeof entry === 'object' ? entry.unit : ''
 }
 function body(only: Line[]): RunBody {
+  // While the order is still the sample, its words go in English in every language, so a saved sample reads the same
+  // on an English page and in the hand-off file (the second review, Dec 23).
+  const en = (text: string, key: 'name' | 'product' | 'description') => (sample.value ? sampleWord(text, key, 'en') : text)
   return {
     profile_id: profileId.value!,
-    name: name.value,
-    product: product.value,
-    description: description.value,
+    name: en(name.value, 'name'),
+    product: en(product.value, 'product'),
+    description: en(description.value, 'description'),
     // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
-    lines: only.map(l => ({ ...toSend(l, mode.value, toStored, configurator.value), line_no: lines.value.indexOf(l) + 1 })),
+    lines: only.map(l => ({ ...(sample.value ? sampleLine(toSend(l, mode.value, toStored, configurator.value), 'en') : toSend(l, mode.value, toStored, configurator.value)), line_no: lines.value.indexOf(l) + 1 })),
     choices: { ...choices, sample: sample.value },
     one_run: oneRun(),
   }
@@ -426,7 +435,8 @@ const sampleSource = computed(() => t('cut.sample.source'))
 
 // A guide example opened with "Try it" on settings that are not the guide's: said plainly, so a different number is
 // never read as the guide's (the Dec 22 review, C16). The settings that differ are the run's own list against the
-// shipped defaults: every site setting but rates and costs, and the example's fabric type.
+// shipped defaults: every site setting but rates and costs, and the example's fabric type, less what the example
+// sets for its own run (lib/result.ts guideSettingsDiffer).
 const guideNote = computed(() => {
   const g = fromGuide.value
   if (!g)
@@ -435,8 +445,8 @@ const guideNote = computed(() => {
     return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric, fabrics.value) })
   if (g.pliesSkipped)
     return t('cut.guideIn.ownPlies')
-  const differs = view.value?.differs_from_default ?? []
-  return differs.some(d => !d.cost && (!d.name.includes('.') || d.name.startsWith(`${g.fabric}.`))) ? t('cut.guideIn.differs') : ''
+  const overridden = [...Object.keys(oneRunSite), ...Object.entries(oneRunFabrics).flatMap(([f, c]) => Object.keys(c).map(k => `${f}.${k}`))]
+  return guideSettingsDiffer(view.value?.differs_from_default ?? [], g.fabric, overridden) ? t('cut.guideIn.differs') : ''
 })
 
 // ------------------------------------------------------------------ one-run settings (PowerUser and Admin)

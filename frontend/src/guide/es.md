@@ -20,12 +20,12 @@ Las fichas siguen a la respuesta en el orden en que planea una sala de corte: si
 
 ## Horas de corte y capacidad
 
-Las horas de corte salen de tres recursos: turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. Piezas por semana = ((piezas cortadas) × ((horas por semana) ÷ (turno))) ÷ (turnos necesarios): lo que la sala corta en una semana con la mezcla de esta orden. El ejemplo lleva una orden por cada paso; las secciones que siguen muestran cómo se calculan la tela, los trazos y los minutos de las personas.
+Las horas de corte salen de tres recursos: turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión de trazos en los plotters. Horas de corte = (el mayor de ellos) × (turno), que la respuesta muestra con un decimal. Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. Piezas por semana = ((piezas cortadas) × ((horas por semana) ÷ (turno))) ÷ (turnos necesarios): lo que la sala corta en una semana con la mezcla de esta orden. El ejemplo lleva una orden por cada paso; las secciones que siguen muestran cómo se calculan la tela, los trazos y los minutos de las personas.
 
 ```example
-Línea 1, Artículo: Product 1
+Línea 1, Artículo: Producto 1
 Línea 1, Talla: M
-Línea 1, Color: Navy
+Línea 1, Color: Marino
 Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 4800
 Línea 1, Piezas por trazo: 60
@@ -33,9 +33,10 @@ Línea 1, Largo del trazo: 8
 Línea 1, Perímetro por pieza: 72
 Capas máximas para esta corrida: 40
 => Horas de corte: 4.52 h
+=> Horas de corte, como las muestra la respuesta: 4.5 h
 => Piezas por semana: 48846
 => Tela, yd, trazo 1: 644.44
-=> Rollos, Cuerpo · Navy: 5
+=> Rollos, Cuerpo · Marino: 5
 => Largo del tendido, yd, trazo 1: 8.055556
 => Repeticiones del trazo, línea 1: 80
 => Tendidos, trazo 1: 2
@@ -60,18 +61,18 @@ Las líneas de una misma tela y color que nombran el mismo trazo compartido se c
 Con el margen de empalme encendido para una tela, cada unión de rollos en un trazo conocido cuesta las piezas de un trazo, así que el plan las agrega: rollos antes del margen = redondeo hacia arriba de (((repeticiones del trazo antes del margen) × (largo del tendido)) ÷ (largo del rollo)), y uniones de rollo = (rollos antes del margen) − (1). Los trazos estimados no llevan margen de empalme.
 
 ```example
-Línea 1, Artículo: Product 3
+Línea 1, Artículo: Producto 3
 Línea 1, Talla: S
-Línea 1, Color: Navy
+Línea 1, Color: Marino
 Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 100
 Línea 1, Piezas por trazo: 2
 Línea 1, Largo del trazo: 6
 Línea 1, Perímetro por pieza: 60
 Línea 1, Trazo compartido: M1
-Línea 2, Artículo: Product 3
+Línea 2, Artículo: Producto 3
 Línea 2, Talla: M
-Línea 2, Color: Navy
+Línea 2, Color: Marino
 Línea 2, Tipo de tela: Cuerpo
 Línea 2, Cantidad: 120
 Línea 2, Piezas por trazo: 3
@@ -89,8 +90,8 @@ Línea 2, Trazo compartido: M1
 Para una cotización, dé la tela por pieza en lugar de un trazo. La calculadora busca un plan de tendidos que quepa en la mesa y en las capas máximas de la tela, con los menos tendidos que encuentra; si dos planes empatan en tendidos, prefiere más capas por tendido, o tendidos más cortos si elige eso, y prefiere 16 capas o más donde los tendidos lo permiten. Con Mantener junta la familia de estilos encendido, un tendido lleva un solo estilo. El largo del trazo es entonces (piezas por capa) × (tela por pieza).
 
 ```example
-Línea 1, Artículo: Product 2
-Línea 1, Color: Navy
+Línea 1, Artículo: Producto 2
+Línea 1, Color: Marino
 Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 220
 Línea 1, Tela por pieza: 0.45
@@ -102,7 +103,7 @@ Línea 1, Perímetro por pieza: 60
 
 ## Personas y minutos
 
-Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollos) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más la hechura de trazos cuando está encendida. Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). Bultos y etiquetado cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollos) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (bultos y etiquetado) + (manejo del plotter), más la hechura de trazos cuando está encendida. Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Costo
 

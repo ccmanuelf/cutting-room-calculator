@@ -163,6 +163,7 @@ def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     spanish = load_workbook(io.BytesIO(call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx?lang=es")[2]))
     assert "Tendidos y trazos" in spanish.sheetnames and "Tela y rollos (tabla)" in spanish.sheetnames
     assert not any(n[-1].isdigit() for n in spanish.sheetnames + book.sheetnames)
+    assert all(len(n) <= 31 for n in spanish.sheetnames + book.sheetnames)
     assert "hours" in book.defined_names and "cost_piece" in book.defined_names
     capacity = {row[0]: row[1] for row in book["Capacity"].iter_rows(values_only=True)}
     assert capacity["Pieces a week"] == "=pieces_week"  # a formula on the Inputs sheet (test_xlsx_live works it out)
@@ -223,16 +224,32 @@ def test_the_unchanged_sample_plans_at_its_own_40_plies_for_that_run_only(server
     assert ok(server, "GET", f"/api/profiles/{pid}/settings")["version"] == version
 
 
-def test_the_spanish_page_gets_the_sample_in_spanish_with_the_same_numbers(server) -> None:
+def test_a_saved_sample_keeps_its_english_words_and_reads_them_in_spanish_on_display(server) -> None:
+    """Second review finding (Dec 23): the Spanish page sent the sample as "Sudadera / Jaspeado", so a saved run
+    stored Spanish words that then showed on English pages, reports and the hand-off. The request and the store keep
+    the English; the Spanish view and reports show the sample's own words in Spanish."""
     pid = profile_id(server)
-    english = ok(server, "GET", "/api/sample")
-    status, _, spanish = call(server, "GET", "/api/sample", language="es")
-    assert (spanish["lines"][0]["item"], spanish["lines"][0]["color"]) == ("Sudadera", "Jaspeado")
-    assert spanish["lines"][0]["fabric_type"] == "Body"  # the stored name; the page shows it in Spanish
-    a = ok(server, "POST", "/api/preview", {"profile_id": pid, **english})
-    b = ok(server, "POST", "/api/preview", {"profile_id": pid, **spanish})
-    assert b["one_run_changes"] and a["output"]["capacity"] == b["output"]["capacity"]
-    assert a["output"]["bom"]["fabric_yd"] == b["output"]["bom"]["fabric_yd"]
+    status, _, sample = call(server, "GET", "/api/sample", language="es")
+    assert status == 200 and (sample["lines"][0]["item"], sample["lines"][0]["color"]) == ("Sweatshirt", "Heather")
+    saved = ok(server, "POST", "/api/runs?lang=es", {"profile_id": pid, **sample}, status=201)
+    assert (saved["output"]["lines"][0]["item"], saved["output"]["lines"][0]["color"]) == ("Sudadera", "Jaspeado")
+    assert saved["output"]["bom"]["groups"][0]["group"] == "Cuerpo · Jaspeado"
+    assert saved["output"]["markers"][0]["items"][0]["style"] == "Sudadera"
+    assert (saved["inputs"]["lines"][0]["item"], saved["inputs"]["lines"][0]["color"]) == ("Sweatshirt", "Heather")
+    assert (saved["name"], saved["inputs"]["product"]) == ("Orden de muestra", "Sudadera de cuello redondo, estilo S-100")
+    english = ok(server, "GET", f"/api/runs/{saved['id']}")
+    assert (english["name"], english["inputs"]["product"]) == ("Sample order", "Crew-neck sweatshirt, style S-100")
+    assert (english["output"]["lines"][0]["item"], english["output"]["bom"]["groups"][0]["group"]) == \
+        ("Sweatshirt", "Body · Heather")
+    handoff = ok(server, "GET", f"/api/runs/{saved['id']}/export/json")
+    assert "Sudadera" not in json.dumps(handoff) and "Jaspeado" not in json.dumps(handoff)
+    # The same words on an order of a person's own stay as typed in Spanish too.
+    own = ok(server, "POST", "/api/preview?lang=es", {"profile_id": pid, **sample, "choices": sample["choices"] | {"sample": False}})
+    assert (own["output"]["lines"][0]["item"], own["output"]["lines"][0]["color"]) == ("Sweatshirt", "Heather")
+    # Spanish words in the request are an order of the person's own, not the sample.
+    spanish = [dict(sample["lines"][0], item="Sudadera", color="Jaspeado")]
+    status, _, _ = call(server, "POST", "/api/preview", {"profile_id": pid, **sample, "lines": spanish})
+    assert status == 422
 
 
 def test_a_site_without_the_samples_fabric_says_so_plainly(server) -> None:
@@ -240,7 +257,7 @@ def test_a_site_without_the_samples_fabric_says_so_plainly(server) -> None:
     ok(server, "PUT", f"/api/profiles/{pid}/settings", {"remove_fabric_types": ["Body"]})
     sample = ok(server, "GET", "/api/sample")
     status, _, data = call(server, "POST", "/api/preview?lang=es", {"profile_id": pid, **sample})
-    assert (status, data["detail"]) == (422, "La orden de muestra usa el tipo de tela Cuerpo, que este perfil de planta "
+    assert (status, data["detail"]) == (422, "La orden de muestra usa el tipo de tela Cuerpo, que este perfil del sitio "
                                              "no tiene")
     assert "Body" not in [f["name"] for f in ok(server, "GET", f"/api/profiles/{pid}/settings")["fabric_types"]]
 

@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from app import exports, live, mathview
+from app import exports, live, mathview, report_kit
 
 from .http_client import ok, profile_id
 
@@ -37,8 +37,10 @@ def test_a_heading_rounds_as_its_formula_does():
 def test_the_hours_heading_ends_on_the_formulas_value(server, lines):
     view = ok(server, "POST", "/api/preview", {"profile_id": profile_id(server), "lines": lines})
     step = next(s for s in view["math"] if s["key"] == "hours")
-    hours = next(f for f in step["formulas"] if f["code"] == "hours")
-    assert step["result"] == f'{hours["values"][-1]["text"]} h'
+    last = step["formulas"][-1]
+    assert last["code"] == "hours_shown" and step["result"] == f'{last["values"][-1]["text"]} h'
+    # The answer, the PDF and the capacity table show the same value (one decimal).
+    assert Decimal(last["values"][-1]["text"]) == mathview.half_up(view["output"]["capacity"]["cutting_hours"], 1)
 
 
 @pytest.mark.parametrize("lines", ORDERS)
@@ -56,3 +58,16 @@ def test_the_crews_hours_add_up_in_the_capacity_table(server, lines, support):
     hours = next(s for s in layout.sections if s.key == "hours")
     labels = hours.visuals[0].value_text
     assert Decimal(labels[0]) + Decimal(labels[1]) == work
+
+
+# The second review (Dec 23) found the reports' settings table and the PDF's chart labels still rounded half to even
+# on the float ("{v:g}", "{k:.1f}"), so a tie read lower than on the page. Each now rounds half up.
+@pytest.mark.parametrize(("value", "text"), [(0.1234565, "0.123457"), (12.34565, "12.3457"), (8.5, "8.5"),
+                                             (1000000, "1000000"), (0.0000125, "0.0000125")])
+def test_a_setting_reads_half_up_in_the_reports(value, text):
+    assert exports._value_text({"value": value, "unit": "count"}, exports.W["en"]) == text
+
+
+@pytest.mark.parametrize(("value", "text"), [(2250, "2.3k"), (1250, "1.3k"), (2000, "2k"), (12.5, "12.5")])
+def test_a_chart_axis_label_reads_half_up(value, text):
+    assert report_kit._short(value) == text

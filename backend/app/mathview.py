@@ -19,7 +19,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+
+from .engine.rounding import half_up
 
 # ---------------------------------------------------------------- the tree
 
@@ -60,17 +61,12 @@ def sub(a, b): return _group("−", (a, b))
 def mul(*t): return _group("×", t)
 def div(a, b): return _group("÷", (a, b))
 def round_up(t): return Term("fn", op="roundUp", terms=[_leaf(t)])
+def to_tenth(t): return Term("fn", op="toTenth", terms=[_leaf(t)])
 def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
 def total(*t): return t[0] if len(t) == 1 else add(*t)
 def if_above_0(cond, then, other):
     """`then` when `cond` is above 0, else `other`: the support crew's work goes to the cutting crew at 0."""
     return Term("fn", op="ifAbove0", terms=[_leaf(cond), _leaf(then), _leaf(other)])
-
-
-def half_up(value: float, decimals: int) -> Decimal:
-    """Rounded as a spreadsheet rounds: on the number's first 15 digits, half away from zero, so 0.125 is 0.13 and
-    1134 ÷ 60 ÷ 12.8 (1.4765625, held as 1.47656249999...) is 1.476563 to six places."""
-    return Decimal(f"{float(value):.15g}").quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
 
 
 def shown(value: float, decimals: int | None) -> float:
@@ -86,11 +82,10 @@ def show_number(value: float, decimals: int | None = None) -> str:
     """As the page's showNumber: rounded to its decimals, no thousands separator, no trailing zeros."""
     if not math.isfinite(value):
         return "—"
-    v = shown(value, decimals)
-    if float(v).is_integer():
-        return str(int(v))
-    text = f"{v:.{decimals if decimals is not None else 10}f}".rstrip("0").rstrip(".")
-    return text
+    text = format(half_up(value, decimals if decimals is not None else 10), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text
 
 
 def evaluate(term: Term) -> float:
@@ -102,6 +97,8 @@ def evaluate(term: Term) -> float:
     if term.kind == "fn":
         if term.op == "roundUp":
             return float(math.ceil(values[0] - 1e-9))
+        if term.op == "toTenth":
+            return float(half_up(values[0], 1))
         return max(values) if term.op == "larger" else min(values)
     if term.op == "+":
         return sum(values)
@@ -119,8 +116,9 @@ def evaluate(term: Term) -> float:
 
 
 FN_WORDS = {
-    "en": {"roundUp": "round up of", "larger": "larger of", "ifAbove0": ("if ", " is above 0, ", ", else ")},
-    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de",
+    "en": {"roundUp": "round up of", "larger": "larger of", "toTenth": "rounded to one decimal of",
+           "ifAbove0": ("if ", " is above 0, ", ", else ")},
+    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de", "toTenth": "redondeo a un decimal de",
            "ifAbove0": ("si ", " es mayor que 0, ", ", si no ")},
 }
 
@@ -169,6 +167,8 @@ def excel(term: Term, names: dict[str, str]) -> str:
     if term.kind == "fn":
         if term.op == "roundUp":
             return f"ROUNDUP(ROUND({inner[0]},9),0)"
+        if term.op == "toTenth":
+            return f"ROUND({inner[0]},1)"
         if term.op == "ifAbove0":
             return f"IF({inner[0]}>0,{inner[1]},{inner[2]})"
         return f"MAX({','.join(inner)})"
@@ -309,9 +309,9 @@ N = {
     "cut_set": ("Cutting per ply set, min", "Corte por juego de capa, min"),
     "cutting": ("Cutting, min", "Corte, min"),
     "stacks": ("Stacks", "Bultos"),
-    "handling": ("Handling, min", "Manejo, min"),
+    "handling": ("Bundling and ticketing, min", "Bultos y etiquetado, min"),
     "plotter_handling": ("Plotter handling, min", "Manejo del plotter, min"),
-    "printing": ("Printing, plotter min", "Impresión, min de plotter"),
+    "printing": ("Marker printing, plotter min", "Impresión de trazos, min de plotter"),
     "roll_loading": ("Roll loading, min", "Carga de rollos, min"),
     "marker_making": ("Marker making, min", "Hechura de trazos, min"),
     "crew_min": ("Cutting crew minutes", "Minutos de la cuadrilla de corte"),
@@ -336,6 +336,7 @@ N = {
     "table_shifts": ("Table shifts", "Turnos de mesa"),
     "shifts": ("Shifts needed", "Turnos necesarios"),
     "hours": ("Cutting hours", "Horas de corte"),
+    "hours_shown": ("Cutting hours, as the answer shows them", "Horas de corte, como las muestra la respuesta"),
     "horizon": ("Horizon, shifts", "Horizonte, turnos"),
     "past": ("Cutting hours past the horizon", "Horas de corte más allá del horizonte"),
     "week": ("Hours per week", "Horas por semana"),
@@ -657,6 +658,8 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     horizon = b.q("horizon", cap["horizon_shifts"], 0, src="input:choice:horizon_shifts")
     if cap["past_horizon_hours"] > 0:
         hours_f.append(b.f("past", sub(hours.result, mul(horizon, shift)), 2, cap["past_horizon_hours"], unit="h"))
+    # The answer, the PDF and the capacity table show the cutting hours to one decimal: the step ends on that value.
+    hours_f.append(b.f("hours_shown", to_tenth(hours.result), 1, float(half_up(cap["cutting_hours"], 1)), unit="h"))
 
     # The totals the tiles show.
     tot_f: list[Formula] = []
@@ -711,7 +714,7 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     b.step("layplan", plan_f,
            f'{n["spreads"]} · {n["plies"]:,} · {grouped(out["bom"]["fabric_yd"] * k, 1)} {lu} · {out["bom"]["rolls"]}')
     b.step("minutes", min_f, f'{grouped(m_out["crew"] + m_out["marker_making"], 2)} · {grouped(m_out["printing"], 2)}')
-    b.step("hours", hours_f, f'{grouped(cap["cutting_hours"], 2)} h')
+    b.step("hours", hours_f, f'{grouped(cap["cutting_hours"], 1)} h')
     b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {grouped(out["bom"]["fabric_yd_per_piece"] * k, 4)} '
                             f'{lu}/{pc}')
     return b

@@ -100,3 +100,47 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the separate review pass.
   - Decision: settled by the agent: a shipped name stays in English where its Spanish name is taken in the same list,
     and paste takes either name and keeps the stored one; both are display only and no figure changes.
+
+- **2026-12-23 — A shipped name kept apart from a person's own in the flags, notes and saved list too** (pull request 8)
+  - Produced: the fix above, applied to the settings, changes and tables of a run's view.
+  - Wrong: the flags and warnings, a settings version's note and the saved results' list still named the shipped
+    Body "Cuerpo" beside a person's own "Cuerpo" (and Site A "Planta A" beside a person's "Planta A"), while the
+    commit and a docstring said one name never stands for two fabrics.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: every place that names a shipped fabric or profile passes the list it belongs to
+    (`test_names_taken.py`); the docstring names the places it covers.
+
+- **2026-12-23 — Every number the backend shows rounds half up, with a guardian** (pull request 8)
+  - Produced: half-up rounding in the math view, the CSV and the appendix, with a claim that every shown number
+    rounded half up.
+  - Wrong: the reports' settings table, the PDF's chart labels, a chart caption and several messages still rounded
+    with an f-string's precision, half to even on the float, so the claim was not true; and three copies of the
+    half-up helper.
+  - Caught by: the reviewer agent and the publication check.
+  - Decision: settled by the agent: one helper (`app/engine/rounding.py`) for every display path, and a guardian
+    (`tests/guardians/test_shown_numbers_round_half_up.py`) that fails on `round()` or a format precision in a
+    display path, with its exceptions named; no figure changes.
+
+- **2026-12-23 — The sample's words go to the backend in English** (pull request 8)
+  - Produced: the Spanish page loaded the sample as "Sudadera / Jaspeado" and sent those words.
+  - Wrong: a saved run of the sample stored Spanish words, which then showed on English pages, in English reports
+    and in the hand-off file.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the request and the store keep the English; the page and the Spanish reports
+    show the sample's own words in Spanish on a run of the sample only (`sample-words.test.ts`, `test_api.py`).
+
+- **2026-12-23 — The saved result's chip, the meters and the guide note get behaviour tests** (pull request 8)
+  - Produced: the one-run chip's words, the meters' crew hours and the "Try it" note, checked by an end-to-end test
+    that passed on `main` too.
+  - Wrong: nothing showed the new behaviour failing on the old code; and the "Try it" note showed when the only
+    difference was the maximum plies the example sets for its own run.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: unit tests on the real components (`saved-result.test.ts`) and on the note's rule
+    (`guide-differs.test.ts`), shown failing on `main`; the note leaves out what the run sets itself.
+
+- **2026-12-23 — The math's cutting hours end on the answer's value** (pull request 8)
+  - Produced: the math view's cutting hours to two decimals (4.52 h) while the answer and the reports show one (4.5).
+  - Wrong: the step's last line and heading did not match the answer.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the two-place line stays (the guide's checked example uses it) and a last line,
+    the hours as the answer shows them, ends the step; the heading shows one decimal.

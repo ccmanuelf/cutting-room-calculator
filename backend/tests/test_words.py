@@ -270,3 +270,43 @@ def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_na
     assert shown["output"]["bom"]["groups"][0]["group"].startswith("Body · ")
     assert words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}),
                           "es")["output"]["bom"]["groups"][0]["group"].startswith("Cuerpo · ")
+
+
+def test_the_sample_words_are_the_same_on_the_page_and_in_the_reports():
+    """The page shows the sample's words from its locales and sends the English back (frontend/src/lib/sample.ts);
+    the backend shows a saved sample's words in Spanish (words.sample_word). Both read the same words."""
+    from app.sample import SAMPLE_ABOUT, SAMPLE_LINES, SAMPLE_WORDS, sample_order
+    page = {lang: json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))["cut"]["sample"]
+            for lang in ("en", "es")}
+    english = SAMPLE_LINES[0] | SAMPLE_ABOUT
+    assert {k: page["en"][k] for k in SAMPLE_WORDS["es"]} == {k: english[k] for k in SAMPLE_WORDS["es"]}
+    assert {k: page["es"][k] for k in SAMPLE_WORDS["es"]} == SAMPLE_WORDS["es"]
+    assert sample_order()["name"] == page["en"]["name"]
+
+
+def test_the_reports_and_the_math_name_each_activity_as_the_page_does():
+    """Second review finding (Dec 23): the reports said "Manejo" and "Impresión" where the page says "Bultos y
+    etiquetado" and "Impresión de trazos"."""
+    from app import mathview
+    for i, lang in enumerate(("en", "es")):
+        act = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))["cut"]["act"]
+        for key, word in act.items():
+            assert exports.W[lang][key] == word, (lang, key)
+        for key in ("spreading", "cutting", "handling", "plotter_handling", "printing", "roll_loading", "marker_making"):
+            assert mathview.N[key][i].startswith(act[key] + ","), (lang, key)
+
+
+def test_a_sample_an_earlier_version_saved_in_spanish_reads_in_english_on_an_english_page(db):
+    """Before Dec 23 the Spanish page sent the sample's name, product and description in Spanish, and a run kept
+    them so. On an English page they read in English; the store keeps them as saved."""
+    from app.sample import sample_order
+    pid = db.query(Profile).first().id
+    body = sample_order() | {"profile_id": pid}
+    view = service.preview_view(db, ADMIN, body)
+    view["name"] = "Orden de muestra"
+    view["inputs"] = dict(view["inputs"], product="Sudadera de cuello redondo, estilo S-100")
+    shown = words.localize(view, "en")
+    assert (shown["name"], shown["inputs"]["product"]) == ("Sample order", "Crew-neck sweatshirt, style S-100")
+    assert view["name"] == "Orden de muestra"
+    own = dict(view, inputs=dict(view["inputs"], choices=dict(view["inputs"]["choices"], sample=False)))
+    assert words.localize(own, "en")["name"] == "Orden de muestra"  # an order of a person's own keeps its words

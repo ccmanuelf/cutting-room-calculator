@@ -20,7 +20,7 @@ The tiles follow the answer in the order a cutting room plans: whether the order
 
 ## Cutting hours and capacity
 
-The cutting hours come from three resources: cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it. Pieces per week = ((pieces cut) × ((hours per week) ÷ (shift))) ÷ (shifts needed): what the room cuts in a week at this order's mix. The example runs one order through every step; the sections after it show how the fabric, the markers and the people's minutes are worked out.
+The cutting hours come from three resources: cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with marker printing on the plotters. Cutting hours = (larger of them) × (shift), shown in the answer to one decimal. With a support crew of 0, the cutting crew carries all of it. Pieces per week = ((pieces cut) × ((hours per week) ÷ (shift))) ÷ (shifts needed): what the room cuts in a week at this order's mix. The example runs one order through every step; the sections after it show how the fabric, the markers and the people's minutes are worked out.
 
 ```example
 Line 1, Item: Product 1
@@ -33,6 +33,7 @@ Line 1, Marker length: 8
 Line 1, Perimeter per piece: 72
 Maximum plies for this run: 40
 => Cutting hours: 4.52 h
+=> Cutting hours, as the answer shows them: 4.5 h
 => Pieces per week: 48846
 => Fabric, yd, marker 1: 644.44
 => Rolls, Body · Navy: 5
@@ -102,7 +103,7 @@ Line 1, Perimeter per piece: 60
 
 ## People and minutes
 
-Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
+Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Bundling and ticketing counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (bundling and ticketing) + (plotter handling), plus marker making when it is on. With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
 ## Cost
 

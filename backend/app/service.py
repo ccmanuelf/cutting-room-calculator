@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from .auth import Who
 from .engine.calc import InputError, calculate, planning_horizon
+from .engine.rounding import plain
 from .sample import apply_sample as _apply_sample
 from .engine.settings import legal_hours_per_week, load_seed, values
 from .mathview import show_number
@@ -279,7 +280,7 @@ def _apply_site(entries: dict, changes: dict) -> list[dict]:
     hours = entries["hours_per_week"]["value"]
     if hours is not None and not 0 < hours <= legal_hours_per_week(year):
         raise HTTPException(422, f"Hours per week must be above 0 and no more than the legal maximum for {year} "
-                                 f"({legal_hours_per_week(year):g} h)")
+                                 f"({plain(legal_hours_per_week(year))} h)")
     return changed
 
 
@@ -477,7 +478,7 @@ def list_results(db: Session, lang: str = "en") -> list[dict]:
     rows = db.scalars(select(Result).order_by(Result.id.desc())).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
     return [{"id": r.id, "name": words.order_name(r.name, lang), "created_at": r.created_at,
-             "created_by": r.created_by, "profile": words.name(names.get(r.profile_id, ""), lang),
+             "created_by": r.created_by, "profile": words.name(names.get(r.profile_id, ""), lang, set(names.values())),
              "quantity": r.output.get("order", {}).get("quantity"),
              "pieces_cut": r.output.get("order", {}).get("pieces_cut")} for r in rows]
 
