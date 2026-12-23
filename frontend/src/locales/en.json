@@ -3,7 +3,7 @@
     "title": "Cutting room calculator",
     "loadError": "The page could not reach the calculator's server. Start it with npm run backend, then reload.",
     "subtitle": "Cut plan, materials and cutting hours",
-    "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons, MIT License"
+    "footer": "Made by Manuel Campos for the manufacturing industry"
   },
   "shell": {
     "language": "Interface language",

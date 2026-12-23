@@ -3,7 +3,7 @@
     "title": "Calculadora de sala de corte",
     "loadError": "La página no pudo llegar al servidor de la calculadora. Inícielo con npm run backend y vuelva a cargar.",
     "subtitle": "Plan de corte, materiales y horas de corte",
-    "footer": "Por Manuel Campos · tipografías: Archivo y Source Sans 3, SIL Open Font License · iconos: Tabler Icons, licencia MIT"
+    "footer": "Hecho por Manuel Campos para la industria manufacturera"
   },
   "shell": {
     "language": "Idioma de la interfaz",
@@ -20,7 +20,7 @@
     "signOut": "Cerrar sesión",
     "dark": "Oscuro",
     "motion": "Animación",
-    "solo": "Modo individual · Admin",
+    "solo": "Modo individual · Administrador",
     "sideways": "Deslice de lado para ver todas las columnas"
   },
   "grid": {
@@ -36,8 +36,8 @@
   "roles": {
     "Reader": "Lector",
     "Creator": "Creador",
-    "PowerUser": "PowerUser",
-    "Admin": "Admin"
+    "PowerUser": "Usuario avanzado",
+    "Admin": "Administrador"
   },
   "signIn": {
     "title": "Iniciar sesión",
@@ -76,7 +76,7 @@
   },
   "settings": {
     "version": "Versión {version}, guardada {by} el {at}",
-    "readOnly": "Solo un PowerUser o Admin puede cambiar la configuración. Aquí puede verla.",
+    "readOnly": "Solo un Usuario avanzado o un Administrador puede cambiar la configuración. Aquí puede verla.",
     "notSet": "Sin valor",
     "estimate": "Estimado hasta medirlo",
     "groups": {
@@ -112,10 +112,10 @@
     "mode": "Quién usa esta calculadora",
     "soloNow": "La usa una persona, sin iniciar sesión, con todos los permisos.",
     "teamNow": "La usa un equipo. Cada persona inicia sesión y tiene un rol.",
-    "adminName": "Su nombre de usuario Admin",
+    "adminName": "Su nombre de usuario de Administrador",
     "turnTeamOn": "Cambiar a uso en equipo",
     "turnSoloOn": "Volver a una persona",
-    "teamOn": "El uso en equipo está activo. Usted entró como Admin.",
+    "teamOn": "El uso en equipo está activo. Usted entró como Administrador.",
     "soloOn": "El uso de una persona está activo. Se cerraron las sesiones.",
     "people": "Personas",
     "role": "Rol",
@@ -136,7 +136,7 @@
     "on": "Sí",
     "off": "No",
     "ifFit": "si los tendidos largos caben",
-    "readerNote": "Los lectores ven resultados guardados. Un Creador, PowerUser o Admin puede calcular un plan.",
+    "readerNote": "Los lectores ven resultados guardados. Un Creador, un Usuario avanzado o un Administrador puede calcular un plan.",
     "save": "Guardar resultado",
     "saved": "Guardado como resultado {id}.",
     "savedMeta": "Guardado {by}, {at} · {profile}, versión de configuración {version}",
@@ -343,10 +343,10 @@
     },
     "settings": {
       "title": "Configuración que usó este cálculo",
-      "readOnly": "Un PowerUser fija estos valores para su planta.",
-      "guideCreator": "Un PowerUser fija estos valores para su planta.",
-      "guidePower": "Como PowerUser o Admin puede ajustar cada valor a su planta, incluidas tarifas y tiempos.",
-      "power": "PowerUser y Admin",
+      "readOnly": "Un Usuario avanzado fija estos valores para su planta.",
+      "guideCreator": "Un Usuario avanzado fija estos valores para su planta.",
+      "guidePower": "Como Usuario avanzado o Administrador puede ajustar cada valor a su planta, incluidas tarifas y tiempos.",
+      "power": "Usuario avanzado y Administrador",
       "estimate": "Estimado",
       "estimates": "{n} valor es estimado hasta tomar el tiempo | {n} valores son estimados hasta tomar el tiempo",
       "oneRun": "Solo este cálculo",
@@ -451,10 +451,10 @@
       "name": "Ejemplo de la guía",
       "line": "Línea",
       "maxPlies": "Capas máximas para esta corrida",
-      "everyday": "Este ejemplo usa sus propias capas máximas, que solo un PowerUser o Admin puede fijar para un cálculo. Su resultado sigue el valor del sitio.",
+      "everyday": "Este ejemplo usa sus propias capas máximas, que solo un Usuario avanzado o un Administrador puede fijar para un cálculo. Su resultado sigue el valor del sitio.",
       "differs": "Su configuración difiere de la que usó el ejemplo de la guía, así que sus números pueden no coincidir con los de la guía.",
       "noFabric": "El ejemplo de la guía usa el tipo de tela {fabric}, que este perfil del sitio no tiene, así que no puede correr aquí tal como está escrito.",
-      "ownPlies": "Las capas máximas propias del ejemplo no se fijan en esta corrida (solo un PowerUser o Admin puede), así que sus números pueden no coincidir con los de la guía."
+      "ownPlies": "Las capas máximas propias del ejemplo no se fijan en esta corrida (solo un Usuario avanzado o un Administrador puede), así que sus números pueden no coincidir con los de la guía."
     },
     "older": "Este resultado se guardó con una versión anterior de la calculadora, para {n} pieza. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual. | Este resultado se guardó con una versión anterior de la calculadora, para {n} piezas. Sus números se quedan como se guardaron; no tiene lista de trazos, cálculo ni exportaciones. Vuelva a calcularlo para planear la misma orden con la calculadora actual.",
     "count": {
@@ -507,13 +507,13 @@
       "group": "Rol de la cuenta",
       "reader": "Lector",
       "creator": "Creador",
-      "poweruser": "PowerUser",
-      "admin": "Admin",
+      "poweruser": "Usuario avanzado",
+      "admin": "Administrador",
       "short": {
         "reader": "Lector",
         "creator": "Creador",
-        "poweruser": "Power",
-        "admin": "Admin"
+        "poweruser": "Avanzado",
+        "admin": "Adm."
       }
     },
     "paste": {

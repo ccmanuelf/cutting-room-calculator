@@ -310,3 +310,18 @@ def test_a_sample_an_earlier_version_saved_in_spanish_reads_in_english_on_an_eng
     assert view["name"] == "Orden de muestra"
     own = dict(view, inputs=dict(view["inputs"], choices=dict(view["inputs"]["choices"], sample=False)))
     assert words.localize(own, "en")["name"] == "Orden de muestra"  # an order of a person's own keeps its words
+
+
+def test_every_spanish_word_table_names_the_roles_in_spanish():
+    """The owner's Mac recheck (Dec 23): Spanish read "PowerUser" and "Admin". Every Spanish text the backend writes
+    (messages, setting labels and notes, note codes, report words) names the roles Lector, Creador, Usuario avanzado
+    and Administrador, the embroidery calculator's words."""
+    english = re.compile(r"\b(Reader|Creator|PowerUser|Power|Admin)\b")
+    spanish = [*words.FIXED.values(), *(t for pair in (*words.SITE.values(), *words.FABRIC.values()) for t in pair),
+               *(es for _en, es in words.NOTE_TEXT.values()),
+               *(v for v in exports.W["es"].values() if isinstance(v, str))]
+    assert [text for text in spanish if english.search(text)] == []
+    assert words.say("Only a PowerUser or Admin can change settings", "es") == \
+        "Solo un Usuario avanzado o un Administrador puede cambiar los ajustes"
+    assert words.say("A Reader views results; ask a Creator to run the plan", "es") == \
+        "Un Lector ve resultados; pida a un Creador que calcule el plan"

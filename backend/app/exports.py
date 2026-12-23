@@ -42,7 +42,8 @@ def _int(value) -> str:
 # ----------------------------------------------------------------------------------------------- the words
 W = {
     "en": {
-        "app": "Cutting room calculator", "by": "By Manuel Campos", "page": "Page {n}",
+        "app": "Cutting room calculator", "by": "Made by Manuel Campos for the manufacturing industry",
+        "page": "Page {n}",
         "result": "Result", "product": "Product or style", "description": "Description",
         "product_line": "Product: {product}", "no_product": "The order names no product",
         "not_named": "not named in the order",
@@ -60,7 +61,7 @@ W = {
         "units_us": "US units (yd, in)", "units_metric": "metric units (m, cm)",
         "preview": "not saved",
         # sections
-        "hours": "Cutting hours and capacity", "layplan": "Lay plan and marker list", "materials": "Fabric and rolls",
+        "hours": "Cutting hours and capacity", "layplan": "Marker list and lay plan", "materials": "Fabric and rolls",
         "cost": "Cost",
         "q_hours": "How many cutting hours does this order take with the crews as they are, and what does the room "
                    "cut in a week at this mix?",
@@ -141,7 +142,8 @@ W = {
         "src_entered": "entered", "src_sample": "sample's own setting", "src_earlier": "before this setting",
     },
     "es": {
-        "app": "Calculadora de sala de corte", "by": "Por Manuel Campos", "page": "Página {n}",
+        "app": "Calculadora de sala de corte", "by": "Hecho por Manuel Campos para la industria manufacturera",
+        "page": "Página {n}",
         "result": "Resultado", "product": "Producto o estilo", "description": "Descripción",
         "product_line": "Producto: {product}", "no_product": "La orden no nombra un producto",
         "not_named": "no se nombra en la orden",
@@ -159,7 +161,7 @@ W = {
         "meta_solo": "{result} · calculado en esta computadora el {at} · {profile}, versión de configuración {version} · {units}",
         "units_us": "unidades de EE. UU. (yd, in)", "units_metric": "unidades métricas (m, cm)",
         "preview": "sin guardar",
-        "hours": "Horas de corte y capacidad", "layplan": "Plan de tendidos y lista de trazos",
+        "hours": "Horas de corte y capacidad", "layplan": "Lista de trazos y plan de tendidos",
         "materials": "Tela y rollos", "cost": "Costo",
         "q_hours": "¿Cuántas horas de corte toma esta orden con las cuadrillas como están, y cuánto corta la sala en "
                    "una semana con esta mezcla?",
@@ -793,7 +795,7 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
                          [(w["printing"], f'{_num(mi["printing"], 2)} min')])],
     )
 
-    # 2. Lay plan and marker list
+    # 2. Marker list and lay plan
     table_len = float(st[("site", "table_length_yd")]["value"])
     n_markers = len(out["markers"])
     lay_conditions = [order_cond,
@@ -944,7 +946,7 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us", tz: str | None =
                     conditions=w["conditions"], answer=w["answer"], math=w["math"], math_lead=w["math_lead"],
                     appendix=w["appendix"], appendix_lead=w["appendix_lead"], defaults=w["defaults"],
                     defaults_lead=w["defaults_lead"], no_defaults=w["no_defaults"], standalone=w["standalone"],
-                    footer=f'{w["app"]} · {w["by"]} · {w["page"]}')
+                    footer=f'{w["by"]} · {w["page"]}')
     appendix = []
     widths = {w["t_lines"]: [10, 26, 14, 18, 22, 16, 16, 14, 16, 14],
               w["t_markers"]: [10, 34, 26, 14, 14, 16, 14, 20, 20],
@@ -972,7 +974,7 @@ def _source(q, w: dict) -> str:
 
 
 # Sheet names a spreadsheet takes (31 characters at most) for titles longer than that.
-SHORT_SHEETS = {"Plan de tendidos y lista de trazos": "Tendidos y trazos"}
+SHORT_SHEETS = {"Lista de trazos y plan de tendidos": "Trazos y tendidos"}
 TABLE_WORD = {"en": "table", "es": "tabla"}
 
 

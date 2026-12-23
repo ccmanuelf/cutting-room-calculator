@@ -163,3 +163,12 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent: the cost table and the chart show the marker paper rounded alone again; the
     cost tile and the cost line add up, the minutes table's labor total reads the cost line's labor, and SPEC AC29
     and `docs/SETTLED.md` 49 say so.
+
+- **2026-12-23 — The sample's blank name reads in the page's language too** (pull request 12)
+  - Produced: the Spanish view named a blank order "Orden sin nombre", then the sample's own-words step wrote the
+    stored name back over it, so a sample saved with a blank name read "Untitled order" on the Spanish heading,
+    reports and download names while the saved list said "Orden sin nombre".
+  - Wrong: one name for one order on the list and another on the result it opens.
+  - Caught by: the owner's recheck on his Mac.
+  - Decision: the owner's recheck list asked that a blank-named order read "Orden sin nombre" everywhere in Spanish;
+    the sample's name now takes the blank-name rule after its own words (`words.localize`). No figure changed.

@@ -88,7 +88,7 @@ function readOnly(entry: SettingEntry) {
     return entry.value ? t('settings.on') : t('settings.off')
   if (entry.value === null || entry.value === undefined)
     return t('settings.notSet')
-  return exactNumber(Number(toShown(Number(entry.value), entry.unit, units.value)))
+  return exactNumber(Number(toShown(Number(entry.value), entry.unit, units.value)), entry.unit)
 }
 
 function sourceLabel(source: string) {

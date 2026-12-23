@@ -31,7 +31,7 @@ function changed(c: { to: unknown, unit: string }) {
     return c.to ? t('settings.on') : t('settings.off')
   if (c.to === null || c.to === undefined || c.to === '')
     return t('settings.notSet')
-  const value = exactNumber(Number(toShown(Number(c.to), c.unit, units.value)))
+  const value = exactNumber(Number(toShown(Number(c.to), c.unit, units.value)), c.unit)
   const unit = ['count', 'on/off'].includes(c.unit) ? '' : unitWord(shownUnit(c.unit))
   return unit ? `${value} ${unit}` : value
 }

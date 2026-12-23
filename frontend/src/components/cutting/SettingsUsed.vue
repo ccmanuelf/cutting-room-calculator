@@ -25,7 +25,7 @@ function shown(s: SettingUsed): string {
   if (s.value === null || s.value === undefined)
     return t('cut.settings.notSet')
   const unit = shownUnit(s.unit, units.value)
-  const text = exactNumber(toShown(Number(s.value), s.unit, units.value) as number)
+  const text = exactNumber(toShown(Number(s.value), s.unit, units.value) as number, s.unit)
   if (unit.startsWith('$/'))
     return `$${text}${unit.slice(1)}`
   return `${text} ${unit === 'count' ? '' : unitWord(unit)}`.trim()

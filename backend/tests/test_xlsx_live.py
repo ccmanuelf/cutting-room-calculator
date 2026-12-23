@@ -46,7 +46,7 @@ def skipped(sheet, coord: str) -> bool:
         return col in ("D", "E")
     if sheet.title == "Inputs":
         return col == "F"
-    return col == "E" and sheet.title in ("Cutting hours and capacity", "Lay plan and marker list",
+    return col == "E" and sheet.title in ("Cutting hours and capacity", "Marker list and lay plan",
                                           "Fabric and rolls", "People and crew hours", "Cost")
 
 

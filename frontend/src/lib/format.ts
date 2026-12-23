@@ -105,9 +105,13 @@ export function when(iso: string): string {
 }
 
 /** A setting as the calculation used it: every digit it has, never rounded (the Dec 17 review found 0.3627 shown as
- * 0.36), grouped the reader's way. Floating-point noise past 10 significant digits is dropped. */
-export function exactNumber(value: number): string {
+ * 0.36), grouped the reader's way. Floating-point noise past 10 significant digits is dropped. A year (its unit is
+ * "year") is a label, not a quantity, so it takes no thousands separator: 2027, never 2,027 (the owner's Mac recheck,
+ * Dec 23). */
+export function exactNumber(value: number, unit?: string): string {
   const clean = Number(value.toPrecision(10))
+  if (unit === 'year')
+    return String(clean)
   const digits = (String(clean).split('.')[1] ?? '').length
   return number(clean, Math.min(digits, 10))
 }
