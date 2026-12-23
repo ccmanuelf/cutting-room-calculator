@@ -108,3 +108,14 @@ owner's settled list, updated Dec 19, 2026.
     puts all the work on the cutting crew. Why: in the owner's Dec 20 test, a room with two cutters and one support
     person either had the support work charged to the cutters or, with the support person added to the crew, got an
     answer that was too short. Roll loading stays with the cutting crew, who load each roll at the table.
+
+## Settled Dec 23 (the owner's yes to fix the older-data and translation review)
+
+47. One section order everywhere (Dec 23): the shift (hours and capacity) > fabric > markers > people > cost, on the
+    page, in the report body, the full tables of the PDF, XLSX and CSV, and the guide (EN and ES); settings and notes
+    stay at the end.
+48. A store an older version wrote reads in today's shape and wording, no stored value changed and no fabric type,
+    profile or site added or removed; a saved result missing a part opens as an earlier version's result, numbers as
+    saved. Flags, warnings and version notes are kept as codes and written in the reader's language; the seed's own
+    names read in Spanish on the Spanish page and reports, and names a person typed stay as typed.
+49. Every shown number rounds half up on its decimal value, as the page and the workbook do, with its trailing zeros.

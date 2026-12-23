@@ -15,6 +15,7 @@ import csv
 import io
 import json
 from dataclasses import dataclass, field
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -189,8 +190,8 @@ W = {
         "hours_axis": "Horas",
         "chart_minutes": "Minutos de las cuadrillas por actividad", "chart_minutes_caption":
             "En qué se van los {total} minutos de las cuadrillas. La impresión corre en los plotters, aparte.",
-        "spreading": "Tendido", "roll_loading": "Carga de rollo", "cutting": "Corte", "handling": "Manejo",
-        "plotter_handling": "Manejo del plotter", "marker_making": "Trazado", "printing": "Impresión",
+        "spreading": "Tendido", "roll_loading": "Carga de rollos", "cutting": "Corte", "handling": "Manejo",
+        "plotter_handling": "Manejo del plotter", "marker_making": "Hechura de trazos", "printing": "Impresión",
         "layplan_label": "Tendidos", "spreads_unit": "tendidos", "spread_unit": "tendido",
         "layplan_line": "{plies} capas en total · {pieces} piezas cortadas para {ordered} pedidas ({over} de más).",
         "markers_line": "{markers} trazo{s} por dibujar.",
@@ -216,7 +217,7 @@ W = {
         "c_max_plies": "{fabric}: capas máximas", "c_end": "{fabric}: margen por extremo",
         "c_roll": "{fabric}: largo del rollo", "c_splice": "{fabric}: margen de empalme",
         "c_relax": "{fabric}: reposo", "c_floor": "Altura mínima preferida", "c_table": "Largo de la mesa",
-        "c_rates": "Tarifas", "c_paper": "Papel e impresión de trazo",
+        "c_rates": "Tarifas", "c_paper": "Papel e impresión de trazos",
         "estimate": "estimado", "one_run": "solo esta corrida", "sample": "ejemplo publicado", "default": "por defecto",
         "t_lines": "Líneas de la orden", "t_markers": "Lista de trazos", "t_spreads": "Tendidos",
         "t_minutes": "Minutos", "t_capacity": "Capacidad", "t_bom": "Tela y rollos", "t_cost": "Costo",
@@ -426,7 +427,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
                           refs.code(item["sets"], refs.sets(item["row"], n)),
                           refs.code(m["copies"], refs.spreads(n)) if first else "",
                           refs.code(m["plies"], refs.plies(n)) if first else "",
-                          length(m["marker_length_yd"], f"marker_len_m{n}") if first else "",
+                          length(m["marker_length_yd"], f"marker_len_m{n}", 3) if first else "",
                           length(m["lay_length_yd"], f"lay_m{n}") if first else ""])
     spreads = [[w["spread"], w["marker"], w["group"], w["plies"], w["lay"].replace("yd", lu),
                 w["fabric_yd"].replace("yd", lu), w["items"], w["pieces"]]]
@@ -451,15 +452,13 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
     minutes = [[w["item"], w["value"], w["unit"]]] + [
         [w[key], refs.code(mi[key], minute_codes[key], 2), "min"] for key in minute_codes]
     c = out["capacity"]
-    crew_min, support_min, printing = refs.first("crew_min"), refs.first("support_min"), minute_codes["printing"]
+    printing = minute_codes["printing"]
     capacity = [[w["item"], w["value"], w["unit"]],
-                [w["hours_label"], refs.code(c["cutting_hours"], "hours", 2), "h"],
+                [w["hours_label"], refs.code(c["cutting_hours"], "hours", 1), "h"],
                 [w["c_shifts"].format(n="", s="s").strip().capitalize() if lang == "en" else "Turnos",
-                 refs.code(c["shifts"], "shifts", 4), "shifts" if lang == "en" else "turnos"],
-                [w["crew_h"], refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
-                                       refs.vals[crew_min] / 60 if crew_min else None), "h"],
-                [w["support_h"], refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
-                                          refs.vals[support_min] / 60 if support_min else None), "h"],
+                 refs.code(c["shifts"], "shifts", 2), "shifts" if lang == "en" else "turnos"],
+                # The crews' hours as the tiles and the people section show them: they add up to the work hours.
+                *[[w[key], part, "h"] for key, part in zip(("crew_h", "support_h"), crew_parts(refs, c), strict=True)],
                 [w["plotter_h"], refs.num(c["plotter_hours"], f"({printing})/60" if printing else None, 2,
                                           refs.vals[printing] / 60 if printing else None), "h"],
                 [w["table_h"], refs.code(c["table_hours"], refs.first("table_hours"), 2), "h"],
@@ -474,11 +473,13 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
         mine = [m["number"] for m in out["markers"] if m["group"] == g["group"]]
         fabric_code = refs.first(f"fabric_group_{gc}") or (f"fabric_marker_m{mine[0]}" if len(mine) == 1 else None)
         rows = rows_of_group.get(g["group"], [])
-        bom.append([g["group"], length(g["fabric_yd"], fabric_code), refs.code(g["rolls"], f"rolls_group_{gc}"),
+        bom.append([g["group"], length(g["fabric_yd"], fabric_code, 1), refs.code(g["rolls"], f"rolls_group_{gc}"),
                     refs.summed(g["ordered"], [f"quantity_{r}" for r in rows]),
                     refs.summed(g["pieces"], [refs.cut(i["row"], n) for n in mine for i in markers[n]["items"]])])
-    result = {w["t_lines"]: lines, w["t_markers"]: mlist, w["t_spreads"]: spreads, w["t_bom"]: bom,
-              w["t_minutes"]: minutes, w["t_capacity"]: capacity}
+    # The sections' order (the owner, Dec 22): the shift (hours and capacity), the fabric, the markers (the marker
+    # list, its spreads and the order lines they cut), the people (minutes), then the cost; settings and notes close.
+    result = {w["t_capacity"]: capacity, w["t_bom"]: bom, w["t_markers"]: mlist, w["t_spreads"]: spreads,
+              w["t_lines"]: lines, w["t_minutes"]: minutes}
     if _shows_cost(view):
         cost = out["cost"]
         rate = {key: refs.by_src.get(f"setting:site:{name}") for key, name in
@@ -509,8 +510,8 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
                 value = "—"
         settings.append([row["label"], value, words.unit(unit, lang), _source_word(row, w), ", ".join(_tags(row, w))])
     result[w["t_settings"]] = settings
-    notes = [[w["kind"], w["message"]]] + [[w["flag"], f] for f in out.get("flags", [])] + [
-        [w["warning"], x] for x in out["warnings"]]
+    notes = [[w["kind"], w["message"]]] + [[w["flag"], words.note_text(f, lang)] for f in out.get("flags", [])] + [
+        [w["warning"], words.note_text(x, lang)] for x in out["warnings"]]
     result[w["t_notes"]] = notes if len(notes) > 1 else notes + [[w["none"], ""]]
     if not live_cells:
         result = {name: [[live.plain(v) for v in r] for r in rows_] for name, rows_ in result.items()}
@@ -591,6 +592,18 @@ def shown_parts(total: live.X, a: live.X, b: live.X, places: int = 2) -> tuple[l
     a_e = f"{r(a.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},{gap},0),IF({gap}<0,IF({ka_e}<={kb_e},{gap},0),0))"
     b_e = f"{r(b.expr)}+IF({gap}>0,IF({ka_e}>={kb_e},0,{gap}),IF({gap}<0,IF({ka_e}<={kb_e},0,{gap}),0))"
     return live.X(av, a_e, places, a.unit), live.X(bv, b_e, places, b.unit)
+
+
+def crew_parts(refs: Refs, c: dict) -> tuple[live.X, live.X]:
+    """The cutting and support crews' hours as every place shows them: each part rounded, and the two adding up to
+    the crews' work hours as shown (shown_parts)."""
+    crew_min, support_min = refs.first("crew_min"), refs.first("support_min")
+    work = refs.code(c["work_hours"], "work_h", 2)
+    crew_work = refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
+                         refs.vals[crew_min] / 60 if crew_min else None)
+    support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
+                            refs.vals[support_min] / 60 if support_min else None)
+    return shown_parts(work, crew_work, support_work)
 
 
 def section_of(step_key: str, code: str, costs: bool) -> str:
@@ -711,12 +724,13 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         relax = st.get((f"fabric:{f}", "relaxation_h"))
         if relax and relax["value"]:
             hour_conditions.append(setting(f"fabric:{f}", "relaxation_h", w["c_relax"].format(fabric=f)))
-    hour_parts = [(w["crew_h"], c["crew_hours"], c["shifts_crew"])]
+    crew_shown, support_shown = crew_parts(refs, c)
+    hour_parts = [(w["crew_h"], c["crew_hours"], c["shifts_crew"], crew_shown.value)]
     if c["support_crew"]:
-        hour_parts.append((w["support_h"], c["support_hours"], c["shifts_support"]))
-    hour_parts.append((w["plotter_h"], c["plotter_hours"], c["shifts_plotter"]))
+        hour_parts.append((w["support_h"], c["support_hours"], c["shifts_support"], support_shown.value))
+    hour_parts.append((w["plotter_h"], c["plotter_hours"], c["shifts_plotter"], c["plotter_hours"]))
     if c["relaxation_on"]:
-        hour_parts.append((w["table_h"], c["table_hours"], c["shifts_table"]))
+        hour_parts.append((w["table_h"], c["table_hours"], c["shifts_table"], c["table_hours"]))
     picked = max(range(len(hour_parts)), key=lambda j: hour_parts[j][2])
     crew_total = mi["crew"] + mi["marker_making"]
     activity = [(key, mi[key]) for key in ("spreading", "roll_loading", "cutting", "handling", "plotter_handling",
@@ -729,19 +743,14 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
          Live(w["capacity_line"], pw=refs.code(c["pieces_per_week"], "pieces_week"),
               plw=refs.code(c["plies_per_week"], "plies_week"), ph=refs.code(c["pieces_per_hour"], "pieces_hour"))],
         visuals=[K.BarChart(w["chart_hours"], w["chart_hours_caption"], [p[0] for p in hour_parts],
-                            [p[1] for p in hour_parts], [_num(p[1], 2) for p in hour_parts], picked, "",
+                            [p[1] for p in hour_parts], [_num(p[3], 2) for p in hour_parts], picked, "",
                             w["hours_axis"])],
         ticks=(c["cutting_hours"], c["horizon_hours"]),
     )
 
     # 4. People: who does the work and how many hours each crew puts in (the owner's order, Dec 22)
-    crew_min, support_min = refs.first("crew_min"), refs.first("support_min")
     work = refs.code(c["work_hours"], "work_h", 2)
-    crew_work = refs.num(c["crew_hours"], f"({crew_min})/60" if crew_min else None, 2,
-                         refs.vals[crew_min] / 60 if crew_min else None)
-    support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
-                            refs.vals[support_min] / 60 if support_min else None)
-    crew_work, support_work = shown_parts(work, crew_work, support_work)
+    crew_work, support_work = crew_parts(refs, c)
     people_conditions = [order_cond, hour_conditions[1], hour_conditions[2],
                          (w["c_ticketing"], w["per_piece_t"] if choices.get("ticketing") == "piece" else w["per_stack"],
                           [], False)]
@@ -929,7 +938,7 @@ def pdf_report(view: dict, lang: str = "en", units: str = "us", tz: str | None =
               w["t_settings"]: [60, 22, 20, 30, 38], w["t_notes"]: [26, 144]}
     for name, rows in tables(view, lang, units, refs=refs).items():
         width = widths.get(name, [70, 50, 50])
-        numeric = {j for j, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float))}
+        numeric = {j for j, v in enumerate(rows[1] if len(rows) > 1 else []) if isinstance(v, (int, float, Decimal))}
         appendix.append(K.Table(name, [str(v) for v in rows[0]], [[str(v) for v in r] for r in rows[1:]], width,
                                 numeric))
     return K.Report(w["app"], view["name"], _meta(view, lang, units, tz), words, cover, [], sections, appendix,
@@ -946,6 +955,20 @@ def _source(q, w: dict) -> str:
         return w["src_choice"]
     kind = q.src.split(":", 1)[0]
     return {"input": w["src_input"], "setting": w["src_setting"], "plan": w["src_plan"]}.get(kind, "")
+
+
+# Sheet names a spreadsheet takes (31 characters at most) for titles longer than that.
+SHORT_SHEETS = {"Plan de tendidos y lista de trazos": "Tendidos y trazos"}
+TABLE_WORD = {"en": "table", "es": "tabla"}
+
+
+def sheet_name(title: str, taken: list[str], lang: str) -> str:
+    """A sheet's name: its title, shortened where it is longer than a sheet name may be, and a full table that shares
+    its section's title (Fabric and rolls, Cost) named as the table, never "Fabric and rolls1"."""
+    name = SHORT_SHEETS.get(title, title)[:31]
+    if name in taken:
+        name = f"{name} ({TABLE_WORD[lang]})"[:31]
+    return name
 
 
 def _put(ws, row: int, col: int, value, font=None, formulas: bool = True):
@@ -1015,9 +1038,11 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         wb.defined_names[code] = DefinedName(code, attr_text=f"'{ws.title}'!$D${row}")
 
     summary = wb.active
-    summary.title = w["summary"][:31]
-    sheets = {p.key: wb.create_sheet(p.title[:31]) for p in parts}
-    inputs = wb.create_sheet(w["inputs_sheet"][:31])
+    summary.title = sheet_name(w["summary"], [], lang)
+    sheets = {}
+    for p in parts:
+        sheets[p.key] = wb.create_sheet(sheet_name(p.title, wb.sheetnames, lang))
+    inputs = wb.create_sheet(sheet_name(w["inputs_sheet"], wb.sheetnames, lang))
 
     inputs.cell(1, 1, w["inputs_sheet"]).font = title_font
     inputs.cell(2, 1, w["inputs_lead"]).font = muted
@@ -1151,7 +1176,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         ws.column_dimensions[col].width = width
 
     for name, rows in tables(view, lang, units, True, refs).items():
-        sheet = wb.create_sheet(name[:31])
+        sheet = wb.create_sheet(sheet_name(name, wb.sheetnames, lang))
         header_row(sheet, 1, rows[0])
         for i, r_ in enumerate(rows[1:], start=2):
             for j, v in enumerate(r_, start=1):
@@ -1213,7 +1238,7 @@ def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None =
         "order": {"name": view["name"], "quantity": out["order"]["quantity"], "unit": "pieces"},
         "work_lines": work,
         "material_lines": material,
-        "flags": list(out.get("flags", [])) + list(out["warnings"]),
+        "flags": [words.note_text(f, "en") for f in list(out.get("flags", [])) + list(out["warnings"])],
     }
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 

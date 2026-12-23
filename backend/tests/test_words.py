@@ -77,6 +77,8 @@ def messages() -> list[tuple[str, str]]:
             if name not in ("HTTPException", "InputError", "PlanError", "warnings.append", "flags.append"):
                 continue
             arg = node.args[-1] if name == "HTTPException" else node.args[0]
+            if isinstance(arg, ast.Dict):  # a note kept as a code: test_every_note_code_has_its_spanish
+                continue
             if ast.unparse(arg) == "str(err)":  # an engine message passed on, checked where it is written
                 continue
             found.append((f"{path.name}:{node.lineno}", _sample(arg, path.name)))
@@ -104,9 +106,40 @@ def test_plural_fields_take_plural_verbs():
 
 
 def test_a_name_the_person_typed_stays_as_typed():
-    assert words.say("Body: Maximum plies", "es") == "Body: Máximo de capas"
-    assert words.say("Body · Heather", "es") == "Body · Heather"
+    assert words.say("Denim: Maximum plies", "es") == "Denim: Máximo de capas"
+    assert words.say("Denim · Heather", "es") == "Denim · Heather"
     assert words.say("Not Found", "es") == "Not Found"
+
+
+def test_the_seed_names_read_in_spanish_and_stay_stored_in_english():
+    assert words.say("Body: Maximum plies", "es") == "Cuerpo: Máximo de capas"
+    assert words.group("Body · Heather", "es") == "Cuerpo · Heather"
+    assert words.name("Site A", "es") == "Planta A" and words.name("Site A", "en") == "Site A"
+    page = json.loads((LOCALES / "es.json").read_text(encoding="utf-8"))["names"]
+    assert page == words.NAMES
+    seed = load_seed()["site_profiles"]
+    assert {p["name"] for p in seed} | {f["name"] for p in seed for f in p["fabric_types"]} == set(words.NAMES)
+
+
+def test_every_note_code_has_its_spanish():
+    values = {"name": "spread_fixed_min", "value": "0.3627", "unit": "min/ply", "fabric": "Body", "rows": "Rows 1, 2",
+              "lay": "12.06", "table": "12", "group": "Body · Navy", "hours": "48", "year": "2027", "legal": "46",
+              "row": "3", "n": "4"}
+    for code, (english, spanish) in words.NOTE_TEXT.items():
+        note = {"code": code} | {k: v for k, v in values.items() if "{" + k + "}" in english or k == "name"
+                                 and code == "estimate"}
+        es = words.note_text(note, "es")
+        assert es != words.note_text(note, "en"), code
+        assert not re.findall(r"\b(the|is|must|missing|than|and|or|per|Row|Rows|not|Body)\b", es), es
+        # The English a run kept before the codes reads as the same code.
+        assert words.to_code(words.note_text(note, "en")) == note, code
+
+
+def test_an_older_note_reads_part_by_part_in_todays_words():
+    note = "Crew; Plotters; Body: Maximum plies; Fabric type Denim added; Cutting ra"
+    assert words.version_note(None, note, "es") == \
+        "Cuadrilla de corte; Plotters; Cuerpo: Máximo de capas; Tipo de tela Denim agregado; Cutting ra"
+    assert words.version_note(None, note, "en").startswith("Cutting crew; Plotters; Body: Maximum plies")
 
 
 # ----- the settings' words, the same on the page and in the reports -----------------------------------------------
@@ -216,8 +249,8 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
     settings = {r[0]: r for r in rows if len(r) >= 3}
     assert settings["Cuadrilla de apoyo"][1:3] == ["1", "personas"]
     assert settings["Manejo del plotter"][1:3] == ["3", "min/trazo impreso"]
-    assert settings["Body: Máximo de capas"][1] == "32"
+    assert settings["Cuerpo: Máximo de capas"][1] == "32"
     flags = [r[1] for r in rows if r and r[0] == "Aviso"]
     assert flags and all("estimate" not in f for f in flags)
     english = {r[0] for r in rows if r}
-    assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies"}
+    assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies", "Body: Máximo de capas"}

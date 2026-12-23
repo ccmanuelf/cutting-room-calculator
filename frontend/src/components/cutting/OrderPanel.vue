@@ -5,6 +5,7 @@ import { IconClipboardList, IconCopy, IconMinus, IconPlus, IconTags, IconTicket,
 import { computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GuideHint from '@/components/calc/GuideHint.vue'
+import { shippedName } from '@/lib/names'
 import { DEFAULTS, fieldsFor } from '@/lib/order'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { unitWord } from '@/lib/settingWords'
@@ -69,7 +70,7 @@ function described(line: Line, key: FieldKey) {
   return ids.length ? ids.join(' ') : undefined
 }
 const lineBad = (line: Line) => fields.value.some(f => message(line, f.key))
-const title = (line: Line) => [line.values.item, line.values.size, line.values.color, line.values.fabric_type].filter(Boolean).join(' · ')
+const title = (line: Line) => [line.values.item, line.values.size, line.values.color, shippedName(String(line.values.fabric_type ?? ''))].filter(Boolean).join(' · ')
 
 async function onEnter(event: KeyboardEvent, line: Line, key: FieldKey) {
   const last = fields.value.at(-1)!.key
@@ -135,7 +136,7 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
               @paste="onPaste($event, line, f.key)"
             >
               <option value="">{{ t('cut.order.choose') }}</option>
-              <option v-for="o in fabrics" :key="o" :value="o">{{ o }}</option>
+              <option v-for="o in fabrics" :key="o" :value="o">{{ shippedName(o) }}</option>
             </select>
             <input
               v-else

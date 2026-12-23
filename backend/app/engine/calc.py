@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
+from decimal import ROUND_HALF_UP, Decimal
 
 from .layplan import PlanError, Segment, Spread, mixed_marker_spreads, plan_estimate_group
 from .settings import legal_hours_per_week
 
 INCH_PER_YD = 36.0
+
+
+def _two_places(value: float) -> str:
+    """A length for a message, rounded half up as every shown number is (22.985 reads 22.99)."""
+    return str(Decimal(f"{value:.15g}").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 class InputError(ValueError):
@@ -227,7 +233,7 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             if m + e_yd > table + 1e-9:
                 who = f"Row {lines[rows[0]]['no']}" if len(rows) == 1 else \
                     "Rows " + ", ".join(str(lines[i]["no"]) for i in rows)
-                warnings.append(f"{who}: the lay ({m + e_yd:.2f} yd) is longer than the table ({table:g} yd)")
+                warnings.append(f"{who}: the lay ({_two_places(m + e_yd)} yd) is longer than the table ({table:g} yd)")
             new_rows = [i for i in rows if lines[i]["new_marker"]]
             plan = {"rows": rows, "sets": sets, "planned": quantities, "repeats_each": each, "repeats": repeats,
                     "spreads": n, "plies": plies, "splice": splice}

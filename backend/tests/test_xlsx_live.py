@@ -142,9 +142,10 @@ def test_no_number_is_stored_as_text(db):
     """Review finding from the thread calculator: numbers written as text ("5", "1,540.8") do not add up."""
     view = view_for(db, "two markers, two colors")
     _, plain = books(view)
-    for name in ("Order lines", "Marker request list", "Spreads", "Fabric and rolls1", "Minutes", "Capacity", "Cost1"):
-        if name not in plain.sheetnames:
-            continue
+    names = ("Capacity", "Fabric and rolls (table)", "Marker request list", "Spreads", "Order lines", "Minutes",
+             "Cost (table)")
+    assert set(names) <= set(plain.sheetnames)
+    for name in names:
         for row in plain[name].iter_rows(min_row=2):
             for c in row:
                 if isinstance(c.value, str):

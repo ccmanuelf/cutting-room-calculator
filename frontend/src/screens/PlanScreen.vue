@@ -24,6 +24,7 @@ import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
+import { shippedName, storedName } from '@/lib/names'
 import { session } from '@/lib/session'
 import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
@@ -37,6 +38,8 @@ export interface Fill {
   choices: Partial<RunChoices>
   profile_id?: number
   one_run?: OneRun
+  /** Set by the guide's "Try it": the example's fabric type, and whether its own maximum plies could not be set. */
+  guide?: { fabric: string, pliesSkipped: boolean }
 }
 
 // The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
@@ -61,6 +64,7 @@ const lines = ref<Line[]>([blankLine()])
 const mode = ref<Mode>('known')
 const choices = reactive<RunChoices>({ ...DEFAULT_CHOICES })
 const sample = ref(false)
+const fromGuide = ref<Fill['guide'] | null>(null)
 const oneRunSite = reactive<Record<string, string>>({})
 const oneRunFabrics = reactive<Record<string, Record<string, string | boolean>>>({})
 const oneRunPick = ref('')
@@ -96,6 +100,7 @@ function apply(fill: Partial<Fill>, isSample = false) {
   const { horizon_days: oldHorizon, ...c } = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
   Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? oldHorizon ?? 1 })
   sample.value = isSample || !!c.sample
+  fromGuide.value = fill.guide ?? null
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
   for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
   // The Dec 17 review found "Run again" dropped the one-run changes; they come back with the inputs now.
@@ -253,6 +258,7 @@ async function save() {
 // ------------------------------------------------------------------ editing (rules 14, 15, 17)
 function edited() {
   sample.value = false
+  fromGuide.value = null
   undoNote.edited()
 }
 function onEdit(id: number, key: FieldKey, value: string) {
@@ -418,6 +424,21 @@ const emptyDetail = computed(() => {
 })
 const sampleSource = computed(() => t('cut.sample.source'))
 
+// A guide example opened with "Try it" on settings that are not the guide's: said plainly, so a different number is
+// never read as the guide's (the Dec 22 review, C16). The settings that differ are the run's own list against the
+// shipped defaults: every site setting but rates and costs, and the example's fabric type.
+const guideNote = computed(() => {
+  const g = fromGuide.value
+  if (!g)
+    return ''
+  if (settings.value && !fabrics.value.includes(g.fabric))
+    return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric) })
+  if (g.pliesSkipped)
+    return t('cut.guideIn.ownPlies')
+  const differs = view.value?.differs_from_default ?? []
+  return differs.some(d => !d.cost && (!d.name.includes('.') || d.name.startsWith(`${g.fabric}.`))) ? t('cut.guideIn.differs') : ''
+})
+
 // ------------------------------------------------------------------ one-run settings (PowerUser and Admin)
 const settingOptions = computed(() => {
   const s = settings.value
@@ -425,7 +446,7 @@ const settingOptions = computed(() => {
     return []
   const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
   const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${f.name}: ${settingFabricLabel(k, e as { label: string })}` })))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${shippedName(f.name)}: ${settingFabricLabel(k, e as { label: string })}` })))
   return [...site, ...fab]
 })
 function addOverride() {
@@ -461,7 +482,7 @@ const oneRunLabel = (key: string) => {
 }
 const fabricLabel = (fabric: string, key: string) => {
   const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${fabric}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
+  return `${shippedName(fabric)}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -496,7 +517,7 @@ const fabricLabel = (fabric: string, key: string) => {
       <label class="pick">
         <span>{{ t('cut.order.profile') }}</span>
         <select v-model="profileId" data-testid="profile">
-          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ p.name }}</option>
+          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ shippedName(p.name) }}</option>
         </select>
       </label>
     </div>
@@ -515,6 +536,7 @@ const fabricLabel = (fabric: string, key: string) => {
               <ExportLinks v-if="savedId !== null" :id="savedId" />
             </template>
           </PlanAnswer>
+          <p v-if="guideNote" class="problem" data-testid="guide-differs">{{ guideNote }}</p>
           <p v-if="problem" role="alert" class="problem" data-testid="problem">{{ problem }}</p>
         </div>
         <OrderPanel

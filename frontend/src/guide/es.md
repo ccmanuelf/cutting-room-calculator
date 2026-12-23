@@ -18,32 +18,40 @@ La respuesta son las horas de corte que toma esta orden con sus cuadrillas tal c
 
 Las fichas siguen a la respuesta en el orden en que planea una sala de corte: si la orden cabe en el turno, la tela por entregar, los trazos por pedir, las personas y luego el costo. Después vienen el flujo, la tela por entregar, el plan de tendido y los trazos por pedir. Personas y minutos, el cálculo y la configuración que usó este cálculo empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con Ver cómo se calculó, los demás con Mostrar, y cada uno se cierra con Ocultar; Ver el cálculo, o un paso del flujo, abre lo que señala. Plegados, los minutos muestran sus dos totales y la configuración dice cuántos valores son estimados; la configuración se abre sola cuando un ajuste se cambió solo para esta corrida.
 
-## El plan de tendidos, con sus trazos
+## Horas de corte y capacidad
 
-Cada trazo se repite hasta cortar todas las piezas: repeticiones del trazo = redondeo hacia arriba de ((cantidad) ÷ (piezas por trazo)). Las repeticiones se reparten en tan pocos tendidos como permiten las capas máximas de la tela: tendidos = redondeo hacia arriba de ((repeticiones del trazo) ÷ (capas máximas)), y capas por tendido = redondeo hacia arriba de ((repeticiones del trazo) ÷ (tendidos)). Cada tendido es un poco más largo que su trazo: largo del tendido = (largo del trazo) + (((2 extremos) × (margen por extremo)) ÷ (36 in por yd)). Tela = (capas en total) × (largo del tendido), y rollos = redondeo hacia arriba de ((tela) ÷ (largo del rollo)), por tela y color.
+Las horas de corte salen de tres recursos: turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. Piezas por semana = ((piezas cortadas) × ((horas por semana) ÷ (turno))) ÷ (turnos necesarios): lo que la sala corta en una semana con la mezcla de esta orden. El ejemplo lleva una orden por cada paso; las secciones que siguen muestran cómo se calculan la tela, los trazos y los minutos de las personas.
 
 ```example
 Línea 1, Artículo: Product 1
 Línea 1, Talla: M
 Línea 1, Color: Navy
-Línea 1, Tipo de tela: Body
+Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 4800
 Línea 1, Piezas por trazo: 60
 Línea 1, Largo del trazo: 8
 Línea 1, Perímetro por pieza: 72
 Capas máximas para esta corrida: 40
+=> Horas de corte: 4.52 h
+=> Piezas por semana: 48846
+=> Tela, yd, trazo 1: 644.44
+=> Rollos, Cuerpo · Navy: 5
+=> Largo del tendido, yd, trazo 1: 8.055556
 => Repeticiones del trazo, línea 1: 80
 => Tendidos, trazo 1: 2
 => Capas por tendido, trazo 1: 40
-=> Largo del tendido, yd, trazo 1: 8.055556
-=> Tela, yd, trazo 1: 644.44
-=> Rollos, Body · Navy: 5
 => Minutos de la cuadrilla de corte: 433.9493
 => Minutos de la cuadrilla de apoyo: 49.992
 => Horas de trabajo de las cuadrillas: 8.0657 h
-=> Horas de corte: 4.52 h
-=> Piezas por semana: 48846
 ```
+
+## Tela y rollos
+
+Cada tendido es un poco más largo que su trazo: largo del tendido = (largo del trazo) + (((2 extremos) × (margen por extremo)) ÷ (36 in por yd)). Tela = (capas en total) × (largo del tendido), y rollos = redondeo hacia arriba de ((tela) ÷ (largo del rollo)), por tela y color. En el ejemplo de arriba, (80) × (8.055556) = 644.44 yd, y 644.44 ÷ 150 redondeado hacia arriba da 5 rollos.
+
+## Trazos: el plan de tendidos
+
+Cada trazo se repite hasta cortar todas las piezas: repeticiones del trazo = redondeo hacia arriba de ((cantidad) ÷ (piezas por trazo)). Las repeticiones se reparten en tan pocos tendidos como permiten las capas máximas de la tela: tendidos = redondeo hacia arriba de ((repeticiones del trazo) ÷ (capas máximas)), y capas por tendido = redondeo hacia arriba de ((repeticiones del trazo) ÷ (tendidos)).
 
 ## Tallas en un mismo trazo
 
@@ -55,7 +63,7 @@ Con el margen de empalme encendido para una tela, cada unión de rollos en un tr
 Línea 1, Artículo: Product 3
 Línea 1, Talla: S
 Línea 1, Color: Navy
-Línea 1, Tipo de tela: Body
+Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 100
 Línea 1, Piezas por trazo: 2
 Línea 1, Largo del trazo: 6
@@ -64,7 +72,7 @@ Línea 1, Trazo compartido: M1
 Línea 2, Artículo: Product 3
 Línea 2, Talla: M
 Línea 2, Color: Navy
-Línea 2, Tipo de tela: Body
+Línea 2, Tipo de tela: Cuerpo
 Línea 2, Cantidad: 120
 Línea 2, Piezas por trazo: 3
 Línea 2, Perímetro por pieza: 64
@@ -83,7 +91,7 @@ Para una cotización, dé la tela por pieza en lugar de un trazo. La calculadora
 ```example
 Línea 1, Artículo: Product 2
 Línea 1, Color: Navy
-Línea 1, Tipo de tela: Body
+Línea 1, Tipo de tela: Cuerpo
 Línea 1, Cantidad: 220
 Línea 1, Tela por pieza: 0.45
 Línea 1, Perímetro por pieza: 60
@@ -92,13 +100,13 @@ Línea 1, Perímetro por pieza: 60
 => Tela, yd, trazo 1: 100.22
 ```
 
-## Minutos y horas de corte
+## Personas y minutos
 
-Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollo) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más el trazado cuando está encendido. Turnos de la cuadrilla de corte = ((minutos de la cuadrilla de corte) ÷ (60)) ÷ ((turno) × (cuadrilla de corte) × (eficiencia)); los turnos de la cuadrilla de apoyo y de plotter se calculan igual, con la impresión en los plotters. Horas de corte = (el mayor de ellos) × (turno). Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
+Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). El manejo cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollos) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (manejo) + (manejo del plotter), más la hechura de trazos cuando está encendida. Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
-## Capacidad y costo
+## Costo
 
-Piezas por semana = ((piezas cortadas) × ((horas por semana) ÷ (turno))) ÷ (turnos necesarios): lo que la sala corta en una semana con la mezcla de esta orden. PowerUser y Admin también ven el costo: los minutos de cada actividad ÷ 60 × su tarifa, más el papel de trazo, y luego costo por pieza = (costo de la orden) ÷ (piezas cortadas).
+PowerUser y Admin ven el costo: los minutos de cada actividad ÷ 60 × su tarifa, más el papel de trazos, y luego costo por pieza = (costo de la orden) ÷ (piezas cortadas).
 
 ## Configuración para PowerUser y Admin
 
@@ -106,4 +114,4 @@ Las capas máximas se fijan por tipo de tela: 32 para tela y 8 para vinil o tapi
 
 ## Exportaciones
 
-Un resultado guardado se exporta como reporte PDF, libro de Excel, tablas CSV y un archivo de entrega para otra aplicación. Cada cifra del libro es una fórmula sobre su hoja de Entradas: cambie una entrada ahí y todas las hojas la siguen. Los reportes muestran la hora en su propia zona horaria. El archivo de entrega lleva solo minutos y cantidades, nunca tarifas ni costos.
+Un resultado guardado se exporta como reporte PDF, libro de Excel, tablas CSV y un archivo de entrega para otra aplicación. Cada cifra del libro es una fórmula sobre su hoja de Entradas: cambie una entrada ahí y todas las hojas la siguen. Los reportes muestran la hora en su propia zona horaria. El archivo de entrega lleva solo minutos y cantidades, nunca tarifas ni costos. Las tablas completas siguen el orden de la respuesta: capacidad, tela y rollos, los trazos (lista de trazos, tendidos y líneas de la orden), minutos, costo, y al final los ajustes que usó esta corrida y los avisos.

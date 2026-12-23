@@ -9,6 +9,8 @@ material tiles, and cobalt only on links, the picked bar of a chart and the answ
 
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+
 import io
 import json
 from dataclasses import dataclass, field
@@ -617,7 +619,7 @@ class _Draw:
                 continue
             pdf.set_fill_color(*rgb(color))
             pdf.rect(x, y, w, bar_h, style="F")
-            share = f"{value / total * 100:.0f}%"
+            share = f"{Decimal(f'{value / total * 100:.15g}').quantize(Decimal(1), rounding=ROUND_HALF_UP)}%"  # half up, as every shown number
             self.font("Sans", "B", 8.5, "FFFFFF" if color in (CHART_1, PRIMARY) else INK)
             if pdf.get_string_width(share) + 3 < w:
                 pdf.set_xy(x, y + 2.8)

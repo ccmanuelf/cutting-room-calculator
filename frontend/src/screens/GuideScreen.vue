@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 import { exampleOrder, parseGuide } from '@/guide/parse'
+import { storedName } from '@/lib/names'
 import { DEFAULT_CHOICES } from '@/lib/order'
 import { session } from '@/lib/session'
 
@@ -19,13 +20,16 @@ const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
 
 function tryIt(block: Extract<GuideBlock, { kind: 'example' }>) {
   const words = tm('cut.field') as Record<string, string>
-  const order = exampleOrder(block, Object.fromEntries(Object.keys(words).map(k => [k, t(`cut.field.${k}`)])), t('cut.guideIn.line'), t('cut.guideIn.maxPlies'))
+  const order = exampleOrder(block, Object.fromEntries(Object.keys(words).map(k => [k, t(`cut.field.${k}`)])), t('cut.guideIn.line'), t('cut.guideIn.maxPlies'), storedName)
   const fabric = String(order.lines[0]?.fabric_type ?? '')
+  const ownPlies = order.maxPlies !== null && !!session.value?.configurator
   emit('try', {
     name: t('cut.guideIn.name'),
     lines: order.lines,
     choices: { ...DEFAULT_CHOICES },
-    one_run: order.maxPlies !== null && session.value?.configurator ? { fabric_types: { [fabric]: { max_plies: order.maxPlies } } } : undefined,
+    one_run: ownPlies ? { fabric_types: { [fabric]: { max_plies: order.maxPlies! } } } : undefined,
+    // The plan screen says so when the person's settings are not the guide's (it never changes them).
+    guide: { fabric, pliesSkipped: order.maxPlies !== null && !ownPlies },
   })
 }
 </script>

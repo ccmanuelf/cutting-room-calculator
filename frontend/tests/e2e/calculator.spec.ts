@@ -63,6 +63,38 @@ test('the worked example from the guide gives the guide\'s numbers, and a saved 
   await expect(page.getByTestId('answer-value')).toHaveText('4.5')
 })
 
+test('a guide example on settings that are not the guide\'s says so, and changes none of them', async ({ page }) => {
+  // On the shipped settings the example gives the guide's numbers, and the page adds no note.
+  await workedExample(page)
+  await expect(page.getByTestId('guide-differs')).toHaveCount(0)
+  // A site whose settings differ from the shipped ones: the run's own list says so, and the page says it plainly.
+  await page.route('**/api/preview**', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.differs_from_default = [{ name: 'crew', label: 'Cutting crew', unit: 'people', default: 2, value: 3, cost: false }]
+    await route.fulfill({ response, json: body })
+  })
+  await page.getByRole('tab', { name: 'Guide' }).click()
+  await page.getByTestId('guide-example').first().getByRole('button', { name: 'Try it' }).click()
+  await expect(page.getByTestId('guide-differs')).toContainText('Your settings differ')
+  // Any edit makes the order the person's own: the note goes.
+  await page.getByTestId('line-1').getByLabel('Quantity').fill('4801')
+  await expect(page.getByTestId('guide-differs')).toHaveCount(0)
+})
+
+test('a guide example whose fabric type the site does not have says so plainly', async ({ page }) => {
+  await page.route('**/api/profiles/*/settings', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.fabric_types = body.fabric_types.filter((f: { name: string }) => f.name !== 'Body')
+    await route.fulfill({ response, json: body })
+  })
+  await firstVisit(page)
+  await page.getByRole('tab', { name: 'Guide' }).click()
+  await page.getByTestId('guide-example').first().getByRole('button', { name: 'Try it' }).click()
+  await expect(page.getByTestId('guide-differs')).toContainText('uses the fabric type Body, which this site profile does not have')
+})
+
 test('the math shows the same fabric figure the tiles and the guide show', async ({ page }) => {
   await workedExample(page)
   const math = page.getByTestId('math')

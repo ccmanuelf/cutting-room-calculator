@@ -377,4 +377,7 @@ test('the settings read in Spanish, with their notes and units', async ({ page }
   await expect(panel.getByText('min/bulto').first()).toBeVisible()
   await expect(panel.getByText('Support crew')).toHaveCount(0)
   await expect(panel.getByText('min/stack')).toHaveCount(0)
+  // The seed's names read in Spanish too; the store keeps them (Dec 23).
+  await expect(panel.getByTestId('fabric-Body').getByRole('heading', { name: 'Cuerpo' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Body', exact: true })).toHaveCount(0)
 })

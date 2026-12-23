@@ -177,7 +177,7 @@ export interface RunBody {
 export interface SampleOrder { name: string, lines: Partial<OrderLine>[], choices: Partial<RunChoices> }
 
 export interface Change { scope: string, name: string, label: string, unit: string, from: unknown, to: unknown }
-export interface Differs { name: string, label: string, unit: string, default: unknown, value: unknown }
+export interface Differs { name: string, label: string, unit: string, default: unknown, value: unknown, cost?: boolean }
 
 export interface Result {
   id: number | null

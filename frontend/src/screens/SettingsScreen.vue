@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { exactNumber, savedBy, when } from '@/lib/format'
+import { shippedName } from '@/lib/names'
 import { parseNumber } from '@/lib/order'
 import { fabricLabel, siteLabel, siteNote, unitWord } from '@/lib/settingWords'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
@@ -157,7 +158,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
         <Field v-slot="{ id }" :label="t('plan.profile')">
           <select :id="id" v-model="profileId" :class="selectClass">
             <option v-for="p in profiles" :key="p.id" :value="p.id">
-              {{ p.name }}
+              {{ shippedName(p.name) }}
             </option>
           </select>
         </Field>
@@ -225,7 +226,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           <section v-for="fabric in view.fabric_types" :key="fabric.name" :data-testid="`fabric-${fabric.name}`">
             <div class="flex items-center gap-2 pb-2">
               <h3 class="text-heading-compact" :class="{ 'line-through': removed.includes(fabric.name) }">
-                {{ fabric.name }}
+                {{ shippedName(fabric.name) }}
               </h3>
               <Button v-if="editable && !removed.includes(fabric.name)" variant="ghost" size="sm" @click="removed.push(fabric.name)">
                 {{ t('settings.removeFabric') }}
@@ -287,7 +288,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
             <Input :id="id" v-model="newProfile" />
           </Field>
           <Button @click="addProfile">
-            {{ t('settings.copyProfile', { name: view.profile.name }) }}
+            {{ t('settings.copyProfile', { name: shippedName(view.profile.name) }) }}
           </Button>
         </CardContent>
       </Card>

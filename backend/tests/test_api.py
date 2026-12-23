@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from openpyxl import load_workbook
 
-from app import service
+from app import service, words
 
 from .pdftext import pdf_text
 from .http_client import WORKED_LINE, add_worked_fabric, call, ok, profile_id
@@ -155,7 +155,14 @@ def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     # The order a cutting room plans in (the owner, Dec 22): the shift, the fabric, the markers, the people, the cost.
     assert book.sheetnames[:7] == ["Summary", "Cutting hours and capacity", "Fabric and rolls",
                                    "Lay plan and marker list", "People and crew hours", "Cost", "Inputs"]
-    assert {"Order lines", "Marker request list", "Spreads", "Capacity", "Cost"} <= set(book.sheetnames)
+    # The full tables follow the sections, settings and notes last; a table never takes a section's name with a
+    # digit after it ("Cost1"), and every name fits a sheet's 31 characters.
+    assert book.sheetnames[7:] == ["Capacity", "Fabric and rolls (table)", "Marker request list", "Spreads",
+                                   "Order lines", "Minutes", "Cost (table)", "Settings this run used",
+                                   "Flags and warnings"]
+    spanish = load_workbook(io.BytesIO(call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx?lang=es")[2]))
+    assert "Tendidos y trazos" in spanish.sheetnames and "Tela y rollos (tabla)" in spanish.sheetnames
+    assert not any(n[-1].isdigit() for n in spanish.sheetnames + book.sheetnames)
     assert "hours" in book.defined_names and "cost_piece" in book.defined_names
     capacity = {row[0]: row[1] for row in book["Capacity"].iter_rows(values_only=True)}
     assert capacity["Pieces a week"] == "=pieces_week"  # a formula on the Inputs sheet (test_xlsx_live works it out)
@@ -214,6 +221,28 @@ def test_the_unchanged_sample_plans_at_its_own_40_plies_for_that_run_only(server
     metric = [dict(sample["lines"][0], marker_length_yd=8 / 0.9144 * 0.9144 * 8.749 / 8)]
     assert ok(server, "POST", "/api/preview", {"profile_id": pid, **sample, "lines": metric})["one_run_changes"]
     assert ok(server, "GET", f"/api/profiles/{pid}/settings")["version"] == version
+
+
+def test_the_spanish_page_gets_the_sample_in_spanish_with_the_same_numbers(server) -> None:
+    pid = profile_id(server)
+    english = ok(server, "GET", "/api/sample")
+    status, _, spanish = call(server, "GET", "/api/sample", language="es")
+    assert (spanish["lines"][0]["item"], spanish["lines"][0]["color"]) == ("Sudadera", "Jaspeado")
+    assert spanish["lines"][0]["fabric_type"] == "Body"  # the stored name; the page shows it in Spanish
+    a = ok(server, "POST", "/api/preview", {"profile_id": pid, **english})
+    b = ok(server, "POST", "/api/preview", {"profile_id": pid, **spanish})
+    assert b["one_run_changes"] and a["output"]["capacity"] == b["output"]["capacity"]
+    assert a["output"]["bom"]["fabric_yd"] == b["output"]["bom"]["fabric_yd"]
+
+
+def test_a_site_without_the_samples_fabric_says_so_plainly(server) -> None:
+    pid = ok(server, "POST", "/api/profiles", {"name": "No body", "copy_from": profile_id(server)}, status=201)["id"]
+    ok(server, "PUT", f"/api/profiles/{pid}/settings", {"remove_fabric_types": ["Body"]})
+    sample = ok(server, "GET", "/api/sample")
+    status, _, data = call(server, "POST", "/api/preview?lang=es", {"profile_id": pid, **sample})
+    assert (status, data["detail"]) == (422, "La orden de muestra usa el tipo de tela Cuerpo, que este perfil de planta "
+                                             "no tiene")
+    assert "Body" not in [f["name"] for f in ok(server, "GET", f"/api/profiles/{pid}/settings")["fabric_types"]]
 
 
 @pytest.mark.parametrize("change", [{"quantity": 2000}, {"marker": "M1"}, {"color": "Navy"}])
@@ -412,6 +441,6 @@ def test_a_flag_shows_a_setting_without_float_noise() -> None:
     data = {"settings": {"spread_fixed_min": {"estimate": True, "label": "Spreading, fixed part (a)",
                                               "value": 0.1 + 0.2, "unit": "min/ply"}},
             "fabric_types": [{"name": "Body", "relaxation_h": {"value": 1 / 3}}]}
-    flags = service._flags(data, {})
+    flags = [words.note_text(f, "en") for f in service._flags(data, {})]
     assert flags == ["Spreading, fixed part (a) is an estimate until timed (0.3 min/ply)",
                      "Body: relaxation is on (0.333333 h per spread)"]

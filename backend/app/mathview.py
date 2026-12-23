@@ -77,6 +77,11 @@ def shown(value: float, decimals: int | None) -> float:
     return value if decimals is None else float(half_up(value, decimals))
 
 
+def grouped(value: float, decimals: int) -> str:
+    """A number for a heading: rounded half up to its decimals, with a thousands separator (1,234.50)."""
+    return f"{half_up(value, decimals):,.{decimals}f}"
+
+
 def show_number(value: float, decimals: int | None = None) -> str:
     """As the page's showNumber: rounded to its decimals, no thousands separator, no trailing zeros."""
     if not math.isfinite(value):
@@ -291,14 +296,14 @@ N = {
     "holes": ("Drill holes", "Perforaciones"),
     "drill": ("Drill hole, min per hole", "Perforación, min por perforación"),
     "panels": ("Panels per piece", "Paneles por pieza"),
-    "bundle": ("Bundling, min per stack", "Bulteo, min por bulto"),
-    "number": ("Numbering, min per stack", "Numerado, min por bulto"),
-    "rack": ("Racking, min per stack", "Acomodo, min por bulto"),
+    "bundle": ("Bundling, min per stack", "Bultos y clasificación, min por bulto"),
+    "number": ("Numbering, min per stack", "Numeración, min por bulto"),
+    "rack": ("Racking, min per stack", "Acomodo en racks, min por bulto"),
     "per_piece": ("Ticketing, min per piece", "Etiquetado, min por pieza"),
     "ph": ("Plotter handling, min per marker job", "Manejo del plotter, min por trazo"),
     "plot_min": ("Plotter, min per yd", "Plotter, min por yd"),
-    "roll_min": ("Roll loading, min per roll", "Carga de rollo, min por rollo"),
-    "nest": ("Marker making, min per new marker", "Trazado, min por trazo nuevo"),
+    "roll_min": ("Roll loading, min per roll", "Carga de rollos, min por rollo"),
+    "nest": ("Marker making, min per new marker", "Hechura de trazos, min por trazo nuevo"),
     "new_markers": ("New markers", "Trazos nuevos"),
     "spreading": ("Spreading, min", "Tendido, min"),
     "cut_set": ("Cutting per ply set, min", "Corte por juego de capa, min"),
@@ -307,8 +312,8 @@ N = {
     "handling": ("Handling, min", "Manejo, min"),
     "plotter_handling": ("Plotter handling, min", "Manejo del plotter, min"),
     "printing": ("Printing, plotter min", "Impresión, min de plotter"),
-    "roll_loading": ("Roll loading, min", "Carga de rollo, min"),
-    "marker_making": ("Marker making, min", "Trazado, min"),
+    "roll_loading": ("Roll loading, min", "Carga de rollos, min"),
+    "marker_making": ("Marker making, min", "Hechura de trazos, min"),
     "crew_min": ("Cutting crew minutes", "Minutos de la cuadrilla de corte"),
     "support_min": ("Support crew minutes", "Minutos de la cuadrilla de apoyo"),
     "work_h": ("Crew work hours", "Horas de trabajo de las cuadrillas"),
@@ -349,15 +354,15 @@ N = {
     "plies_week": ("Plies per week", "Capas por semana"),
     "pieces_hour": ("Pieces per shift hour", "Piezas por hora de turno"),
     "marker_yd": ("Marker paper, yd", "Papel de trazo, yd"),
-    "rate_spread": ("Spreading and roll loading rate, $ per h", "Tarifa de tendido y carga, $ por h"),
+    "rate_spread": ("Spreading and roll loading rate, $ per h", "Tarifa de tendido y carga de rollos, $ por h"),
     "rate_cut": ("Cutting rate, $ per h", "Tarifa de corte, $ por h"),
     "rate_handle": ("Handling rate, $ per h", "Tarifa de manejo, $ por h"),
-    "rate_nest": ("Marker making rate, $ per h", "Tarifa de trazado, $ por h"),
-    "paper": ("Marker paper and printing, $ per yd", "Papel e impresión de trazo, $ por yd"),
-    "cost_spread": ("Spreading and roll loading cost, $", "Costo de tendido y carga, $"),
+    "rate_nest": ("Marker making rate, $ per h", "Tarifa de hechura de trazos, $ por h"),
+    "paper": ("Marker paper and printing, $ per yd", "Papel e impresión de trazos, $ por yd"),
+    "cost_spread": ("Spreading and roll loading cost, $", "Costo de tendido y carga de rollos, $"),
     "cost_cut": ("Cutting cost, $", "Costo de corte, $"),
     "cost_handle": ("Handling cost, $", "Costo de manejo, $"),
-    "cost_nest": ("Marker making cost, $", "Costo de trazado, $"),
+    "cost_nest": ("Marker making cost, $", "Costo de hechura de trazos, $"),
     "labor": ("Labor cost, $", "Costo de mano de obra, $"),
     "marker_cost": ("Marker cost, $", "Costo de trazo, $"),
     "order_cost": ("Order cost, $", "Costo de la orden, $"),
@@ -702,11 +707,13 @@ def build(view: dict, lang: str = "en", units: str = "us") -> Builder:
     b.step("order", order_f, f'{out["order"]["quantity"]:,} {pcs}')
     # The step's summary follows the page's units, as its numbers do there.
     k, lu = (0.9144, "m") if units == "metric" else (1.0, "yd")
+    # Each step's summary rounds as its formulas do (half up), so a heading never reads 22.98 over "= 22.99".
     b.step("layplan", plan_f,
-           f'{n["spreads"]} · {n["plies"]:,} · {out["bom"]["fabric_yd"] * k:,.1f} {lu} · {out["bom"]["rolls"]}')
-    b.step("minutes", min_f, f'{m_out["crew"] + m_out["marker_making"]:,.2f} · {m_out["printing"]:,.2f}')
-    b.step("hours", hours_f, f'{cap["cutting_hours"]:,.2f} h')
-    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {out["bom"]["fabric_yd_per_piece"] * k:.4f} {lu}/{pc}')
+           f'{n["spreads"]} · {n["plies"]:,} · {grouped(out["bom"]["fabric_yd"] * k, 1)} {lu} · {out["bom"]["rolls"]}')
+    b.step("minutes", min_f, f'{grouped(m_out["crew"] + m_out["marker_making"], 2)} · {grouped(m_out["printing"], 2)}')
+    b.step("hours", hours_f, f'{grouped(cap["cutting_hours"], 2)} h')
+    b.step("totals", tot_f, f'{out["order"]["pieces_cut"]:,} {pcs} · {grouped(out["bom"]["fabric_yd_per_piece"] * k, 4)} '
+                            f'{lu}/{pc}')
     return b
 
 

@@ -17,6 +17,8 @@ SAMPLE_LINES = [{
 SAMPLE_MAX_PLIES = 40
 SAMPLE_CHOICES = {"ticketing": "stack", "optimize": "fewest_spreads", "overproduction_allowed": False,
                   "horizon_shifts": 1, "keep_styles_together": True}
+# The sample's item and color in the page's language: the page loads them so, and either reads as the sample.
+SAMPLE_WORDS = {"es": {"item": "Sudadera", "color": "Jaspeado"}}
 COMPARED = ("item", "size", "color", "fabric_type", "quantity", "pieces_per_marker", "marker_length_yd",
             "perimeter_in", "drill_holes", "panels")
 
@@ -25,6 +27,8 @@ def _same(given: dict, sample: dict) -> bool:
     for key in COMPARED:
         a, b = given.get(key, sample.get(key)), sample.get(key)
         if a in (None, "") and b in (None, "", 0):
+            continue
+        if key in ("item", "color") and any(a == words.get(key) for words in SAMPLE_WORDS.values()):
             continue
         try:
             # A length typed in meters comes back in yards with floating-point noise; the sample is the same order.
@@ -42,8 +46,9 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
     if len(lines) != len(SAMPLE_LINES) or not all(_same(a, b) for a, b in zip(lines, SAMPLE_LINES, strict=True)):
         raise HTTPException(422, "The order is no longer the sample: send it without the sample choice")
     fabric = fabrics_by_name.get(SAMPLE_LINES[0]["fabric_type"])
-    if fabric is None:
-        raise HTTPException(422, f"Unknown fabric type: {SAMPLE_LINES[0]['fabric_type']}")
+    if fabric is None:  # said plainly; the sample never adds a fabric type to the person's list
+        raise HTTPException(422, f"The sample order uses the fabric type {SAMPLE_LINES[0]['fabric_type']}, which this "
+                                 "site profile does not have")
     entry = fabric["max_plies"]
     change = {"scope": "sample", "fabric": fabric["name"], "name": "max_plies", "label": f"{fabric['name']}: {entry['label']}",
               "unit": entry["unit"], "from": entry["value"], "to": SAMPLE_MAX_PLIES, "cost": False}
@@ -52,7 +57,8 @@ def apply_sample(fabrics_by_name: dict, lines: list[dict]) -> list[dict]:
     return [change]
 
 
-def sample_order() -> dict:
-    return {"lines": [dict(line) for line in SAMPLE_LINES], "choices": dict(SAMPLE_CHOICES) | {"sample": True},
+def sample_order(lang: str = "en") -> dict:
+    lines = [dict(line) | SAMPLE_WORDS.get(lang, {}) for line in SAMPLE_LINES]
+    return {"lines": lines, "choices": dict(SAMPLE_CHOICES) | {"sample": True},
             "name": "Sample order", "product": "Crew-neck sweatshirt, style S-100",
             "description": "Made-up product for the published sample order"}

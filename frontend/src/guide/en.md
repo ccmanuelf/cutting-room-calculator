@@ -18,9 +18,9 @@ The answer is the cutting hours this order takes with your crews as they are. Th
 
 The tiles follow the answer in the order a cutting room plans: whether the order fits the shift, the fabric to issue, the markers to request, the people, then the cost. The flow, the fabric to issue, the lay plan and the markers to request come next. People and minutes, the math and the settings this run used start folded, so the answer comes first: the math opens with Show how this was calculated, the others with Show, and each closes with Hide; See the math, or a step of the flow, opens what it points to. While folded, the minutes show their two totals and the settings say how many values are estimates; the settings open by themselves when a setting was changed for this run only.
 
-## The lay plan, with your markers
+## Cutting hours and capacity
 
-Each marker is repeated until every piece is cut: marker repeats = round up of ((quantity) ÷ (pieces per marker)). The repeats are split over as few spreads as the fabric's maximum plies allow: spreads = round up of ((marker repeats) ÷ (maximum plies)), then plies per spread = round up of ((marker repeats) ÷ (spreads)). Each spread is laid a little longer than its marker: lay length = (marker length) + (((2 ends) × (end allowance)) ÷ (36 in per yd)). Fabric = (plies in all) × (lay length), and rolls = round up of ((fabric) ÷ (roll length)), per fabric and color.
+The cutting hours come from three resources: cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it. Pieces per week = ((pieces cut) × ((hours per week) ÷ (shift))) ÷ (shifts needed): what the room cuts in a week at this order's mix. The example runs one order through every step; the sections after it show how the fabric, the markers and the people's minutes are worked out.
 
 ```example
 Line 1, Item: Product 1
@@ -32,18 +32,26 @@ Line 1, Pieces per marker: 60
 Line 1, Marker length: 8
 Line 1, Perimeter per piece: 72
 Maximum plies for this run: 40
+=> Cutting hours: 4.52 h
+=> Pieces per week: 48846
+=> Fabric, yd, marker 1: 644.44
+=> Rolls, Body · Navy: 5
+=> Lay length, yd, marker 1: 8.055556
 => Marker repeats, line 1: 80
 => Spreads, marker 1: 2
 => Plies per spread, marker 1: 40
-=> Lay length, yd, marker 1: 8.055556
-=> Fabric, yd, marker 1: 644.44
-=> Rolls, Body · Navy: 5
 => Cutting crew minutes: 433.9493
 => Support crew minutes: 49.992
 => Crew work hours: 8.0657 h
-=> Cutting hours: 4.52 h
-=> Pieces per week: 48846
 ```
+
+## Fabric and rolls
+
+Each spread is laid a little longer than its marker: lay length = (marker length) + (((2 ends) × (end allowance)) ÷ (36 in per yd)). Fabric = (plies in all) × (lay length), and rolls = round up of ((fabric) ÷ (roll length)), per fabric and color. In the example above, (80) × (8.055556) = 644.44 yd, and 644.44 ÷ 150 rounds up to 5 rolls.
+
+## Markers: the lay plan
+
+Each marker is repeated until every piece is cut: marker repeats = round up of ((quantity) ÷ (pieces per marker)). The repeats are split over as few spreads as the fabric's maximum plies allow: spreads = round up of ((marker repeats) ÷ (maximum plies)), then plies per spread = round up of ((marker repeats) ÷ (spreads)).
 
 ## Sizes on one marker
 
@@ -92,13 +100,13 @@ Line 1, Perimeter per piece: 60
 => Fabric, yd, marker 1: 100.22
 ```
 
-## Minutes and cutting hours
+## People and minutes
 
-Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. Cutting crew shifts = ((cutting crew minutes) ÷ (60)) ÷ ((shift) × (cutting crew) × (efficiency)); support crew shifts and plotter shifts work the same way, with printing on the plotters. Cutting hours = (larger of them) × (shift). With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
+Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Handling counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (handling) + (plotter handling), plus marker making when it is on. With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
 
-## Capacity and cost
+## Cost
 
-Pieces per week = ((pieces cut) × ((hours per week) ÷ (shift))) ÷ (shifts needed): what the room cuts in a week at this order's mix. PowerUser and Admin also see cost: each activity's minutes ÷ 60 × its rate, plus marker paper, then cost per piece = (order cost) ÷ (pieces cut).
+PowerUser and Admin see cost: each activity's minutes ÷ 60 × its rate, plus marker paper, then cost per piece = (order cost) ÷ (pieces cut).
 
 ## Settings for PowerUser and Admin
 
@@ -106,4 +114,4 @@ Maximum plies is set per fabric type: 32 for fabric and 8 for vinyl or upholster
 
 ## Exports
 
-A saved result exports as a PDF report, an Excel workbook, CSV tables and a hand-off file for another app. Every figure in the workbook is a formula on its Inputs sheet: change an input there and every sheet follows. Reports print the time in your own time zone. The hand-off file carries minutes and quantities only, never rates or costs.
+A saved result exports as a PDF report, an Excel workbook, CSV tables and a hand-off file for another app. Every figure in the workbook is a formula on its Inputs sheet: change an input there and every sheet follows. Reports print the time in your own time zone. The hand-off file carries minutes and quantities only, never rates or costs. The full tables follow the answer's order: capacity, fabric and rolls, the markers (marker list, spreads and order lines), minutes, cost, then the settings this run used and the flags.

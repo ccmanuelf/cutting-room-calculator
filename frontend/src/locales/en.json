@@ -449,7 +449,10 @@
       "name": "Guide example",
       "line": "Line",
       "maxPlies": "Maximum plies for this run",
-      "everyday": "This example uses its own maximum plies, which only a PowerUser or Admin can set for a run. Your result follows the site's setting."
+      "everyday": "This example uses its own maximum plies, which only a PowerUser or Admin can set for a run. Your result follows the site's setting.",
+      "differs": "Your settings differ from the ones the guide's example was worked with, so your numbers may not match the guide's.",
+      "noFabric": "The guide's example uses the fabric type {fabric}, which this site profile does not have, so it cannot run here as written.",
+      "ownPlies": "The example's own maximum plies are not set for this run (only a PowerUser or Admin can), so your numbers may not match the guide's."
     },
     "older": "This result was saved by an earlier version of the calculator, for {n} piece. Its numbers stay as saved; it has no marker list, math or exports. Run again to plan the same order with today's calculator. | This result was saved by an earlier version of the calculator, for {n} pieces. Its numbers stay as saved; it has no marker list, math or exports. Run again to plan the same order with today's calculator.",
     "count": {
@@ -679,5 +682,13 @@
       "yd_piece": "yd/piece",
       "m_piece": "m/piece"
     }
+  },
+  "names": {
+    "Site A": "Site A",
+    "Site B": "Site B",
+    "Body": "Body",
+    "Main": "Main",
+    "Lining": "Lining",
+    "Vinyl or upholstery": "Vinyl or upholstery"
   }
 }

@@ -15,6 +15,7 @@ from .sample import apply_sample as _apply_sample
 from .engine.settings import legal_hours_per_week, load_seed, values
 from .mathview import show_number
 from .store import LastInputs, Profile, Result, SettingsVersion, current_version
+from . import words
 
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
 CHOICE_DEFAULTS = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads",
@@ -50,17 +51,30 @@ def seed_profile(name: str) -> dict:
     return next((p for p in seed if p["name"] == name), seed[0])
 
 
+# What the seed file says about a setting besides its value: shipped wording and how it is shown. None of these is
+# typed by a person (the Settings page changes values only), so an older store reads them as today's seed has them.
+SHIPPED_FIELDS = ("label", "note", "unit", "estimate", "cost", "kind", "group")
+
+
+def _refreshed(stored: dict, seed_entry: dict) -> dict:
+    return {**stored, **{k: copy.deepcopy(seed_entry[k]) for k in SHIPPED_FIELDS if k in seed_entry},
+            "note": seed_entry.get("note", "")}
+
+
 def complete(data: dict, profile_name: str, saved_output: dict | None = None) -> dict:
-    """A settings version saved before a site setting existed gets the seed's entry for it, and every site setting
-    the seed knows takes the seed's label and note (the support crew came on Dec 22, and the crew became the cutting
-    crew). A saved run worked out before the support crew existed reads it as 0, the value its numbers were worked out
-    with, so its math and its settings used still match it."""
-    seed = seed_profile(profile_name)["settings"]
+    """A settings version as today's seed file shapes it, without changing a stored value: a setting the version
+    lacks (the support crew came on Dec 22, a fabric type's splice allowance on Dec 19) gets the seed's entry, and
+    every setting the seed knows takes the seed's label, note, unit and marks (the crew became the cutting crew on
+    Dec 22). Fabric types are neither added nor removed: each keeps its name and values. A saved run worked out
+    before a setting existed reads it as the value its numbers were worked out with (a support crew of 0, the splice
+    allowance off), marked as from before that setting, so its math and its settings used still match it."""
+    seed_prof = seed_profile(profile_name)
+    seed = seed_prof["settings"]
     settings = data["settings"]
     out = {}
     for name, entry in seed.items():
         if name in settings:
-            out[name] = {**settings[name], "label": entry["label"], "note": entry.get("note", "")}
+            out[name] = _refreshed(settings[name], entry)
         else:
             out[name] = copy.deepcopy(entry)
             if name == "support_crew" and saved_output is not None:
@@ -69,6 +83,23 @@ def complete(data: dict, profile_name: str, saved_output: dict | None = None) ->
                 out[name]["source"] = "earlier"
     out.update({k: v for k, v in settings.items() if k not in out})
     data["settings"] = out
+    template = seed_prof["fabric_types"][0]
+    fabrics = []
+    for fabric in data["fabric_types"]:
+        shaped = {"name": fabric["name"]}
+        for key, entry in template.items():
+            if key == "name":
+                continue
+            if key in fabric:
+                shaped[key] = _refreshed(fabric[key], entry)
+            else:
+                # Only the splice allowance was ever added later; off is what the engine reads when it is missing.
+                shaped[key] = copy.deepcopy(entry)
+                if saved_output is not None:
+                    shaped[key]["source"] = "earlier"
+        shaped.update({k: v for k, v in fabric.items() if k not in shaped})
+        fabrics.append(shaped)
+    data["fabric_types"] = fabrics
     return data
 
 
@@ -125,34 +156,73 @@ def data_for(version: SettingsVersion, changes: list[dict], profile_name: str, o
     return data
 
 
+# Every part of a saved run's output that a view or an export reads (after before_the_support_crew fills what a run
+# from Dec 19 to 22 lacks). The lists' rows have kept their keys since the Dec 19 rebuild.
+OUTPUT_KEYS = {
+    "": ("order", "lines", "markers", "spreads", "counts", "bom", "minutes", "capacity", "warnings"),
+    "order": ("quantity", "pieces_cut", "lines"),
+    "counts": ("spreads", "plies", "stacks", "marker_jobs", "new_markers"),
+    "bom": ("groups", "fabric_yd", "fabric_yd_per_piece", "rolls", "marker_yd"),
+    "minutes": ("spreading", "roll_loading", "cutting", "handling", "plotter_handling", "marker_making", "printing",
+                "crew", "cutting_crew", "support_crew"),
+    "capacity": ("crew", "support_crew", "plotters", "tables", "shift_hours", "hours_per_week", "plan_year",
+                 "horizon_shifts", "horizon_hours", "cutting_hours", "past_horizon_hours", "extra_shifts", "shifts",
+                 "shifts_crew", "shifts_support", "shifts_plotter", "shifts_table", "crew_hours", "support_hours",
+                 "plotter_hours", "table_hours", "work_hours", "crew_hours_per_shift", "support_hours_per_shift",
+                 "plotter_hours_per_shift", "table_hours_per_shift", "bottleneck", "pieces_per_week",
+                 "plies_per_week", "pieces_per_hour", "relaxation_on", "marker_making_on"),
+}
+
+
 def is_current(output: dict) -> bool:
-    """A result saved by this calculator's layout. Results saved before the Dec 19 rebuild keep their numbers as saved,
-    but have no marker list or cutting hours, so the page names them and offers Run again instead of a full view."""
-    return "markers" in output and "cutting_hours" in output.get("capacity", {})
+    """A result whose output holds every part the views and exports read. One saved before the Dec 19 rebuild (no
+    marker list, no cutting hours), or missing any other part, keeps its numbers as saved, and the page names it and
+    offers Run again instead of a full view: nothing is worked out again or filled in."""
+    filled = before_the_support_crew(copy.deepcopy(output))
+    for section, keys in OUTPUT_KEYS.items():
+        part = filled if not section else filled.get(section)
+        if not isinstance(part, dict) or any(k not in part for k in keys):
+            return False
+    return True
 
 
 def before_the_support_crew(output: dict) -> dict:
     """A run saved before the support crew (Dec 22) was worked out with one crew doing all of it: it reads as a support
     crew of 0, so every view of it gives the numbers it was saved with."""
     cap = output.get("capacity", {})
-    if "cutting_hours" in cap and "support_crew" not in cap:
+    m = output.get("minutes", {})
+    if "cutting_hours" in cap and "support_crew" not in cap and "crew" in m:
         cap.update(support_crew=0, support_hours_per_shift=0.0, support_hours=0.0, shifts_support=0.0)
-        m = output["minutes"]
         m.update(cutting_crew=m["crew"] + m.get("marker_making", 0.0), support_crew=0.0)
-    if "cutting_hours" in cap and "work_hours" not in cap:  # saved before the people section (Dec 22)
-        cap["work_hours"] = cap["crew_hours"] + cap["support_hours"]
+    if "cutting_hours" in cap and "work_hours" not in cap and "crew_hours" in cap:  # before the people section
+        cap["work_hours"] = cap["crew_hours"] + cap.get("support_hours", 0.0)
     return output
+
+
+def _relabel(change: dict) -> dict:
+    """A kept change named by today's label for its setting (labels were kept in English as they read at run time;
+    the crew became the cutting crew on Dec 22). A label with no setting behind it stays as kept."""
+    scope = change.get("scope")
+    if scope == "sample":
+        scope = f'fabric:{change.get("fabric") or change["label"].split(":")[0]}'
+    key = change.get("name", "")
+    if scope is None and "." in key:  # differs from default: "crew", or "Body.max_plies"
+        fabric, _, key = key.rpartition(".")
+        scope = f"fabric:{fabric}"
+    scope = scope or "site"
+    known = key in (words.SEED_FABRIC if scope.startswith("fabric:") else words.SEED_SITE)
+    return change | {"label": words.setting_label(scope, key, "en")} if known else change
 
 
 def result_view(row: Result, person: Who, profile_name: str, version_number: int, data: dict) -> dict:
     output = before_the_support_crew(copy.deepcopy(row.output))
-    changes = row.one_run_changes
-    differs = row.differs_from_default
+    changes = [_relabel(c) for c in row.one_run_changes]
+    differs = [_relabel(d) for d in row.differs_from_default]
     if not person.configurator:
         output.pop("cost", None)
         changes = [c for c in changes if not c.get("cost")]
         differs = [d for d in differs if not d.get("cost")]
-    return {"id": row.id, "name": row.name, "created_at": row.created_at, "created_by": row.created_by,
+    return {"id": row.id, "name": words.order_name(row.name, "en"), "created_at": row.created_at, "created_by": row.created_by,
             "profile": profile_name, "settings_version": version_number, "inputs": row.inputs,
             "one_run_changes": changes, "differs_from_default": differs, "output": output,
             "settings_used": settings_used(data, row.one_run_changes, person.configurator),
@@ -266,14 +336,14 @@ def _flags(data: dict, choices: dict) -> list[str]:
         if not entry.get("estimate"):
             continue
         if name == "marker_making_min" and entry["value"] in (None, 0):
-            flags.append("Marker making is off: no value has been set yet")
+            flags.append({"code": "marker_making_off"})
             continue
         if name == "ticket_per_piece_min" and choices.get("ticketing") != "piece":
             continue
-        flags.append(f"{entry['label']} is an estimate until timed ({_shown(entry['value'])} {entry['unit']})")
+        flags.append({"code": "estimate", "name": name, "value": _shown(entry["value"]), "unit": entry["unit"]})
     for fabric in data["fabric_types"]:
         if fabric["relaxation_h"]["value"]:
-            flags.append(f"{fabric['name']}: relaxation is on ({_shown(fabric['relaxation_h']['value'])} h per spread)")
+            flags.append({"code": "relaxation", "fabric": fabric["name"], "value": _shown(fabric["relaxation_h"]["value"])})
     return flags
 
 
@@ -339,8 +409,10 @@ def plan(db: Session, person: Who, body: dict) -> dict:
         output = calculate(site, fabrics, lines, choices)
     except InputError as err:
         raise HTTPException(422, str(err)) from None
+    # Kept as codes with their values, written in the reader's language when read (words.note_text).
     output["flags"] = _flags(data, choices)
-    name = str(body.get("name") or "").strip() or "Untitled order"
+    output["warnings"] = [words.to_code(w) for w in output["warnings"]]
+    name = str(body.get("name") or "").strip()  # blank is kept blank: the views name it in their language
     product = _about(body, "product", "Product or style", MAX_PRODUCT)
     description = _about(body, "description", "Description", MAX_DESCRIPTION)
     # One-run changes are kept with the inputs, so a rerun repeats them (the Dec 17 review found they were dropped).
@@ -401,12 +473,13 @@ def view_result(db: Session, person: Who, row: Result) -> dict:
     return result_view(row, person, prof.name, version.number, data_for(version, row.one_run_changes, prof.name, row.output))
 
 
-def list_results(db: Session) -> list[dict]:
+def list_results(db: Session, lang: str = "en") -> list[dict]:
     rows = db.scalars(select(Result).order_by(Result.id.desc())).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
-    return [{"id": r.id, "name": r.name, "created_at": r.created_at, "created_by": r.created_by,
-             "profile": names.get(r.profile_id, ""), "quantity": r.output["order"]["quantity"],
-             "pieces_cut": r.output["order"]["pieces_cut"]} for r in rows]
+    return [{"id": r.id, "name": words.order_name(r.name, lang), "created_at": r.created_at,
+             "created_by": r.created_by, "profile": words.name(names.get(r.profile_id, ""), lang),
+             "quantity": r.output.get("order", {}).get("quantity"),
+             "pieces_cut": r.output.get("order", {}).get("pieces_cut")} for r in rows]
 
 
 # ----- settings ------------------------------------------------------------------------------------------------------
@@ -448,6 +521,10 @@ def save_settings(db: Session, person: Who, profile_id: int, body: dict) -> Sett
     if not changed:
         raise HTTPException(422, "Nothing changed")
     note = "; ".join(c["label"] for c in changed)[:255]
+    # The note as codes, written in the reader's language when read; `note` keeps the English, cut to its column.
+    data["note_codes"] = [{"code": "fabric_added", "fabric": c["to"]} if c["name"] == "name" and c["from"] is None
+                          else {"code": "fabric_removed", "fabric": c["from"]} if c["name"] == "name"
+                          else {"code": "changed", "scope": c["scope"], "name": c["name"]} for c in changed]
     new_version = SettingsVersion(profile_id=profile_id, number=version.number + 1, data=data,
                                   created_by=person.username, note=note)
     db.add(new_version)
@@ -465,7 +542,9 @@ def add_profile(db: Session, person: Who, body: dict) -> Profile:
     row = Profile(name=name[:80])
     db.add(row)
     db.flush()
-    db.add(SettingsVersion(profile_id=row.id, number=1, data=complete(copy.deepcopy(source.data), source_prof.name),
+    data = complete(copy.deepcopy(source.data), source_prof.name)
+    data["note_codes"] = [{"code": "copied"}]
+    db.add(SettingsVersion(profile_id=row.id, number=1, data=data,
                            created_by=person.username,
                            note="Copied from another profile"))
     db.commit()
