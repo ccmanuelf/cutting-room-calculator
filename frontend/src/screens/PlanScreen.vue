@@ -23,10 +23,9 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
-import { orderName, shippedName, storedName } from '@/lib/names'
-import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
+import { shippedName, storedName } from '@/lib/names'
+import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { guideSettingsDiffer } from '@/lib/result'
-import { sampleLine, sampleWord } from '@/lib/sample'
 import { session } from '@/lib/session'
 import { fabricLabel as settingFabricLabel, siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
@@ -91,24 +90,14 @@ async function loadSettings() {
 function apply(fill: Partial<Fill>, isSample = false) {
   if (fill.profile_id && profiles.value.some(p => p.id === fill.profile_id))
     profileId.value = fill.profile_id
-  name.value = orderName(fill.name)
-  product.value = fill.product ?? ''
-  description.value = fill.description ?? ''
-  const saved = fill.lines ?? []
-  mode.value = modeOf(saved)
-  lines.value = saved.length ? saved.map(l => fromSaved(l, toShownUnit)) : [blankLine()]
-  // A run saved before the horizon was counted in shifts names it horizon_days; it is read once and never sent again,
-  // so the stepper's own value is the one the run uses (review finding, Dec 19).
-  const { horizon_days: oldHorizon, ...c } = { ...(fill.choices ?? {}) } as Partial<RunChoices> & { horizon_days?: number }
-  Object.assign(choices, DEFAULT_CHOICES, c, { horizon_shifts: c.horizon_shifts ?? oldHorizon ?? 1 })
-  sample.value = isSample || !!c.sample
-  // The sample's own words read in the page's language; the request carries them in English (body()).
-  if (sample.value) {
-    lines.value = lines.value.map(l => ({ ...l, values: sampleLine(l.values, locale.value) }))
-    name.value = sampleWord(name.value, 'name', locale.value)
-    product.value = sampleWord(product.value, 'product', locale.value)
-    description.value = sampleWord(description.value, 'description', locale.value)
-  }
+  const form = formFromFill(fill, toShownUnit, locale.value, isSample)
+  name.value = form.name
+  product.value = form.product
+  description.value = form.description
+  mode.value = form.mode
+  lines.value = form.lines
+  Object.assign(choices, form.choices)
+  sample.value = form.sample
   fromGuide.value = fill.guide ?? null
   for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
   for (const key of Object.keys(oneRunFabrics)) delete oneRunFabrics[key]
@@ -192,19 +181,18 @@ function fabricUnit(fabric: string, key: string) {
   return typeof entry === 'object' ? entry.unit : ''
 }
 function body(only: Line[]): RunBody {
-  // While the order is still the sample, its words go in English in every language, so a saved sample reads the same
-  // on an English page and in the hand-off file (the second review, Dec 23).
-  const en = (text: string, key: 'name' | 'product' | 'description') => (sample.value ? sampleWord(text, key, 'en') : text)
-  return {
-    profile_id: profileId.value!,
-    name: en(name.value, 'name'),
-    product: en(product.value, 'product'),
-    description: en(description.value, 'description'),
-    // Each line carries the page's own line number, so the backend's rows and messages name the line the person sees.
-    lines: only.map(l => ({ ...(sample.value ? sampleLine(toSend(l, mode.value, toStored, configurator.value), 'en') : toSend(l, mode.value, toStored, configurator.value)), line_no: lines.value.indexOf(l) + 1 })),
-    choices: { ...choices, sample: sample.value },
-    one_run: oneRun(),
-  }
+  return planBody({
+    profileId: profileId.value!,
+    name: name.value,
+    product: product.value,
+    description: description.value,
+    lines: lines.value,
+    mode: mode.value,
+    choices,
+    sample: sample.value,
+    configurator: configurator.value,
+    oneRun: oneRun(),
+  }, only, toStored)
 }
 
 // ------------------------------------------------------------------ the live answer

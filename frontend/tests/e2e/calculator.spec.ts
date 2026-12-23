@@ -8,6 +8,8 @@ import { expect, test } from '@playwright/test'
 async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
   await expect(page.getByTestId('order')).toBeVisible()
 }
 
@@ -222,7 +224,7 @@ test('two sizes on one shared marker need the length only once and make one mark
 
 test('each screen has at most one primary button', async ({ page }) => {
   await firstVisit(page)
-  for (const name of ['Plan an order', 'Saved results', 'Settings', 'Guide', 'Accounts']) {
+  for (const name of ['Quick answer', 'Plan an order', 'Saved results', 'Settings', 'Guide', 'Accounts']) {
     await page.getByRole('tab', { name }).click()
     const primaries = page.locator('[role="tabpanel"]:visible button[data-variant="default"]')
     expect(await primaries.count(), name).toBeLessThanOrEqual(1)

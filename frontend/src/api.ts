@@ -174,7 +174,7 @@ export interface RunBody {
   one_run?: OneRun
 }
 
-export interface SampleOrder { name: string, lines: Partial<OrderLine>[], choices: Partial<RunChoices> }
+export interface SampleOrder { name: string, product: string, description: string, lines: Partial<OrderLine>[], choices: Partial<RunChoices> }
 
 export interface Change { scope: string, name: string, label: string, unit: string, from: unknown, to: unknown }
 export interface Differs { name: string, label: string, unit: string, default: unknown, value: unknown, cost?: boolean }

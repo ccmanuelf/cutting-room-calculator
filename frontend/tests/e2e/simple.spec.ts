@@ -1,0 +1,232 @@
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { parseGuide } from '../../src/guide/parse'
+
+// The simple first screen through the real wiring (the owner's approval, Dec 23): it opens first, for every role, with
+// the sample; its answer is the full planner's for the same order; the guide's quick example gives the guide's
+// figures on the screen; it fits a 360 px phone; it reads in Spanish; a Reader gets the planner's reader note.
+
+async function firstVisit(page: Page) {
+  await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+  await page.goto('/')
+  await expect(page.getByTestId('simple')).toBeVisible()
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+}
+
+const simple = (page: Page) => page.getByTestId('simple')
+
+async function typeRow(page: Page, n: number, color: string, pieces: string) {
+  const row = simple(page).getByTestId(`srow-${n}`)
+  await row.getByLabel('Color').fill(color)
+  await row.getByLabel('Pieces').fill(pieces)
+}
+
+/** The answer on the simple screen, then the same order opened in the full planner, which must show the same hours
+ * (and "at least" when the simple answer says it) and the same fabric. Returns the simple screen's figures. */
+async function samePlannerAnswer(page: Page) {
+  // The answer settles once the last request is back (a 250 ms pause after typing, as on the planner).
+  await page.waitForTimeout(400)
+  await page.waitForLoadState('networkidle')
+  const hours = (await simple(page).getByTestId('answer-value').textContent())!
+  const partial = /At least/.test((await simple(page).locator('#answer-label').textContent()) ?? '')
+  const fabric = (await simple(page).getByTestId('simple-fabric-value').textContent())!.replace(/\s*(yd|m)$/, '')
+  await simple(page).getByTestId('simple-how-toggle').click()
+  await simple(page).getByTestId('open-planner').click()
+  await expect(page.getByRole('tab', { name: 'Plan an order' })).toHaveAttribute('aria-selected', 'true')
+  const planner = page.getByRole('tabpanel')
+  await expect(planner.getByTestId('order')).toBeVisible()
+  await expect(planner.getByTestId('answer-value')).toHaveText(hours)
+  await expect(planner.locator('#answer-label')).toHaveText(partial ? 'At least this many cutting hours' : 'Cutting hours for this order')
+  // The fabric tile shows once every line is complete, as on the planner.
+  if (!partial)
+    await expect(planner.getByTestId('tile-yd').locator('.v')).toHaveText(new RegExp(`^${fabric.replace(/[.,]/g, '\\$&')}\\s*yd$`))
+  return { hours, partial, fabric }
+}
+
+test('a new visitor meets the simple screen first, with the sample order and its answer', async ({ page }) => {
+  await firstVisit(page)
+  await expect(page.getByRole('tab', { name: 'Quick answer' })).toHaveAttribute('aria-selected', 'true')
+  await expect(simple(page).getByRole('heading', { name: 'How long will this order take to cut?' })).toBeVisible()
+  await expect(simple(page).getByTestId('simple-style')).toHaveText('Style: Crew-neck sweatshirt, style S-100 · its marker comes from engineering')
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
+  await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 of an 8-hour shift')
+  await expect(simple(page).getByTestId('simple-spreads-value')).toHaveText('5 × 35')
+  await expect(simple(page).getByTestId('simple-fabric-value')).toHaveText('1,540.8 yd')
+  await expect(simple(page).getByTestId('simple-rolls')).toHaveText('11 rolls')
+  await expect(simple(page).getByTestId('simple-pieces')).toHaveText('1,400 (22 more than ordered)')
+  await expect(simple(page).getByTestId('simple-verdict')).toHaveText('It fits before it\'s due (today).')
+  await expect(simple(page).getByTestId('sample-note')).toContainText('published case study')
+  // See how it's figured starts closed, then lists the settings used and the steps with this order's numbers
+  const toggle = simple(page).getByTestId('simple-how-toggle')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(simple(page).getByTestId('simple-how')).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(simple(page).getByTestId('uses-plies')).toHaveText('40 (the sample\'s own)')
+  await expect(simple(page).getByTestId('simple-how')).toContainText('Plies per spread, marker 1')
+  await expect(simple(page).getByTestId('simple-how')).toContainText('= round up of (((173) ÷ (5))) = 35')
+  // Start my own order, then bring the sample back
+  await simple(page).getByTestId('start-own').click()
+  await expect(simple(page).getByTestId('answer-empty')).toHaveText('Enter an order to see cutting hours')
+  await simple(page).getByTestId('sample-back').click()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
+})
+
+test('the simple answer is the full planner\'s for the same order', async ({ page }) => {
+  // The sample
+  await firstVisit(page)
+  expect(await samePlannerAnswer(page)).toEqual({ hours: '4.1', partial: false, fabric: '1,540.8' })
+
+  // One color, due tomorrow
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await simple(page).getByTestId('start-own').click()
+  await typeRow(page, 1, 'Navy', '600')
+  await simple(page).getByTestId('due-2').click()
+  await samePlannerAnswer(page)
+
+  // A large order past its due date, a second color split by size
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await simple(page).getByTestId('start-own').click()
+  await typeRow(page, 1, 'Navy', '20000')
+  await simple(page).getByTestId('add-color').click()
+  await simple(page).getByTestId('srow-2').getByLabel('Color').fill('Red')
+  await simple(page).getByTestId('split-2').click()
+  await simple(page).getByTestId('srow-2').getByLabel('S', { exact: true }).fill('100')
+  await simple(page).getByTestId('srow-2').getByLabel('L', { exact: true }).fill('250')
+  await simple(page).getByTestId('due-3').click()
+  await expect(simple(page).getByTestId('simple-verdict')).toContainText('plan')
+  await samePlannerAnswer(page)
+
+  // A color with no pieces yet: both say "at least"
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await simple(page).getByTestId('start-own').click()
+  await typeRow(page, 1, 'Navy', '600')
+  await simple(page).getByTestId('add-color').click()
+  await simple(page).getByTestId('srow-2').getByLabel('Color').fill('Red')
+  await expect(simple(page).getByTestId('simple-verdict')).toHaveText('Line 2 not counted yet.')
+  expect((await samePlannerAnswer(page)).partial).toBe(true)
+})
+
+for (const lang of ['en', 'es'] as const) {
+  test(`the guide's quick example gives the guide's figures on the screen (${lang})`, async ({ page }) => {
+    const guide = parseGuide(readFileSync(new URL(`../../src/guide/${lang}.md`, import.meta.url), 'utf-8'))
+    const words = JSON.parse(readFileSync(new URL(`../../src/locales/${lang}.json`, import.meta.url), 'utf-8')).simple
+    const example = guide.find(b => b.kind === 'quick') as Extract<ReturnType<typeof parseGuide>[number], { kind: 'quick' }>
+    const input = (label: string) => example.inputs.find(([l]) => l === label)![1]
+    await page.addInitScript(l => localStorage.setItem('language', l), lang)
+    await firstVisit(page)
+    await expect(simple(page).getByTestId('simple-style')).toContainText(input(words.styleWord))
+    await simple(page).getByTestId('start-own').click()
+    const row = simple(page).getByTestId('srow-1')
+    await row.getByLabel(words.color).fill(input(words.color))
+    await row.getByLabel(words.pieces).fill(input(words.pieces))
+    await simple(page).getByRole('button', { name: new RegExp(`^${input(words.dueHead)}`) }).click()
+    await page.waitForTimeout(600)
+    const card = simple(page).getByTestId('answer-card')
+    const shown: Record<string, string> = {
+      [words.label]: `${await card.getByTestId('answer-value').textContent()} ${await card.locator('.unit').textContent()}`,
+      [words.tSpreads]: (await card.getByTestId('simple-spreads-value').textContent())!,
+      [words.fabric]: `${await card.getByTestId('simple-fabric-value').textContent()}, ${await card.getByTestId('simple-rolls').textContent()}`,
+      [words.cut]: (await card.getByTestId('simple-pieces').textContent())!,
+    }
+    for (const [label, value] of example.expects)
+      expect(shown[label], label).toBe(value)
+  })
+}
+
+test('the simple screen reads in Spanish', async ({ page }) => {
+  await firstVisit(page)
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByRole('tab', { name: 'Respuesta rápida' })).toHaveAttribute('aria-selected', 'true')
+  await expect(simple(page).getByRole('heading', { name: '¿Cuánto se tarda en cortar esta orden?' })).toBeVisible()
+  await expect(simple(page).getByTestId('simple-style')).toHaveText('Estilo: Sudadera de cuello redondo, estilo S-100 · su trazo viene de ingeniería')
+  await expect(simple(page).getByTestId('srow-1').getByLabel('Color')).toHaveValue('Jaspeado')
+  await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 de un turno de 8 horas')
+  await expect(simple(page).getByTestId('simple-verdict')).toHaveText('Cabe antes de la entrega (hoy).')
+  await expect(simple(page).getByTestId('simple-pieces')).toHaveText('1,400 (22 más que la orden)')
+  await expect(simple(page).getByTestId('simple-rolls')).toHaveText('11 rollos')
+  await expect(simple(page).getByRole('button', { name: 'Mañana' })).toBeVisible()
+  await expect(simple(page).getByTestId('simple-how-toggle')).toHaveText('Ver cómo se calcula')
+})
+
+test('a Reader sees the planner\'s reader note, not a form', async ({ page }) => {
+  await page.route('**/api/session', route => route.fulfill({ json: {
+    mode: 'team', app_version: '0.1.0', roles: ['Reader', 'Creator', 'PowerUser', 'Admin'], legal_hours: [],
+    signed_in: true, username: 'reader1', role: 'Reader', configurator: false, can_run: false,
+  } }))
+  await page.goto('/')
+  await expect(page.getByRole('tab', { name: 'Quick answer' })).toHaveAttribute('aria-selected', 'true')
+  const note = 'Readers see saved results. A Creator, PowerUser or Admin can run a plan.'
+  await expect(page.getByRole('tabpanel').getByTestId('reader-note')).toHaveText(note)
+  await expect(page.getByRole('tabpanel').locator('input')).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
+  await expect(page.getByRole('tabpanel').getByTestId('reader-note')).toHaveText(note)
+})
+
+test('Change style lists a saved order\'s marker, and the answer follows it', async ({ page }) => {
+  const profiles = await (await page.request.get('/api/profiles')).json() as { id: number, name: string }[]
+  const saved = await page.request.post('/api/runs?lang=en&units=us', { data: {
+    profile_id: profiles[0]!.id,
+    name: 'Picker check',
+    product: 'Picker style P-9',
+    lines: [{ item: 'Polo', color: 'Navy', fabric_type: 'Body', quantity: 300, pieces_per_marker: 12, marker_length_yd: 6.5, perimeter_in: 80, line_no: 1 }],
+    choices: {},
+  } })
+  expect(saved.status()).toBe(201)
+  await firstVisit(page)
+  await simple(page).getByTestId('change-style').click()
+  const picker = page.getByTestId('style-picker')
+  await expect(picker).toBeVisible()
+  await expect(picker.getByRole('button', { name: /Crew-neck sweatshirt, style S-100/ })).toHaveAttribute('aria-current', 'true')
+  await picker.getByRole('button', { name: /Picker style P-9/ }).first().click()
+  await expect(picker).toBeHidden()
+  await expect(simple(page).getByTestId('simple-style')).toHaveText('Style: Picker style P-9 · its marker comes from engineering')
+  // No longer the sample: the sample's note gives way to "Bring the sample back"
+  await expect(simple(page).getByTestId('sample-back')).toBeVisible()
+  await samePlannerAnswer(page)
+  await expect(page.getByLabel('Product or style')).toHaveValue('Picker style P-9')
+})
+
+test.describe('at 360 px', () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  test('nothing is cut off, no tap target is under 44 px and no text under 14 px', async ({ page }) => {
+    for (const lang of ['en', 'es']) {
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await firstVisit(page)
+      // Every part of the screen in view: a second color split by size, and the working open.
+      await simple(page).getByTestId('add-color').click()
+      await simple(page).getByTestId(`split-2`).click()
+      await simple(page).getByTestId('simple-how-toggle').click()
+      await page.waitForTimeout(400)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), lang).toBeLessThanOrEqual(0)
+      const small = await page.evaluate(() => {
+        const out: string[] = []
+        const root = document.querySelector('[data-testid="simple"]')!
+        for (const el of Array.from(root.querySelectorAll<HTMLElement>('button, input, a, summary, [role="button"]'))) {
+          const box = el.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0 || getComputedStyle(el).visibility === 'hidden')
+            continue
+          if (box.width < 44 || box.height < 44)
+            out.push(`target "${(el.textContent || el.getAttribute('aria-label') || el.id).trim().slice(0, 30)}" is ${Math.round(box.width)}×${Math.round(box.height)}`)
+          if (box.right > window.innerWidth + 0.5 || box.left < -0.5)
+            out.push(`target "${(el.textContent || el.id).trim().slice(0, 30)}" runs past the edge`)
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement!
+          if (!node.textContent!.trim() || el.closest('.sr-only, [hidden], dialog:not([open])'))
+            continue
+          const box = el.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0 || getComputedStyle(el).visibility === 'hidden')
+            continue
+          if (Number.parseFloat(getComputedStyle(el).fontSize) < 14)
+            out.push(`text "${node.textContent!.trim().slice(0, 30)}" is ${getComputedStyle(el).fontSize}`)
+        }
+        return out
+      })
+      expect(small, lang).toEqual([])
+    }
+  })
+})

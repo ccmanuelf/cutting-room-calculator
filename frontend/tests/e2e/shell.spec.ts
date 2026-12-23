@@ -126,6 +126,8 @@ test('the language switch changes the text and survives a reload', async ({ page
   await page.goto('/')
   await expect(page.locator(html)).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('tab', { name: 'Plan an order' })).toBeVisible()
+  // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
   await expect(page.getByRole('button', { name: 'Save result' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Spanish' }).click()
@@ -138,12 +140,15 @@ test('the language switch changes the text and survives a reload', async ({ page
 
   await page.reload()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
+  await page.getByRole('tab', { name: 'Planear un pedido' }).click()
   await expect(page.getByRole('button', { name: 'Guardar resultado' })).toBeVisible()
 })
 
 test('Source Sans 3 and Archivo really load, in the weights the page uses', async ({ page }) => {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
   await expect(page.getByTestId('answer-value')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   const loaded = (family: string) => page.evaluate(name => [...document.fonts]

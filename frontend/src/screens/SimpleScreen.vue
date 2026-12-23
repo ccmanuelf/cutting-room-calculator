@@ -1,0 +1,545 @@
+<script lang="ts">
+import type { Style, SimpleRow } from '@/lib/simple'
+import { reactive } from 'vue'
+
+// The order lives here, outside the component, so it stays while the person looks at another tab and comes back.
+// A new visit starts from the sample.
+let nextRow = 1
+export const newRow = (values: Partial<SimpleRow> = {}): SimpleRow => ({ id: nextRow++, color: '', total: '', split: false, sizes: {}, ...values })
+const state = reactive({
+  ready: false,
+  profileId: null as number | null,
+  sampleStyle: null as Style | null,
+  sampleRow: null as { color: string, total: string } | null,
+  sampleHorizon: 1,
+  style: null as Style | null,
+  rows: [] as SimpleRow[],
+  horizon: 1,
+  sample: false,
+  open: false,
+})
+</script>
+
+<script setup lang="ts">
+import type { Lang, Result } from '@/api'
+import type { Fill } from '@/screens/PlanScreen.vue'
+import type { RowProblem, SizeKey } from '@/lib/simple'
+import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconClockExclamation, IconEraser, IconInfoCircle, IconMathFunction, IconPlus, IconScissors, IconShirt, IconStack2, IconX } from '@tabler/icons-vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import AnswerCard from '@/components/calc/AnswerCard.vue'
+import FormulaLine from '@/components/calc/FormulaLine.vue'
+import MathStep from '@/components/calc/MathStep.vue'
+import SampleNote from '@/components/calc/SampleNote.vue'
+import StylePicker from '@/components/cutting/StylePicker.vue'
+import { api } from '@/api'
+import { useUndoNote } from '@/composables/useUndoNote'
+import { exactNumber, number } from '@/lib/format'
+import { longSpreads, setting, tableLength } from '@/lib/result'
+import { sampleWord } from '@/lib/sample'
+import { session } from '@/lib/session'
+import { settingShown } from '@/lib/settingWords'
+import { answerFigures, markerOf, readOrder, rowCount, simpleBody, simpleFill, SIZE_KEYS, sizesTyped, styleName } from '@/lib/simple'
+import { shownUnit, toShown, units } from '@/lib/units'
+
+// The simple first screen (the owner, Dec 23: "Looks perfect!!!" on the mock, and "Yes, for every role"): one floor
+// question, the pieces for each color and when the order is due; the style's marker and the site's settings give the
+// rest. The request is the plan screen's own for the same order (lib/simple.ts), sent to the same live answer, and
+// every number below is read from its response and shown with the page's rounding. The full planner is one tap away.
+const emit = defineEmits<{ planner: [Fill | null] }>()
+const { t, locale } = useI18n()
+const undoNote = useUndoNote()
+const canRun = computed(() => !!session.value?.can_run)
+const configurator = computed(() => !!session.value?.configurator)
+
+const view = ref<Result | null>(null)
+const problem = ref('')
+const answerBox = ref<HTMLElement | null>(null)
+// "See how it's figured" starts closed.
+const howOpen = ref(false)
+const barShown = ref(false)
+
+// ------------------------------------------------------------------ opening
+function loadSample() {
+  state.style = state.sampleStyle
+  state.rows = [newRow({ ...state.sampleRow! })]
+  state.horizon = state.sampleHorizon
+  state.sample = true
+}
+
+onMounted(async () => {
+  if (!state.ready && canRun.value) {
+    const [profiles, sample] = await Promise.all([api.profiles(), api.sample()])
+    const line = sample.lines[0]!
+    state.profileId = profiles[0]?.id ?? null
+    state.sampleStyle = {
+      source: 'sample',
+      name: sample.product,
+      marker: markerOf(line)!,
+      about: { name: sample.name, product: sample.product, description: sample.description },
+    }
+    state.sampleRow = { color: String(line.color ?? ''), total: String(line.quantity ?? '') }
+    state.sampleHorizon = sample.choices.horizon_shifts ?? 1
+    loadSample()
+    state.ready = true
+  }
+  observeAnswer()
+})
+
+// ------------------------------------------------------------------ the order
+const reading = computed(() => readOrder(state.rows))
+const order = computed(() => state.style ? { style: state.style, rows: state.rows, horizon: state.horizon, sample: state.sample } : null)
+
+/** The sample's own color word, shown in the page's language while the order is still the sample. */
+const shownColor = (row: SimpleRow) => (state.sample ? sampleWord(row.color, 'color', locale.value) : row.color)
+
+/** The first change that makes the order the person's own: the sample's color stays as it reads on the page, the way
+ * the planner keeps it once the sample is edited. */
+function ownOrder() {
+  if (!state.sample)
+    return
+  for (const row of state.rows)
+    row.color = sampleWord(row.color, 'color', locale.value)
+  state.sample = false
+}
+
+function setColor(row: SimpleRow, value: string) {
+  ownOrder()
+  row.color = value
+  undoNote.edited()
+}
+function setTotal(row: SimpleRow, value: string) {
+  if (state.sample && value.replace(/[,\s]/g, '') !== row.total)
+    ownOrder()
+  row.total = value
+  undoNote.edited()
+}
+function setSize(row: SimpleRow, key: SizeKey, value: string) {
+  ownOrder()
+  row.sizes[key] = value
+  undoNote.edited()
+}
+async function toggleSplit(row: SimpleRow) {
+  if (row.split && sizesTyped(row)) {
+    const q = rowCount(row)
+    if ('n' in q)
+      row.total = String(q.n)
+  }
+  if (row.split)
+    row.sizes = {}
+  row.split = !row.split
+  await nextTick()
+  document.getElementById(row.split ? `ss-${row.id}-s` : `sq-${row.id}`)?.focus()
+}
+async function addRow() {
+  ownOrder()
+  state.rows.push(newRow())
+  await nextTick()
+  document.getElementById(`sc-${state.rows.at(-1)!.id}`)?.focus()
+}
+function removeRow(row: SimpleRow) {
+  const saved = { rows: state.rows.map(r => ({ ...r, sizes: { ...r.sizes } })), sample: state.sample }
+  const at = state.rows.indexOf(row)
+  ownOrder()
+  state.rows.splice(at, 1)
+  undoNote.show({
+    text: t('cut.order.removed', { n: at + 1 }),
+    undoLabel: t('cut.order.undoRemove', { n: at + 1 }),
+    undo: () => {
+      state.rows = saved.rows
+      state.sample = saved.sample
+    },
+    after: () => nextTick(() => document.getElementById('s-add')?.focus()),
+  })
+}
+function setHorizon(n: number) {
+  state.horizon = n
+}
+async function startOwn() {
+  ownOrder()
+  state.rows = [newRow()]
+  await nextTick()
+  document.getElementById(`sc-${state.rows[0]!.id}`)?.focus()
+}
+async function sampleBack() {
+  loadSample()
+  await nextTick()
+  document.getElementById(`sq-${state.rows[0]!.id}`)?.focus()
+}
+function pickStyle(style: Style) {
+  if (style.source !== state.style?.source)
+    ownOrder()
+  state.style = style
+}
+
+// ------------------------------------------------------------------ the live answer, the planner's own request
+let timer: ReturnType<typeof setTimeout> | undefined
+let asked = 0
+const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
+watch([order, locale, units, () => state.profileId], () => {
+  clearTimeout(timer)
+  const body = order.value && state.profileId !== null ? simpleBody(order.value, state.profileId, locale.value) : null
+  if (!canRun.value || !body) {
+    asked++
+    view.value = null
+    problem.value = ''
+    return
+  }
+  timer = setTimeout(() => refresh(body), 250)
+}, { deep: true, immediate: true })
+onBeforeUnmount(() => clearTimeout(timer))
+
+async function refresh(body: NonNullable<ReturnType<typeof simpleBody>>) {
+  const mine = ++asked
+  try {
+    const answer = await api.preview(body, locale.value as Lang, apiUnits())
+    if (mine !== asked)
+      return
+    view.value = answer
+    problem.value = ''
+  }
+  catch (error) {
+    if (mine !== asked)
+      return
+    view.value = null
+    problem.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
+// ------------------------------------------------------------------ what the answer shows
+const fig = computed(() => (view.value ? answerFigures(view.value) : null))
+const partial = computed(() => reading.value.skipped.length > 0)
+const long = computed(() => (view.value ? longSpreads(view.value) : []))
+const due = computed(() => t(`simple.dueBy.d${state.horizon}`))
+const lu = computed(() => shownUnit('yd', units.value))
+const yd = (v: number) => toShown(v, 'yd', units.value) as number
+
+/** "an 8-hour shift", "a 10-hour shift": the article follows how the number is said. */
+function article(shown: string) {
+  return /^(8|11|18)(\D|$)/.test(shown) || /^8/.test(shown) ? 'an' : 'a'
+}
+const second = computed(() => {
+  const f = fig.value
+  if (!f)
+    return ''
+  const h = number(f.shiftHours, 0)
+  const text = f.shifts <= 1
+    ? t('simple.ofShift', { s: number(f.shifts, 2), h, a: article(h) })
+    : t('simple.shifts', { s: number(f.shifts, 2), h })
+  return partial.value ? `${t('calc.atLeast')} ${text}` : text
+})
+const linesText = computed(() => {
+  const s = reading.value.skipped
+  return s.length === 1 ? t('simple.line', { n: s[0] }) : t('simple.lines', { n: s.join(', ') })
+})
+const verdict = computed(() => {
+  const f = fig.value!
+  if (long.value.length) {
+    const table = number(tableLength(view.value!), 0)
+    return { tone: 'warn', icon: IconAlertTriangle, text: long.value.length === 1
+      ? t('cut.answer.longOne', { n: long.value[0]!.index, by: number(long.value[0]!.lay - tableLength(view.value!), 2), table })
+      : t('cut.answer.longMany', { n: long.value.length, table }) }
+  }
+  if (partial.value)
+    return { tone: 'info', icon: IconInfoCircle, text: t('simple.partial', { lines: linesText.value }) }
+  if (f.pastHours > 0)
+    return { tone: 'warn', icon: IconClockExclamation, text: t('simple.over', { due: due.value, n: f.extraShifts, x: number(f.pastHours, 1) }, f.extraShifts) }
+  return { tone: 'ok', icon: IconCircleCheck, text: t('simple.fits', { due: due.value }) }
+})
+const label = computed(() => (long.value.length ? t('cut.answer.labelIfFit') : t('simple.label')))
+const piecesText = computed(() => {
+  const f = fig.value!
+  if (f.over > 0)
+    return t('simple.moreThan', { n: number(f.piecesCut, 0), o: number(f.over, 0) })
+  if (f.over < 0)
+    return t('simple.fewerThan', { n: number(f.piecesCut, 0), o: number(-f.over, 0) })
+  return t('simple.asOrdered', { n: number(f.piecesCut, 0) })
+})
+const barText = computed(() => {
+  const f = fig.value
+  if (!f)
+    return ''
+  if (partial.value)
+    return t('simple.bar.partial')
+  return f.pastHours > 0 ? t('simple.bar.over', { x: number(f.pastHours, 1) }) : `${t('simple.bar.fits')} (${due.value})`
+})
+
+// "See how it's figured": the settings the run used, as it used them, then the backend's own math steps for what
+// this screen shows, each with this order's numbers plugged in.
+const uses = computed(() => {
+  const v = view.value
+  const style = state.style
+  if (!v || !style)
+    return []
+  const fabric = `fabric:${style.marker.fabric_type}`
+  const plies = setting(v, fabric, 'max_plies')
+  const roll = setting(v, fabric, 'roll_length_yd')
+  const crew = setting(v, 'site', 'crew')
+  const support = setting(v, 'site', 'support_crew')
+  const list = [
+    { key: 'marker', label: t('simple.uMarker'), value: t('simple.uMarkerV', { s: style.marker.pieces_per_marker, l: `${exactNumber(yd(style.marker.marker_length_yd))} ${lu.value}` }) },
+    { key: 'plies', label: t('simple.uPlies'), value: plies ? (plies.source === 'sample' ? t('simple.uPliesSample', { n: settingShown(plies) }) : settingShown(plies)) : '' },
+    { key: 'roll', label: t('simple.uRoll'), value: roll ? settingShown(roll) : '' },
+    { key: 'crew', label: t('simple.uCrew'), value: crew ? t('simple.people', { n: exactNumber(Number(crew.value)) }, Number(crew.value)) : '' },
+    { key: 'support', label: t('simple.uSupport'), value: support ? t('simple.people', { n: exactNumber(Number(support.value)) }, Number(support.value)) : '' },
+    { key: 'shift', label: t('simple.uShift'), value: settingShown(setting(v, 'site', 'shift_hours') ?? { value: null, unit: '', kind: '' }) },
+    { key: 'eff', label: t('simple.uEff'), value: settingShown(setting(v, 'site', 'efficiency_pct') ?? { value: null, unit: '', kind: '' }) },
+  ]
+  return list.filter(u => u.value)
+})
+const STEPS = ['order', 'layplan', 'minutes', 'hours']
+const steps = computed(() => (view.value?.math ?? []).filter(s => STEPS.includes(s.key)))
+
+function openPlanner() {
+  if (!order.value || state.profileId === null)
+    return
+  const fill = simpleFill(order.value, state.profileId)
+  emit('planner', { ...fill, name: fill.name ?? '', lines: fill.lines ?? [], choices: fill.choices ?? {} })
+}
+
+const styleShown = computed(() => (state.style ? styleName(state.style, locale.value, n => t('simple.styleUnnamed', { n })) : ''))
+const problemOf = (row: SimpleRow): RowProblem | undefined => reading.value.problems[row.id]
+const rowName = (row: SimpleRow, i: number) => shownColor(row).trim() || t('simple.line', { n: i + 1 })
+
+// The answer follows the person down a phone's page: a bar at the bottom while the card is still below the screen.
+let observer: IntersectionObserver | undefined
+function observeAnswer() {
+  if (typeof IntersectionObserver !== 'function' || !answerBox.value)
+    return
+  observer = new IntersectionObserver(([entry]) => {
+    barShown.value = !entry!.isIntersecting && entry!.boundingClientRect.top > 0
+  })
+  observer.observe(answerBox.value)
+}
+onBeforeUnmount(() => observer?.disconnect())
+function toAnswer() {
+  answerBox.value?.scrollIntoView({ block: 'start' })
+  answerBox.value?.querySelector<HTMLElement>('[data-testid="answer-card"]')?.focus({ preventScroll: true })
+}
+</script>
+
+<template>
+  <div class="crc simple" data-testid="simple">
+    <p v-if="!canRun" class="wrap reader" data-testid="reader-note">{{ t('cut.readerNote') }}</p>
+    <div v-else class="wrap sw">
+      <h2 id="simple-ask" class="ask">{{ t('simple.ask') }}</h2>
+      <p class="styleline">
+        <IconShirt class="ic" aria-hidden="true" />
+        <span data-testid="simple-style">{{ t('simple.style', { name: styleShown }) }} · {{ t('simple.styleFrom') }}</span>
+        <button type="button" class="link" data-testid="change-style" @click="state.open = true">{{ t('simple.changeStyle') }}</button>
+      </p>
+
+      <div class="sgrid">
+        <section class="panel spanel" aria-labelledby="simple-ask" data-testid="simple-order">
+          <div class="block">
+            <p class="step"><span class="n">1</span><span>{{ t('simple.piecesHead') }}</span></p>
+            <p class="help">{{ t('simple.piecesHelp') }}</p>
+            <div v-for="(row, i) in state.rows" :key="row.id" class="srow" :data-testid="`srow-${i + 1}`">
+              <div>
+                <label class="fl" :for="`sc-${row.id}`">{{ t('simple.color') }}</label>
+                <input :id="`sc-${row.id}`" class="t" :value="shownColor(row)" autocomplete="off" @input="setColor(row, ($event.target as HTMLInputElement).value)">
+              </div>
+              <div>
+                <label class="fl" :for="`sq-${row.id}`">{{ t('simple.pieces') }}</label>
+                <input
+                  :id="`sq-${row.id}`"
+                  class="t num"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  :value="row.split && sizesTyped(row) ? ('n' in rowCount(row) ? (rowCount(row) as { n: number }).n : '') : row.total"
+                  :readonly="row.split"
+                  :aria-invalid="problemOf(row) === 'needWhole'"
+                  @input="setTotal(row, ($event.target as HTMLInputElement).value)"
+                >
+              </div>
+              <button
+                type="button"
+                class="ibtn sdel"
+                :style="state.rows.length === 1 ? 'visibility:hidden' : ''"
+                :disabled="state.rows.length === 1"
+                :aria-label="t('simple.remove', { c: rowName(row, i) })"
+                @click="removeRow(row)"
+              >
+                <IconX class="ic" aria-hidden="true" />
+              </button>
+              <template v-if="row.split">
+                <p v-if="!sizesTyped(row) && 'n' in rowCount(row)" class="keep">{{ t('simple.keepTotal', { n: number((rowCount(row) as { n: number }).n, 0) }) }}</p>
+                <fieldset class="sizes">
+                  <legend class="sr-only">{{ t('simple.sizesFor', { c: rowName(row, i) }) }}</legend>
+                  <div v-for="k in SIZE_KEYS" :key="k">
+                    <label class="fl" :for="`ss-${row.id}-${k}`">{{ t(`simple.sizes.${k}`) }}</label>
+                    <input :id="`ss-${row.id}-${k}`" class="t num" inputmode="numeric" autocomplete="off" :value="row.sizes[k] ?? ''" @input="setSize(row, k, ($event.target as HTMLInputElement).value)">
+                  </div>
+                </fieldset>
+              </template>
+              <div class="rowfoot">
+                <button type="button" class="link" :data-testid="`split-${i + 1}`" @click="toggleSplit(row)">{{ row.split ? t('simple.unsplit') : t('simple.split') }}</button>
+                <span class="rowmsg" role="status">{{ problemOf(row) ? t(`simple.${problemOf(row)}`) : '' }}</span>
+              </div>
+            </div>
+            <button id="s-add" type="button" class="obtn sadd" data-testid="add-color" @click="addRow">
+              <IconPlus class="ic" aria-hidden="true" />{{ t('simple.addColor') }}
+            </button>
+          </div>
+          <div class="block">
+            <p id="s-due-h" class="step"><span class="n">2</span><span>{{ t('simple.dueHead') }}</span></p>
+            <p class="help">{{ t('simple.dueHelp') }}</p>
+            <div class="due" role="group" aria-labelledby="s-due-h">
+              <button v-for="n in 5" :key="n" type="button" :aria-pressed="state.horizon === n" :data-testid="`due-${n}`" @click="setHorizon(n)">
+                <b>{{ t(`simple.due.d${n}`) }}</b><span>{{ t('simple.dueShifts', { n }, n) }}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div ref="answerBox" class="sans">
+          <AnswerCard
+            :label="label"
+            :value="fig ? number(fig.hours, 1) : null"
+            :unit="t('simple.unit')"
+            :second="second"
+            :empty="t('cut.answer.empty')"
+            :at-least="partial"
+            :at-least-label="t('simple.labelAtLeast')"
+            :tone="fig && (fig.pastHours > 0 || long.length) ? 'warning' : 'normal'"
+          >
+            <template #icon><IconScissors class="ic" aria-hidden="true" /></template>
+            <template #empty>
+              <p class="sample">
+                <button type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
+              </p>
+            </template>
+            <template v-if="fig">
+              <div class="stiles">
+                <div class="stile" data-testid="simple-spreads">
+                  <span>{{ fig.pliesPerSpread !== null ? t('simple.tSpreads') : t('simple.tSpreadsMix') }}</span>
+                  <b class="num" data-testid="simple-spreads-value">{{ fig.pliesPerSpread !== null ? `${number(fig.spreads, 0)} × ${number(fig.pliesPerSpread, 0)}` : t('simple.spreadsN', { n: number(fig.spreads, 0) }, fig.spreads) }}</b>
+                  <small v-if="fig.pliesPerSpread === null">{{ t('simple.pliesAll', { n: number(fig.plies, 0) }) }}</small>
+                </div>
+                <div class="stile" data-testid="simple-fabric">
+                  <span>{{ t('simple.fabric') }}</span>
+                  <b class="num" data-testid="simple-fabric-value">{{ number(yd(fig.fabricYd), 1) }} {{ lu }}</b>
+                  <small data-testid="simple-rolls">{{ t('cut.count.rolls', { n: number(fig.rolls, 0) }, fig.rolls) }}</small>
+                </div>
+              </div>
+              <p class="verdict" :class="verdict.tone" data-testid="simple-verdict">
+                <component :is="verdict.icon" class="ic" aria-hidden="true" /><span>{{ verdict.text }}</span>
+              </p>
+              <ul class="facts">
+                <li><span>{{ t('simple.cut') }}</span><b class="num" data-testid="simple-pieces">{{ piecesText }}</b></li>
+              </ul>
+              <div class="sample">
+                <template v-if="state.sample">
+                  <SampleNote :sample="true" :source="t('cut.sample.source')" />
+                  <button type="button" class="link" data-testid="start-own" @click="startOwn"><IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}</button>
+                </template>
+                <button v-else type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
+              </div>
+              <button type="button" class="obtn howbtn" :aria-expanded="howOpen" aria-controls="simple-how" data-testid="simple-how-toggle" @click="howOpen = !howOpen">
+                <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
+                <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
+              </button>
+              <div v-show="howOpen" id="simple-how" class="how" data-testid="simple-how">
+                <h3>{{ t('simple.uses') }}</h3>
+                <dl class="uses">
+                  <template v-for="u in uses" :key="u.key">
+                    <dt>{{ u.label }}</dt><dd class="num" :data-testid="`uses-${u.key}`">{{ u.value }}</dd>
+                  </template>
+                </dl>
+                <p class="note">{{ t('simple.usesNote') }}</p>
+                <h3>{{ t('simple.steps') }}</h3>
+                <p class="note">{{ t('calc.mathRead') }}</p>
+                <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+                  <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="f" />
+                </MathStep>
+                <p class="note">{{ t(`simple.pace.${fig.bottleneck}`) }}</p>
+                <button type="button" class="obtn planner" data-testid="open-planner" @click="openPlanner">
+                  <IconStack2 class="ic" aria-hidden="true" /><span>{{ configurator ? t('simple.plannerCost') : t('simple.planner') }}</span>
+                </button>
+              </div>
+            </template>
+          </AnswerCard>
+          <p v-if="problem" role="alert" class="problem" data-testid="problem">{{ problem }}</p>
+        </div>
+      </div>
+      <button v-if="fig" type="button" class="sbar" :class="{ show: barShown }" :aria-hidden="!barShown" :tabindex="barShown ? 0 : -1" data-testid="simple-bar" @click="toAnswer">
+        <b class="num">{{ partial ? `${t('calc.atLeast')} ` : '' }}{{ number(fig.hours, 1) }}</b><span>{{ t('simple.unit') }} · {{ barText }}</span>
+      </button>
+      <StylePicker v-if="state.style && state.sampleStyle" v-model:open="state.open" :current="state.style" :sample="state.sampleStyle" @pick="pickStyle" @planner="emit('planner', null)" />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.reader { padding-top: 20px; color: var(--muted-foreground); }
+.sw { padding-top: 26px; padding-bottom: 40px; }
+.ask { font: 800 clamp(28px, 4.2cqi, 42px)/1.08 var(--font-display); letter-spacing: -0.01em; margin: 0 0 6px; max-width: 22ch; }
+.styleline { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; color: var(--muted-foreground); font-size: 15px; margin: 0 0 16px; }
+.styleline > span { flex: 1 1 220px; }
+.styleline .ic { color: var(--subtle-foreground); }
+.link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0 4px; min-height: 44px; min-width: 44px; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
+.sgrid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@container app (min-width: 880px) {
+  .sgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .sans { position: sticky; top: 16px; }
+  .sbar { display: none !important; }
+}
+.spanel { padding: 18px 18px 20px; }
+.step { display: flex; align-items: center; gap: 8px; font: 700 18px/1.3 var(--font-display); margin: 0 0 4px; }
+.step .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--secondary); border: 1px solid var(--border-strong); font: 700 14px/1 var(--font-sans); }
+.help { margin: 0 0 12px; font-size: 15px; color: var(--subtle-foreground); }
+.block + .block { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.srow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 44px; gap: 8px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.srow:first-of-type { padding-top: 0; }
+.fl { display: block; font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
+.t { width: 100%; min-height: 46px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); padding: 0 12px; font-size: 17px; }
+.t.num { text-align: right; font-variant-numeric: tabular-nums; }
+.t[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
+.t[readonly] { background: var(--secondary); border-color: var(--border-strong); }
+.sdel { width: 44px; height: 46px; }
+.keep { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--muted-foreground); }
+.sizes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; padding: 0; border: 0; }
+.sizes .fl { text-align: center; margin-bottom: 2px; }
+.sizes .t { text-align: center; padding: 0 4px; }
+.rowfoot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
+.rowfoot .link { font-size: 14px; }
+.rowmsg { color: var(--warning); font-weight: 600; }
+.sadd { margin-top: 12px; font-size: 15px; }
+.due { display: flex; flex-wrap: wrap; gap: 8px; }
+.due button { display: grid; text-align: left; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); min-height: 52px; min-width: 92px; padding: 6px 14px; cursor: pointer; }
+.due button b { font-size: 16px; }
+.due button span { font-size: 14px; color: var(--subtle-foreground); }
+.due button[aria-pressed="true"] { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.due button[aria-pressed="true"] span { color: var(--background); }
+.stiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+.stile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.stile span { display: block; font-size: 14px; font-weight: 600; color: var(--muted-foreground); }
+.stile b { display: block; white-space: nowrap; font: 800 clamp(20px, 5.6cqi, 26px)/1.15 var(--font-display); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.stile small { font-size: 14px; color: var(--subtle-foreground); }
+.verdict { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 10px 12px; font-size: 17px; line-height: 1.35; font-weight: 600; margin: 0; background: var(--success-soft); color: var(--success); text-wrap: pretty; }
+.verdict .ic { margin-top: 2px; flex: none; }
+.verdict.warn { background: var(--card); color: var(--warning); border: 1px solid var(--warning-line); }
+.verdict.info { background: var(--card); color: var(--muted-foreground); border: 1px solid var(--border-strong); }
+.facts { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.facts li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--border-strong); padding-top: 8px; font-size: 16px; }
+.facts li span { color: var(--muted-foreground); }
+.facts li b { font-weight: 700; text-align: right; }
+.sample { margin: 14px 0 0; font-size: 14px; color: var(--subtle-foreground); border-top: 1px dashed var(--border-strong); padding-top: 10px; }
+.sample :deep(.snote) { margin: 0; }
+.howbtn { margin-top: 14px; width: 100%; justify-content: space-between; border-color: var(--primary); color: var(--primary); font-size: 15px; }
+.chev { transition: transform var(--duration-base); }
+.chev.up { transform: rotate(180deg); }
+.how { margin-top: 14px; }
+.how h3 { font: 700 16px/1.3 var(--font-display); margin: 16px 0 6px; }
+.how h3:first-child { margin-top: 0; }
+.uses { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; margin: 0; }
+.uses dt { color: var(--muted-foreground); }
+.uses dd { margin: 0; text-align: right; font-weight: 600; }
+.note { font-size: 14px; color: var(--subtle-foreground); margin: 8px 0; }
+.planner { margin-top: 12px; white-space: normal; text-align: left; height: auto; padding-block: 8px; }
+.problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
+.sbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: none; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); background: var(--answer); color: var(--foreground); border: 0; border-top: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); font-size: 15px; cursor: pointer; text-align: left; }
+.sbar b { flex: none; font: 800 22px/1 var(--font-display); }
+.sbar span { line-height: 1.3; }
+.sbar.show { display: flex; }
+</style>

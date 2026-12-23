@@ -4,9 +4,24 @@ Esta guía es para el Usuario avanzado y el Administrador, quienes preparan la c
 
 Los métodos siguen la práctica publicada de salas de corte y se compararon con estudios y ejemplos publicados. Cada valor predeterminado es un punto de partida: cámbielo para que se ajuste a sus mesas, su cuadrilla y sus tiempos. Un valor marcado como estimado es una cifra inicial hasta que alguien lo tome con cronómetro en su sala.
 
+## La respuesta rápida
+
+La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? Escriba las piezas de cada color de tela, o divida un color por talla (las tallas se suman en el único trazo del estilo), y elija para cuándo es la orden, contando un turno de corte por día. La respuesta da primero las horas de corte y luego los turnos, después los tendidos y las capas, la tela a surtir con sus rollos y las piezas a cortar. El trazo del estilo viene de ingeniería, y todo lo demás de la configuración de su sitio, la misma que usa el planeador completo, así que las cifras son las del planeador para la misma orden. Ver cómo se calcula muestra los valores que usa y cada paso con los números de esta orden; Abrir el planeador completo, al final, abre esta orden en Planear un pedido.
+
+```quick
+Estilo: Sudadera de cuello redondo, estilo S-100
+Color: Marino
+Piezas: 600
+¿Para cuándo es?: Mañana
+=> Tiempo de corte de esta orden: 2.1 horas de corte
+=> Tendidos × capas: 3 × 25
+=> Tela a surtir: 660.3 yd, 5 rollos
+=> Piezas a cortar: 600, igual que la orden
+```
+
 ## Empiece con la orden de muestra
 
-La primera visita abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; borrar su propia orden, o quitar una línea, muestra Deshacer durante cinco segundos.
+En la primera visita, Planear un pedido abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; borrar su propia orden, o quitar una línea, muestra Deshacer durante cinco segundos.
 
 ## Capture una orden
 

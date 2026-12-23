@@ -12,8 +12,9 @@ import { DEFAULT_CHOICES } from '@/lib/order'
 import { session } from '@/lib/session'
 
 // The User Guide, inside the app: one short section per feature, with the formula and a worked example wherever a
-// calculation is involved. Every worked example is a test (backend/tests/test_guide.py), so the guide and the code
-// cannot drift. "Try it" opens an example on the plan screen.
+// calculation is involved. Every worked example is a test (backend/tests/test_guide.py, and for the quick answer's
+// test_guide_quick.py and e2e simple.spec.ts), so the guide and the code cannot drift. "Try it" opens an example on
+// the plan screen.
 const emit = defineEmits<{ try: [Fill] }>()
 const { t, tm, locale } = useI18n()
 const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
@@ -40,6 +41,18 @@ function tryIt(block: Extract<GuideBlock, { kind: 'example' }>) {
     <template v-for="(block, n) in blocks" :key="n">
       <h3 v-if="block.kind === 'heading'" class="mt-2 text-heading-4">{{ block.text }}</h3>
       <p v-else-if="block.kind === 'paragraph'" class="text-body">{{ block.text }}</p>
+      <div v-else-if="block.kind === 'quick'" class="flex flex-col gap-2 rounded-md border border-border bg-card p-3" data-testid="guide-quick">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-compact">
+          <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
+            <dt class="text-muted-foreground">{{ label }}</dt>
+            <dd class="tabular-nums">{{ value }}</dd>
+          </template>
+          <template v-for="([label, value], i) in block.expects" :key="`e${i}`">
+            <dt class="font-semibold">{{ label }}</dt>
+            <dd class="font-semibold tabular-nums">{{ value }}</dd>
+          </template>
+        </dl>
+      </div>
       <div v-else class="flex flex-col gap-2 rounded-md border border-border bg-card p-3" data-testid="guide-example">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-compact">
           <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
