@@ -131,3 +131,12 @@ owner's settled list, updated Dec 19, 2026.
     page shows one labor figure; its activity rows are each rounded alone and can miss that total by a hundredth. The
     cost table (PDF appendix, XLSX, CSV) and the cost chart show the activities and the marker paper, each rounded
     alone, as before.
+
+## Settled Dec 23 (the owner's Mac recheck and his footer feedback)
+
+50. Display only, no figure changed: a blank-named order reads "Orden sin nombre" in Spanish wherever it is named,
+    the sample's run included; a year takes no thousands separator; the Spanish roles are Lector, Creador, Usuario
+    avanzado and Administrador, the embroidery calculator's words; the section showing the markers first is "Marker
+    list and lay plan". The footer is "Made by Manuel Campos for the manufacturing industry" on the page and beside
+    the PDF's page number; the PDF footer leaves out the app's name, which stays on the cover, because the longer
+    line with the name ran past its half of the footer. The font and icon licences are in the README's credits.

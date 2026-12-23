@@ -1,6 +1,6 @@
 ## Para quién es esta guía
 
-Esta guía es para el PowerUser y el Admin, quienes preparan la calculadora para los demás. Cada valor que usa un cálculo está en Configuración, en un perfil del sitio, y ahí se puede cambiar. Creador y Lector ven los mismos valores, solo para leer; las tarifas y los costos quedan ocultos para ellos.
+Esta guía es para el Usuario avanzado y el Administrador, quienes preparan la calculadora para los demás. Cada valor que usa un cálculo está en Configuración, en un perfil del sitio, y ahí se puede cambiar. Creador y Lector ven los mismos valores, solo para leer; las tarifas y los costos quedan ocultos para ellos.
 
 Los métodos siguen la práctica publicada de salas de corte y se compararon con estudios y ejemplos publicados. Cada valor predeterminado es un punto de partida: cámbielo para que se ajuste a sus mesas, su cuadrilla y sus tiempos. Un valor marcado como estimado es una cifra inicial hasta que alguien lo tome con cronómetro en su sala.
 
@@ -107,9 +107,9 @@ Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) �
 
 ## Costo
 
-PowerUser y Admin ven el costo: los minutos de cada actividad ÷ 60 × su tarifa, más el papel de trazos, y luego costo por pieza = (costo de la orden) ÷ (piezas cortadas).
+El Usuario avanzado y el Administrador ven el costo: los minutos de cada actividad ÷ 60 × su tarifa, más el papel de trazos, y luego costo por pieza = (costo de la orden) ÷ (piezas cortadas).
 
-## Configuración para PowerUser y Admin
+## Configuración para el Usuario avanzado y el Administrador
 
 Las capas máximas se fijan por tipo de tela: 32 para tela y 8 para vinil o tapicería de forma predeterminada, de 1 hasta 500. El margen de empalme está apagado de forma predeterminada. Cada cambio guardado crea una nueva versión de la configuración, que queda en el historial con su nota, y cada resultado conserva la versión que usó. Un valor cambiado solo para una corrida queda marcado en el resultado y regresa cuando la vuelve a calcular.
 

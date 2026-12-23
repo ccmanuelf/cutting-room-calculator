@@ -154,14 +154,14 @@ def test_xlsx_export_has_the_report_sheets_and_live_math(server, saved) -> None:
     book = load_workbook(io.BytesIO(raw))
     # The order a cutting room plans in (the owner, Dec 22): the shift, the fabric, the markers, the people, the cost.
     assert book.sheetnames[:7] == ["Summary", "Cutting hours and capacity", "Fabric and rolls",
-                                   "Lay plan and marker list", "People and crew hours", "Cost", "Inputs"]
+                                   "Marker list and lay plan", "People and crew hours", "Cost", "Inputs"]
     # The full tables follow the sections, settings and notes last; a table never takes a section's name with a
     # digit after it ("Cost1"), and every name fits a sheet's 31 characters.
     assert book.sheetnames[7:] == ["Capacity", "Fabric and rolls (table)", "Marker request list", "Spreads",
                                    "Order lines", "Minutes", "Cost (table)", "Settings this run used",
                                    "Flags and warnings"]
     spanish = load_workbook(io.BytesIO(call(server, "GET", f"/api/runs/{saved['id']}/export/xlsx?lang=es")[2]))
-    assert "Tendidos y trazos" in spanish.sheetnames and "Tela y rollos (tabla)" in spanish.sheetnames
+    assert "Trazos y tendidos" in spanish.sheetnames and "Tela y rollos (tabla)" in spanish.sheetnames
     assert not any(n[-1].isdigit() for n in spanish.sheetnames + book.sheetnames)
     assert all(len(n) <= 31 for n in spanish.sheetnames + book.sheetnames)
     assert "hours" in book.defined_names and "cost_piece" in book.defined_names
@@ -175,6 +175,32 @@ def test_pdf_export_is_the_report(server, saved) -> None:
     assert headers["content-type"] == "application/pdf"
     text = pdf_text(raw)
     assert "Horas de corte y capacidad" in text and "Anexo: tablas completas" in text
+
+
+@pytest.mark.parametrize("lang, title, old, footer", [
+    ("en", "Marker list and lay plan", "Lay plan and marker list",
+     "Made by Manuel Campos for the manufacturing industry · Page 1"),
+    ("es", "Lista de trazos y plan de tendidos", "Plan de tendidos y lista de trazos",
+     "Hecho por Manuel Campos para la industria manufacturera · Página 1"),
+])
+def test_the_pdf_titles_the_markers_first_and_its_footer_says_who_made_it(server, saved, lang, title, old,
+                                                                         footer) -> None:
+    """The owner's Mac recheck (Dec 23): the section shows the marker list before its lay plan, so its title names them
+    in that order; and the owner's footer (Dec 23): "Made by Manuel Campos for the manufacturing industry"."""
+    text = pdf_text(call(server, "GET", f"/api/runs/{saved['id']}/export/pdf?lang={lang}")[2])
+    assert title in text and old not in text
+    assert footer in text and "By Manuel Campos" not in text and "Por Manuel Campos" not in text
+
+
+def test_the_pdf_footer_fits_its_half_of_the_page_in_both_languages() -> None:
+    """The footer's right half holds the author line and the page number; the left half keeps the section's name
+    (AC26). The author line with the app's name before it ran past its half, so the app's name stays on the cover."""
+    from app import exports, report_kit
+    pdf = report_kit._Pdf("")
+    pdf.add_page()
+    pdf.set_font("Sans", "", 8)
+    for w in exports.W.values():
+        assert pdf.get_string_width(f'{w["by"]} · {w["page"].format(n=999)}') < pdf.epw / 2
 
 
 @pytest.mark.parametrize("lang, here, per_piece, one_shift", [
@@ -466,6 +492,52 @@ def test_a_flag_shows_a_setting_without_float_noise() -> None:
     flags = [words.note_text(f, "en") for f in service._flags(data, {})]
     assert flags == ["Spreading, fixed part (a) is an estimate until timed (0.3 min/ply)",
                      "Body: relaxation is on (0.333333 h per spread)"]
+
+
+@pytest.mark.parametrize("stored", ["", "Untitled order"])
+def test_a_sample_saved_with_a_blank_name_reads_untitled_in_the_language_everywhere(server, stored) -> None:
+    """The owner's Mac recheck (Dec 23): the sample saved with a blank name opened as "Untitled order" on the Spanish
+    heading, PDF, XLSX, CSV and download names, while the saved list said "Orden sin nombre". A blank name is stored
+    blank since Dec 23; earlier versions stored "Untitled order". Either reads in the page's language."""
+    pid = profile_id(server)
+    sample = ok(server, "GET", "/api/sample")
+    saved = ok(server, "POST", "/api/runs?lang=es", {"profile_id": pid, **sample, "name": stored}, status=201)
+    assert saved["name"] == "Orden sin nombre"
+    for lang, untitled in (("es", "Orden sin nombre"), ("en", "Untitled order")):
+        file = untitled.replace(" ", "-")
+        assert ok(server, "GET", f"/api/runs/{saved['id']}?lang={lang}")["name"] == untitled
+        preview = ok(server, "POST", f"/api/preview?lang={lang}", {"profile_id": pid, **sample, "name": stored})
+        assert preview["name"] == untitled
+        status, _, listed = call(server, "GET", "/api/runs", language=lang)
+        assert next(r for r in listed if r["id"] == saved["id"])["name"] == untitled
+        for kind in ("csv", "xlsx", "pdf"):
+            status, headers, body = call(server, "GET", f"/api/runs/{saved['id']}/export/{kind}?lang={lang}")
+            assert status == 200 and f'filename="{file}-{saved["id"]}.{kind}"' in headers["content-disposition"]
+            if kind == "csv":
+                assert next(csv.reader(io.StringIO(body.decode("utf-8-sig")))) == [
+                    "Resultado" if lang == "es" else "Result", untitled]
+            elif kind == "xlsx":
+                assert load_workbook(io.BytesIO(body)).worksheets[0].cell(2, 1).value == untitled
+            else:
+                text = pdf_text(body)
+                assert untitled in text and ("Untitled" not in text if lang == "es" else "sin nombre" not in text)
+
+
+def test_the_plan_year_takes_no_thousands_separator_in_any_export(server) -> None:
+    """The owner's Mac recheck (Dec 23) read the plan year as "2,027" on the result page (fixed on the page,
+    `frontend/tests/unit/year-shown.test.ts`). The exports already read 2027; this keeps them so, in both languages
+    and both units."""
+    pid = profile_id(server)
+    run = ok(server, "POST", "/api/runs", {"profile_id": pid, **ok(server, "GET", "/api/sample")}, status=201)
+    for lang in ("en", "es"):
+        for units in ("us", "metric"):
+            got = {kind: call(server, "GET", f"/api/runs/{run['id']}/export/{kind}?lang={lang}&units={units}")[2]
+                   for kind in ("csv", "xlsx", "pdf")}
+            for text in (got["csv"].decode("utf-8-sig"), pdf_text(got["pdf"])):
+                assert "2027" in text and "2,027" not in text and "2.027" not in text
+            years = [c for ws in load_workbook(io.BytesIO(got["xlsx"])) for r in ws.iter_rows() for c in r
+                     if c.value == 2027]
+            assert years and all("," not in c.number_format and "." not in c.number_format for c in years)
 
 
 def test_a_name_with_no_plain_letters_names_the_file_in_the_pages_language(server) -> None:

@@ -138,7 +138,7 @@ FIXED = {
     "Unknown role": "Rol desconocido",
     "That user name is taken": "Ese usuario ya existe",
     "No such user": "No existe ese usuario",
-    "Keep at least one active Admin": "Debe quedar al menos un Admin activo",
+    "Keep at least one active Admin": "Debe quedar al menos un Administrador activo",
     "Already in team mode": "Ya está en modo equipo",
     "lang is en or es; units is us or metric": "lang es en o es; units es us o metric",
     "No such saved result": "No existe ese resultado guardado",
@@ -147,10 +147,11 @@ FIXED = {
     "This result was saved by an earlier version of the calculator: run it again to export it":
         "Este resultado se guardó con una versión anterior de la calculadora: vuelva a calcularlo para exportarlo",
     "Sign in to continue": "Inicie sesión para continuar",
-    "Only an Admin can do this": "Solo un Admin puede hacer esto",
-    "Only a PowerUser or Admin can change settings": "Solo un PowerUser o Admin puede cambiar los ajustes",
+    "Only an Admin can do this": "Solo un Administrador puede hacer esto",
+    "Only a PowerUser or Admin can change settings":
+        "Solo un Usuario avanzado o un Administrador puede cambiar los ajustes",
     "A Reader views results; ask a Creator to run the plan":
-        "Un Reader ve resultados; pida a un Creator que calcule el plan",
+        "Un Lector ve resultados; pida a un Creador que calcule el plan",
     "Add at least one order line": "Agregue al menos una línea a la orden",
     "Planning horizon must be a whole number of shifts, 1 to 5":
         "El horizonte de planeación es un número entero de turnos, de 1 a 5",
@@ -162,17 +163,18 @@ FIXED = {
     "Ticketing must be per stack or per piece": "El etiquetado es por bulto o por pieza",
     "Optimize must be fewest spreads or shortest lay": "La optimización es menos tendidos o tendido más corto",
     "Only a PowerUser or Admin changes a setting, even for one run":
-        "Solo un PowerUser o Admin cambia un ajuste, aunque sea para un solo cálculo",
+        "Solo un Usuario avanzado o un Administrador cambia un ajuste, aunque sea para un solo cálculo",
     "Keep at least one fabric type": "Debe quedar al menos un tipo de tela",
     "Nothing changed": "No cambió nada",
-    "Only a PowerUser or Admin can add a site profile": "Solo un PowerUser o Admin puede agregar un perfil del sitio",
+    "Only a PowerUser or Admin can add a site profile":
+        "Solo un Usuario avanzado o un Administrador puede agregar un perfil del sitio",
     "A site profile needs a name of up to 80 characters, not already in use":
         "Un perfil del sitio necesita un nombre de hasta 80 caracteres que no esté en uso",
     "Efficiency must be 100% or less": "La eficiencia es 100% o menos",
     "Marker making is off: no value has been set yet": "La hechura de trazos está apagada: aún no tiene valor",
     "An order line is not readable": "Una línea de la orden no se puede leer",
     "Only a PowerUser or Admin sets an item's overproduction tolerance":
-        "Solo un PowerUser o Admin fija la tolerancia de sobreproducción de un artículo",
+        "Solo un Usuario avanzado o un Administrador fija la tolerancia de sobreproducción de un artículo",
     "A new fabric type needs a name of up to 80 characters, not already in the list":
         "Un tipo de tela nuevo necesita un nombre de hasta 80 caracteres que no esté en la lista",
     "Loaded from the seed file": "Cargado del archivo inicial",
@@ -522,7 +524,8 @@ def localize(view: dict, lang: str, profiles=()) -> dict:
     out["output"] = output
     sample = bool(((view.get("inputs") or {}).get("choices") or {}).get("sample"))
     if sample:
-        out["name"] = sample_word(view["name"], lang, sample)
+        # The sample's own name in the language; a blank one reads as the blank name does on any order.
+        out["name"] = order_name(sample_word(view["name"], lang, sample), lang)
         out["inputs"] = dict(view["inputs"], **{k: sample_word(view["inputs"][k], lang, sample)
                                                 for k in ("product", "description") if k in view["inputs"]})
     if lang != "es":

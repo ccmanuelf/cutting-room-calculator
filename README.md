@@ -122,6 +122,13 @@ A rerun keeps the current pins and updates the cutoff in the file's header. Add 
 the newest allowed releases. If a version named in an `.in` file is too new, the command stops with an error: that is
 the rule working.
 
+## Credits
+
+- Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1. The page loads them from `@fontsource`; the PDF report
+  embeds them from `backend/app/fonts/`, beside their licence files (`Archivo-OFL.txt`, `SourceSans3-OFL.txt`).
+- Icons: Tabler Icons, MIT License. The page draws them from `@tabler/icons-vue`; the PDF report draws them from
+  `backend/app/icons/tabler.json`, beside `Tabler-LICENSE.txt`.
+
 ## Licence
 
 MIT, copyright Manuel Campos. See `LICENSE`.
