@@ -14,7 +14,9 @@ import { language } from '@/i18n'
 
 // The app bar of the calculator look: the app's name and a short line under it, then the controls every app has,
 // each a word beside its icon: the language, dark mode and the motion switch. On a phone the name keeps its own
-// line and the controls stay on one row under it: the icons and the line under the name step aside, the words stay.
+// line and the controls sit on one row under it: the icons and the line under the name step aside, the words stay.
+// Where the words do not fit one row (Spanish at 360 px), the last control wraps to a second row rather than running
+// past the edge.
 defineProps<{ subtitle?: string }>()
 
 const { t } = useI18n()
@@ -53,7 +55,7 @@ watchEffect(() => {
             />
           </div>
         </div>
-        <div class="flex flex-nowrap items-center gap-2 @max-[700px]:w-full @max-[700px]:gap-1.5" data-testid="shell-controls">
+        <div class="flex flex-wrap items-center gap-2 @max-[700px]:w-full @max-[700px]:gap-1.5" data-testid="shell-controls">
           <slot name="controls" />
           <div class="seg" role="group" :aria-label="t('shell.language')">
             <button

@@ -11,6 +11,8 @@ async function firstVisit(page: Page) {
   // The app opens on the simple screen (Dec 23); these tests are about the full planner, one tab away.
   await page.getByRole('tab', { name: 'Plan an order' }).click()
   await expect(page.getByTestId('order')).toBeVisible()
+  // The planner has loaded the sample once Start my own order shows, so a click on the order is not undone by it.
+  await expect(page.getByTestId('start-own')).toBeVisible()
 }
 
 // The guide's first worked example: 4,800 pieces, 60 pieces per 8 yd marker, 72 in perimeter, 40 plies for this run.
