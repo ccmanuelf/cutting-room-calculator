@@ -14,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from app.words import STORED_NAME
+from app.words import NAMES
+
+STORED_NAME = {spanish: english for english, spanish in NAMES.items()}
 
 from .http_client import ok, profile_id
 

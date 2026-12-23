@@ -254,3 +254,19 @@ def test_the_spanish_reports_name_every_setting_in_spanish(db):
     assert flags and all("estimate" not in f for f in flags)
     english = {r[0] for r in rows if r}
     assert not english & {"Support crew", "Plotter handling", "Body: Maximum plies", "Body: Máximo de capas"}
+
+
+def test_a_shipped_name_stays_english_where_a_person_gave_another_its_spanish_name(db):
+    """Review finding (Dec 23): Body and a person's own "Cuerpo" read alike on the Spanish page and in the reports."""
+    pid = db.query(Profile).first().id
+    view = service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]})
+    view["settings_used"] = view["settings_used"] + [dict(r, scope="fabric:Cuerpo", label="Cuerpo: " +
+                                                          r["label"].split(": ", 1)[1])
+                                                     for r in view["settings_used"] if r["scope"] == "fabric:Body"]
+    shown = words.localize(view, "es")
+    scopes = [r["scope"] for r in shown["settings_used"] if r["scope"].startswith("fabric:")]
+    assert "fabric:Body" in scopes and "fabric:Cuerpo" in scopes
+    assert "Body: Máximo de capas" in {r["label"] for r in shown["settings_used"]}
+    assert shown["output"]["bom"]["groups"][0]["group"].startswith("Body · ")
+    assert words.localize(service.preview_view(db, ADMIN, {"profile_id": pid, "lines": [dict(LINE)]}),
+                          "es")["output"]["bom"]["groups"][0]["group"].startswith("Cuerpo · ")

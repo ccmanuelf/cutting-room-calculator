@@ -19,6 +19,9 @@ describe('shipped names', () => {
     expect(shippedName('Site A')).toBe('Planta A')
     expect(shippedName('Vinyl or upholstery')).toBe('Vinil o tapicería')
     expect(shippedName('Denim')).toBe('Denim')
+    // A person's own "Cuerpo" beside the shipped Body: Body keeps its English name.
+    expect(shippedName('Body', ['Body', 'Cuerpo'])).toBe('Body')
+    expect(shippedName('Main', ['Body', 'Cuerpo', 'Main'])).toBe('Principal')
   })
 
   it('sends a guide example by the stored name in either language', () => {

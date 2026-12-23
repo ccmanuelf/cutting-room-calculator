@@ -8,9 +8,12 @@ import es from '@/locales/es.json'
 const SPANISH: Record<string, string> = es.names
 const STORED: Record<string, string> = Object.fromEntries(Object.entries(SPANISH).map(([en, s]) => [s, en]))
 
-/** A site profile's or fabric type's name as the page shows it. */
-export function shippedName(name: string): string {
-  return i18n.global.locale.value === 'es' ? SPANISH[name] ?? name : name
+/** A site profile's or fabric type's name as the page shows it. A shipped name stays in English where a person gave
+ * another name in the same list (`taken`) its Spanish name, so the two never read alike. */
+export function shippedName(name: string, taken: readonly string[] = []): string {
+  if (i18n.global.locale.value !== 'es' || !SPANISH[name] || taken.includes(SPANISH[name]))
+    return name
+  return SPANISH[name]
 }
 
 /** The stored name behind a shown one: a guide example written in Spanish names "Cuerpo", the store keeps "Body". */

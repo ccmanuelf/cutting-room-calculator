@@ -39,6 +39,13 @@ describe('paste from a spreadsheet', () => {
     expect(readValue(field('color'), 'Red')).toEqual({ problem: { code: 'notInList', raw: 'Red' } })
   })
 
+  it('takes a fabric type by the name the Spanish page shows, and keeps its stored name', () => {
+    const fabric: PasteField = { key: 'fabric_type', kind: 'choice', options: ['Body', 'Denim'], names: ['tipo de tela'], shown: name => ({ Body: 'Cuerpo' } as Record<string, string>)[name] ?? name }
+    expect(readValue(fabric, 'cuerpo')).toEqual({ value: 'Body' })
+    expect(readValue(fabric, 'Body')).toEqual({ value: 'Body' })
+    expect(readValue(fabric, 'Forro')).toEqual({ problem: { code: 'notInList', raw: 'Forro' } })
+  })
+
   it('reads the number formats a spreadsheet gives, and never guesses', () => {
     expect(readValue(field('quantity'), '1,378')).toEqual({ value: 1378 })
     expect(readValue(field('length'), '8,75')).toEqual({ value: 8.75 })

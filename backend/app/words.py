@@ -264,7 +264,6 @@ PATTERNS = [(re.compile(p), es) for p, es in [
 # (test_words.py keeps them equal).
 NAMES = {"Site A": "Planta A", "Site B": "Planta B", "Body": "Cuerpo", "Main": "Principal", "Lining": "Forro",
          "Vinyl or upholstery": "Vinil o tapicería"}
-STORED_NAME = {es: en for en, es in NAMES.items()}
 
 # Shipped labels a later version replaced, by the setting they named (the crew became the cutting crew on Dec 22).
 # A store or a saved result from before reads them in today's wording.
@@ -274,17 +273,20 @@ RETIRED_SITE_LABELS = {"Crew": "crew"}
 UNTITLED = {"en": "Untitled order", "es": "Orden sin nombre"}
 
 
-def name(text, lang: str):
-    """A shipped site or fabric type name in the language; any other name as it is."""
-    return NAMES.get(text, text) if lang == "es" and isinstance(text, str) else text
+def name(text, lang: str, taken=()):
+    """A shipped site or fabric type name in the language; any other name as it is. A shipped name stays in English
+    where a person gave another of the same list the Spanish one (`taken`), so the two never read alike."""
+    if lang != "es" or not isinstance(text, str) or NAMES.get(text) in taken:
+        return text
+    return NAMES.get(text, text)
 
 
-def group(text, lang: str):
+def group(text, lang: str, taken=()):
     """A fabric and color group, "Body · Navy": the fabric type's shipped name in the language, the color as typed."""
     if lang != "es" or not isinstance(text, str):
         return text
     fabric, sep, color = text.partition(" · ")
-    return f"{name(fabric, lang)}{sep}{color}"
+    return f"{name(fabric, lang, taken)}{sep}{color}"
 
 
 def order_name(text: str, lang: str) -> str:
@@ -480,8 +482,8 @@ def request_language(query_lang: str | None, accept: str | None) -> str:
     return "es" if (accept or "").strip().lower().startswith("es") else "en"
 
 
-def _scope(scope: str, lang: str) -> str:
-    return f"fabric:{name(scope[7:], lang)}" if scope.startswith("fabric:") else scope
+def _scope(scope: str, lang: str, taken=()) -> str:
+    return f"fabric:{name(scope[7:], lang, taken)}" if scope.startswith("fabric:") else scope
 
 
 def localize(view: dict, lang: str) -> dict:
@@ -496,26 +498,35 @@ def localize(view: dict, lang: str) -> dict:
     out["output"] = output
     if lang != "es":
         return out
+    # The fabric types this run's settings hold: a shipped one keeps its English name where a person named another
+    # with its Spanish name, so one name never stands for two fabrics in a report.
+    taken = {row["scope"][7:] for row in view["settings_used"] if row["scope"].startswith("fabric:")}
     out["profile"] = name(view.get("profile", ""), lang)
-    out["settings_used"] = [row | {"scope": _scope(row["scope"], lang), "label": say(row["label"], lang),
+
+    def label(text: str) -> str:
+        fabric, sep, rest = text.partition(": ")
+        if sep and fabric in taken and NAMES.get(fabric) in taken:  # say() would rename it
+            return f"{fabric}: {say(rest, lang)}"
+        return say(text, lang)
+    out["settings_used"] = [row | {"scope": _scope(row["scope"], lang, taken), "label": label(row["label"]),
                                    "note": say(row.get("note", ""), lang)}
                             for row in view["settings_used"]]
-    out["one_run_changes"] = [c | {"scope": _scope(c["scope"], lang), "label": say(c["label"], lang),
-                                   **({"fabric": name(c["fabric"], lang)} if "fabric" in c else {})}
+    out["one_run_changes"] = [c | {"scope": _scope(c["scope"], lang, taken), "label": label(c["label"]),
+                                   **({"fabric": name(c["fabric"], lang, taken)} if "fabric" in c else {})}
                               for c in view["one_run_changes"]]
-    out["differs_from_default"] = [d | {"label": say(d["label"], lang)} for d in view["differs_from_default"]]
+    out["differs_from_default"] = [d | {"label": label(d["label"])} for d in view["differs_from_default"]]
     for key in ("lines", "markers", "spreads"):
         if key in output:
-            output[key] = [_named(row, lang) for row in output[key]]
+            output[key] = [_named(row, lang, taken) for row in output[key]]
     if "bom" in output:
-        output["bom"] = dict(output["bom"], groups=[_named(g, lang) for g in output["bom"].get("groups", [])])
+        output["bom"] = dict(output["bom"], groups=[_named(g, lang, taken) for g in output["bom"].get("groups", [])])
     return out
 
 
-def _named(row: dict, lang: str) -> dict:
+def _named(row: dict, lang: str, taken=()) -> dict:
     row = dict(row)
     if "fabric_type" in row:
-        row["fabric_type"] = name(row["fabric_type"], lang)
+        row["fabric_type"] = name(row["fabric_type"], lang, taken)
     if "group" in row:
-        row["group"] = group(row["group"], lang)
+        row["group"] = group(row["group"], lang, taken)
     return row

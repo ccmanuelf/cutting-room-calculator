@@ -70,7 +70,7 @@ function described(line: Line, key: FieldKey) {
   return ids.length ? ids.join(' ') : undefined
 }
 const lineBad = (line: Line) => fields.value.some(f => message(line, f.key))
-const title = (line: Line) => [line.values.item, line.values.size, line.values.color, shippedName(String(line.values.fabric_type ?? ''))].filter(Boolean).join(' · ')
+const title = (line: Line) => [line.values.item, line.values.size, line.values.color, shippedName(String(line.values.fabric_type ?? ''), props.fabrics)].filter(Boolean).join(' · ')
 
 async function onEnter(event: KeyboardEvent, line: Line, key: FieldKey) {
   const last = fields.value.at(-1)!.key
@@ -86,6 +86,7 @@ const pasteFields = computed<PasteField[]>(() => fields.value.map(f => ({
   key: f.key,
   kind: f.kind === 'choice' ? 'choice' : f.kind,
   options: f.kind === 'choice' ? props.fabrics : undefined,
+  shown: f.kind === 'choice' ? (o: string) => shippedName(o, props.fabrics) : undefined,
   decimals: f.kind === 'number' && !f.whole,
   names: [t(`cut.field.${f.key}`).toLowerCase(), ...(t(`cut.paste.${f.key}`).toLowerCase().split(';'))],
 })))
@@ -136,7 +137,7 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
               @paste="onPaste($event, line, f.key)"
             >
               <option value="">{{ t('cut.order.choose') }}</option>
-              <option v-for="o in fabrics" :key="o" :value="o">{{ shippedName(o) }}</option>
+              <option v-for="o in fabrics" :key="o" :value="o">{{ shippedName(o, fabrics) }}</option>
             </select>
             <input
               v-else

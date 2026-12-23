@@ -90,3 +90,13 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: settled by the agent, as CLAUDE.md asks for review findings: the values print only when the output is a
     terminal, and otherwise the line says they are hidden (`test_private_check_script.py` tests both); the comment
     says what the script does; the values print in full.
+
+- **2026-12-23 — Spanish fabric names: a typed "Cuerpo" and a pasted one** (pull request 8)
+  - Produced: the Spanish page and reports read the seed's fabric types in Spanish (Body as Cuerpo), and paste matched
+    a fabric type by its stored name only.
+  - Wrong: a fabric type someone named "Cuerpo" beside the shipped Body read the same as Body, so a report's
+    conditions and named cells could stand one fabric for the other; and rows copied from a Spanish export, which say
+    Cuerpo, were refused as not in the list.
+  - Caught by: the separate review pass.
+  - Decision: settled by the agent: a shipped name stays in English where its Spanish name is taken in the same list,
+    and paste takes either name and keeps the stored one; both are display only and no figure changes.

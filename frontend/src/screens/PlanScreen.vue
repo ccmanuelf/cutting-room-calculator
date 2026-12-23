@@ -432,7 +432,7 @@ const guideNote = computed(() => {
   if (!g)
     return ''
   if (settings.value && !fabrics.value.includes(g.fabric))
-    return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric) })
+    return t('cut.guideIn.noFabric', { fabric: shippedName(g.fabric, fabrics.value) })
   if (g.pliesSkipped)
     return t('cut.guideIn.ownPlies')
   const differs = view.value?.differs_from_default ?? []
@@ -446,7 +446,7 @@ const settingOptions = computed(() => {
     return []
   const site = Object.entries(s.settings).filter(([k]) => !(k in oneRunSite)).map(([k, e]) => ({ value: `site:${k}`, label: siteLabel(k, e) }))
   const fab = s.fabric_types.flatMap(f => Object.entries(f).filter(([k]) => k !== 'name' && !(oneRunFabrics[f.name] && k in oneRunFabrics[f.name]))
-    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${shippedName(f.name)}: ${settingFabricLabel(k, e as { label: string })}` })))
+    .map(([k, e]) => ({ value: `fabric:${f.name}:${k}`, label: `${shippedName(f.name, fabrics.value)}: ${settingFabricLabel(k, e as { label: string })}` })))
   return [...site, ...fab]
 })
 function addOverride() {
@@ -482,7 +482,7 @@ const oneRunLabel = (key: string) => {
 }
 const fabricLabel = (fabric: string, key: string) => {
   const entry = settings.value?.fabric_types.find(f => f.name === fabric)?.[key]
-  return `${shippedName(fabric)}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
+  return `${shippedName(fabric, fabrics.value)}: ${typeof entry === 'object' ? settingFabricLabel(key, entry) : key}`
 }
 </script>
 
@@ -517,7 +517,7 @@ const fabricLabel = (fabric: string, key: string) => {
       <label class="pick">
         <span>{{ t('cut.order.profile') }}</span>
         <select v-model="profileId" data-testid="profile">
-          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ shippedName(p.name) }}</option>
+          <option v-for="p in profiles" :key="p.id" :value="p.id">{{ shippedName(p.name, profiles.map(q => q.name)) }}</option>
         </select>
       </label>
     </div>
