@@ -161,3 +161,6 @@ owner's settled list, updated Dec 19, 2026.
     the marker length (yd, or m under the metric switch) and the garments per marker, filled in from the sample's
     marker and editable right there (the owner: "Yes, do that"); both go on every color's line, the rest of the line
     comes from the sample's, and an order of one's own sends the generic item word "Garment" ("Prenda") and no product.
+56. The simple screen keeps 41 too: a returning visit shows the last order the person left on this browser, kept in
+    the browser's own storage per person, as the embroidery calculator's quick answer does; a first visit opens on the
+    sample (the separate review, Dec 23, quoting 41).

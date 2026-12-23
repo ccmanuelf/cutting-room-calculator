@@ -228,12 +228,83 @@ test('a marker the planner would turn down leaves the answer out with its plain 
   await expect(simple(page).getByTestId('answer-value')).toBeVisible()
 })
 
+test('a returning visit shows the last order, in the units now chosen; a first visit opens on the sample', async ({ page }) => {
+  await firstVisit(page)
+  await startOwn(page)
+  await simple(page).getByTestId('marker-length').fill('6.5')
+  await simple(page).getByTestId('per-marker').fill('6')
+  await typeRow(page, 1, 'Navy', '600')
+  await simple(page).getByTestId('add-color').click()
+  await simple(page).getByTestId('srow-2').getByLabel('Color').fill('Red')
+  await simple(page).getByTestId('split-2').click()
+  await simple(page).getByTestId('srow-2').getByLabel('M', { exact: true }).fill('120')
+  await simple(page).getByTestId('due-2').click()
+  await page.waitForTimeout(400)
+  const hours = await simple(page).getByTestId('answer-value').textContent()
+  await page.reload()
+  await expect(simple(page).getByTestId('marker-length')).toHaveValue('6.5')
+  await expect(simple(page).getByTestId('per-marker')).toHaveValue('6')
+  await expect(simple(page).getByTestId('srow-1').getByLabel('Color')).toHaveValue('Navy')
+  await expect(simple(page).getByTestId('srow-1').getByLabel('Pieces')).toHaveValue('600')
+  await expect(simple(page).getByTestId('srow-2').getByLabel('M', { exact: true })).toHaveValue('120')
+  await expect(simple(page).getByTestId('due-2')).toHaveAttribute('aria-pressed', 'true')
+  await expect(simple(page).getByTestId('sample-back')).toBeVisible()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText(hours!)
+  // The metric switch converts the kept length, and the next visit shows it as left
+  await page.getByRole('button', { name: 'Meters and centimeters' }).click()
+  await page.reload()
+  await expect(simple(page).getByLabel('Marker length (m)')).toHaveValue('5.9436')
+  await expect(simple(page).getByTestId('answer-value')).toHaveText(hours!)
+  // The sample brought back is what the next visit shows
+  await page.getByRole('button', { name: 'Yards and inches' }).click()
+  await simple(page).getByTestId('sample-back').click()
+  await page.reload()
+  await expect(simple(page).getByTestId('sample-note')).toBeVisible()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
+})
+
+test('a server that cannot be reached shows the app\'s load message, not a blank screen', async ({ page }) => {
+  await page.route('**/api/sample', route => route.fulfill({ status: 503, body: '' }))
+  await page.goto('/')
+  await expect(page.getByRole('tab', { name: 'Quick answer' })).toHaveAttribute('aria-selected', 'true')
+  await expect(simple(page).getByRole('alert')).toHaveText('The page could not reach the calculator\'s server. Start it with npm run backend, then reload.')
+  await expect(simple(page).locator('input')).toHaveCount(0)
+})
+
+test('a line\'s message is tied to its field, and each field names its line', async ({ page }) => {
+  await firstVisit(page)
+  await startOwn(page)
+  await typeRow(page, 1, 'Navy', '600')
+  await simple(page).getByTestId('add-color').click()
+  const pieces2 = simple(page).getByLabel('Pieces, line 2', { exact: true })
+  const color2 = simple(page).getByLabel('Color, line 2', { exact: true })
+  await pieces2.fill('300')
+  await expect(simple(page).getByTestId('srow-msg-2')).toHaveText('Name the color to count this line')
+  await expect(color2).toHaveAttribute('aria-invalid', 'true')
+  const msgId = await simple(page).getByTestId('srow-msg-2').getAttribute('id')
+  await expect(color2).toHaveAttribute('aria-describedby', msgId!)
+  await expect(color2).toHaveAccessibleDescription('Name the color to count this line')
+  await color2.fill('Red')
+  await expect(color2).toHaveAttribute('aria-invalid', 'false')
+  await pieces2.fill('3.5')
+  await expect(simple(page).getByTestId('srow-msg-2')).toHaveText('Pieces are whole numbers')
+  await expect(pieces2).toHaveAttribute('aria-invalid', 'true')
+  await expect(pieces2).toHaveAccessibleDescription('Pieces are whole numbers')
+  await expect(simple(page).getByLabel('Color, line 1', { exact: true })).toHaveValue('Navy')
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(simple(page).getByLabel('Color, línea 2', { exact: true })).toHaveValue('Red')
+  await expect(simple(page).getByTestId('srow-msg-2')).toHaveText('Las piezas van en números enteros')
+})
+
 test.describe('at 360 px', () => {
   test.use({ viewport: { width: 360, height: 780 } })
 
   test('nothing is cut off, no tap target is under 44 px and no text under 14 px', async ({ page }) => {
     for (const lang of ['en', 'es']) {
       await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      // Each language is a first visit: the order the English pass left in this browser is not kept.
+      if (lang === 'es')
+        await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('simple-order:')).forEach(k => localStorage.removeItem(k)))
       await firstVisit(page)
       // Every part of the screen in view: a second color split by size, and the working open.
       await simple(page).getByTestId('add-color').click()

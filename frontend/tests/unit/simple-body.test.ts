@@ -7,21 +7,18 @@ import { convertLength, markerProblems, readOrder, sampleMarker, simpleBody, sim
 import { fromShown, toShown } from '@/lib/units'
 
 // The simple screen sends the full planner's own request for the same order (the builder brief, Dec 23: "the body the
-// simple screen sends equals the body the full planner sends for the same order"). The planner's side is built the way
-// PlanScreen.vue builds it: the fill becomes its form (formFromFill, as apply does, with lengths shown in the page's
-// units), the person types the marker's length and garments per marker into each line's marker fields as they typed
-// them on the simple screen, its own field checks decide which lines are complete (checkLine and countedLines, as its
-// computed values do), and planBody makes the request, turning shown lengths back into yards (toStored).
+// simple screen sends equals the body the full planner sends for the same order"). The planner's side is the form
+// "Open the full planner" opens, untouched: the fill becomes its form the way PlanScreen.vue's apply does it
+// (formFromFill, lengths shown in the page's units and rounded as its fields show them), its own field checks decide
+// which lines are complete (checkLine and countedLines, as its computed values do), and planBody makes the request,
+// turning shown lengths back into yards (toStored). Nothing is typed again on the planner's side (review finding,
+// Dec 23: a marker typed with more than 6 decimals was not the same order there).
 
 const FABRICS = ['Body', 'Main', 'Lining', 'Vinyl or upholstery']
 
 function plannerBody(order: SimpleOrder, lang: string, configurator: boolean, system: System): { body: RunBody | null, partial: number[] } {
   const fill = simpleFill(order, 7, lang, system)
   const form = formFromFill(fill, (v, u) => toShown(v, u, system) as number, lang)
-  for (const line of form.lines.filter(l => !isBlank(l))) {
-    line.values.marker_length_yd = order.marker.length.trim()
-    line.values.pieces_per_marker = order.marker.perMarker.trim()
-  }
   const complete = (l: typeof form.lines[number]) => Object.keys(checkLine(l, form.mode, form.lines, FABRICS, configurator)).length === 0
   const counted = countedLines(form.lines, complete)
   const partial = form.lines.map((l, i) => (!isBlank(l) && !counted.includes(l) ? i + 1 : 0)).filter(Boolean)
@@ -89,7 +86,7 @@ describe('the simple screen sends the full planner\'s request', () => {
     for (let n = 0; n < 600; n++) {
       const system: System = n % 3 === 1 ? 'metric' : 'imperial'
       const order = randomOrder(g, n, system)
-      const markerBad = Object.keys(markerProblems(order.marker)).length > 0
+      const markerBad = Object.keys(markerProblems(order.marker, system)).length > 0
       for (const lang of ['en', 'es']) {
         for (const configurator of [false, true]) {
           const planner = plannerBody(order, lang, configurator, system)
@@ -174,10 +171,29 @@ describe('the simple screen sends the full planner\'s request', () => {
       [{ length: '8.749', perMarker: 'six' }, { perMarker: 'notNumber' }],
     ]
     for (const [marker, problems] of cases) {
-      expect(markerProblems(marker), JSON.stringify(marker)).toEqual(problems)
+      expect(markerProblems(marker, 'imperial'), JSON.stringify(marker)).toEqual(problems)
       expect(simpleBody(own(rows, marker), 1, 'en', 'imperial'), JSON.stringify(marker)).toBeNull()
     }
-    expect(markerProblems({ length: '8,5', perMarker: '6' })).toEqual({})
+    expect(markerProblems({ length: '8,5', perMarker: '6' }, 'imperial')).toEqual({})
+    // A length the planner's field would read as 0 once rounded to its 6 decimals is 0 here too.
+    expect(markerProblems({ length: '0.0000004', perMarker: '6' }, 'imperial')).toEqual({ length: 'aboveZero' })
+    expect(simpleBody(own(rows, { length: '0.0000004', perMarker: '6' }), 1, 'en', 'imperial')).toBeNull()
+  })
+
+  it('sends a marker typed with more than 6 decimals as the planner holds it once it opens the order', () => {
+    const rows: SimpleRow[] = [{ id: 1, color: 'Navy', total: '600', split: false, sizes: {} }]
+    for (const system of ['imperial', 'metric'] as const) {
+      for (const length of ['8.1234567', '8.12345649', '0.0000015', '12.999999999', '7,31520049']) {
+        const order = own(rows, { length, perMarker: '8' })
+        const planner = plannerBody(order, 'en', false, system).body
+        const simple = simpleBody(order, 7, 'en', system)
+        expect(simple, `${length} ${system}`).toEqual(planner)
+        // The planner's marker-length field, filled by Open the full planner, shows the length rounded to 6 decimals.
+        const shown = formFromFill(simpleFill(order, 7, 'en', system), (v, u) => toShown(v, u, system) as number, 'en').lines[0]!.values.marker_length_yd
+        expect(shown, `${length} ${system}`).toBe(String(Number(Number(length.replace(',', '.')).toFixed(6))))
+        expect(simple!.lines[0]!.marker_length_yd, `${length} ${system}`).toBe(fromShown(Number(shown), 'yd', system))
+      }
+    }
   })
 
   it('leaves out a line that is not complete, and numbers the rest as the page does', () => {

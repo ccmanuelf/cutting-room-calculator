@@ -704,6 +704,7 @@
     "piecesHelp": "One line for each fabric color. Type the total, or split it by size.",
     "color": "Color",
     "pieces": "Pieces",
+    "ofLine": ", line {n}",
     "remove": "Remove {c}",
     "split": "Split by size",
     "unsplit": "Use one total",

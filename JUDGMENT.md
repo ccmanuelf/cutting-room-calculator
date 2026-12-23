@@ -182,3 +182,15 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: the owner's: "there should not been styles listed. The app is generic and adaptable to whatever the
     user is planning to cut", then "Yes, do that" to a "What you're cutting" line with only the marker length and
     garments per marker, filled in from the sample's marker and editable there. No figure changed.
+
+- **2026-12-23 — The simple screen's review findings** (pull request 13)
+  - Produced: a quick answer that sent a typed marker length exactly as typed while the planner it opens rounds the
+    length to 6 decimals; an order lost on every visit; no message when the server could not be reached; line
+    messages not tied to their fields; "renglón" where the app says "línea"; a guide section past 150 words.
+  - Wrong: a marker typed with more than 6 decimals was not the same order in the planner, and the 600-order check
+    typed the marker into the planner again, so it could not see it; settled 41 asks that a returning visit show the
+    last order; the screen stayed blank on a failed start.
+  - Caught by: the separate review.
+  - Decision: settled by the agent: the simple screen reads the marker as the planner's field holds it, and the check's
+    planner side is the form the planner opens with; the last order is kept in this browser per person; the start
+    shows the app's load message; each message is tied to its field and each field names its line. No figure changed.

@@ -2,12 +2,15 @@
 import type { BaseLine, CutMarker, SampleAbout, SimpleRow } from '@/lib/simple'
 import { reactive } from 'vue'
 
-// The order lives here, outside the component, so it stays while the person looks at another tab and comes back.
-// A new visit starts from the sample.
+// The order lives here, outside the component, so it stays while the person looks at another tab and comes back,
+// and in this browser's storage, per person, so a returning visit shows the last order (docs/SETTLED.md 21; SPEC
+// Where data goes). A first visit starts from the sample.
 let nextRow = 1
 export const newRow = (values: Partial<SimpleRow> = {}): SimpleRow => ({ id: nextRow++, color: '', total: '', split: false, sizes: {}, ...values })
 const state = reactive({
   ready: false,
+  /** Whose order this is (solo, or the signed-in person): another person signing in on this page gets their own. */
+  owner: '',
   profileId: null as number | null,
   base: null as BaseLine | null,
   about: null as SampleAbout | null,
@@ -39,7 +42,7 @@ import { sampleWord } from '@/lib/sample'
 import { shippedName } from '@/lib/names'
 import { session } from '@/lib/session'
 import { settingShown } from '@/lib/settingWords'
-import { answerFigures, convertLength, markerProblems, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
+import { answerFigures, convertLength, keptOrder, markerProblems, parseCount, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
 import { shownUnit, toShown, units } from '@/lib/units'
 
 // The simple first screen (the owner, Dec 23: "Looks perfect!!!" on the mock, and "Yes, for every role"): one floor
@@ -61,6 +64,8 @@ const answerBox = ref<HTMLElement | null>(null)
 // "See how it's figured" starts closed.
 const howOpen = ref(false)
 const barShown = ref(false)
+// The server could not be reached when the screen opened: the app's own load message, not a dead screen.
+const loadFailed = ref(false)
 
 // ------------------------------------------------------------------ opening
 function loadSample() {
@@ -70,26 +75,77 @@ function loadSample() {
   state.sample = true
 }
 
-onMounted(async () => {
-  if (!state.ready && canRun.value) {
-    const [profiles, sample] = await Promise.all([api.profiles(), api.sample()])
-    const line = sample.lines[0]!
-    state.profileId = profiles[0]?.id ?? null
-    Object.assign(state, sampleBase(sample))
-    state.sampleRow = { color: String(line.color ?? ''), total: String(line.quantity ?? '') }
-    state.sampleHorizon = sample.choices.horizon_shifts ?? 1
-    loadSample()
-    state.ready = true
+const owner = () => `${session.value?.mode ?? ''}:${session.value?.username ?? ''}`
+const storeKey = () => `simple-order:${owner()}`
+
+/** The last order this person kept in this browser, if any: the sample as it loads (with its due date), or their own. */
+function restore() {
+  let kept = null
+  try {
+    kept = keptOrder(JSON.parse(localStorage.getItem(storeKey()) ?? 'null'))
   }
+  catch {
+    // Storage can be blocked or hold something unreadable; the visit opens on the sample.
+  }
+  if (!kept || kept.sample) {
+    loadSample()
+    if (kept)
+      state.horizon = kept.horizon
+    return
+  }
+  state.marker = { length: convertLength(kept.marker.length, kept.system, units.value), perMarker: kept.marker.perMarker }
+  state.rows = kept.rows.map(r => newRow(r))
+  state.horizon = kept.horizon
+  state.sample = false
+}
+
+onMounted(async () => {
+  if (canRun.value && (!state.ready || state.owner !== owner())) {
+    state.ready = false
+    loadFailed.value = false
+    try {
+      const [profiles, sample] = await Promise.all([api.profiles(), api.sample()])
+      const line = sample.lines[0]!
+      state.profileId = profiles[0]?.id ?? null
+      Object.assign(state, sampleBase(sample))
+      state.sampleRow = { color: String(line.color ?? ''), total: String(line.quantity ?? '') }
+      state.sampleHorizon = sample.choices.horizon_shifts ?? 1
+      restore()
+      state.owner = owner()
+      state.ready = true
+    }
+    catch {
+      loadFailed.value = true
+    }
+  }
+  await nextTick()
   observeAnswer()
 })
+
+// Every change is kept for this person's next visit, with the units its length was typed in.
+watch(() => [state.marker, state.rows, state.horizon, state.sample], () => {
+  if (!state.ready)
+    return
+  try {
+    localStorage.setItem(storeKey(), JSON.stringify({
+      system: units.value,
+      marker: state.marker,
+      rows: state.rows.map(r => ({ color: r.color, total: r.total, split: r.split, sizes: r.sizes })),
+      horizon: state.horizon,
+      sample: state.sample,
+    }))
+  }
+  catch {
+    // Storage can be blocked; the screen still works for this visit.
+  }
+}, { deep: true })
 
 // ------------------------------------------------------------------ the order
 const reading = computed(() => readOrder(state.rows))
 const order = computed(() => state.base && state.about
   ? { base: state.base, about: state.about, marker: state.marker, rows: state.rows, horizon: state.horizon, sample: state.sample }
   : null)
-const markerBad = computed(() => markerProblems(state.marker))
+const markerBad = computed(() => markerProblems(state.marker, units.value))
 
 /** The sample's own color word, shown in the page's language while the order is still the sample. */
 const shownColor = (row: SimpleRow) => (state.sample ? sampleWord(row.color, 'color', locale.value) : row.color)
@@ -335,6 +391,7 @@ function toAnswer() {
 <template>
   <div class="crc simple" data-testid="simple">
     <p v-if="!canRun" class="wrap reader" data-testid="reader-note">{{ t('cut.readerNote') }}</p>
+    <p v-else-if="loadFailed" role="alert" class="wrap reader text-destructive" data-testid="load-error">{{ t('app.loadError') }}</p>
     <div v-else class="wrap qwrap">
       <h2 id="simple-ask" class="ask">{{ t('simple.ask') }}</h2>
       <fieldset class="cutline" data-testid="simple-cutting">
@@ -378,11 +435,19 @@ function toAnswer() {
             <p class="help">{{ t('simple.piecesHelp') }}</p>
             <div v-for="(row, i) in state.rows" :key="row.id" class="srow" :data-testid="`srow-${i + 1}`">
               <div>
-                <label class="fl" :for="`sc-${row.id}`">{{ t('simple.color') }}</label>
-                <input :id="`sc-${row.id}`" class="qin" :value="shownColor(row)" autocomplete="off" @input="setColor(row, ($event.target as HTMLInputElement).value)">
+                <label class="fl" :for="`sc-${row.id}`">{{ t('simple.color') }}<span class="sr-only">{{ t('simple.ofLine', { n: i + 1 }) }}</span></label>
+                <input
+                  :id="`sc-${row.id}`"
+                  class="qin"
+                  :value="shownColor(row)"
+                  autocomplete="off"
+                  :aria-invalid="problemOf(row) === 'needColor'"
+                  :aria-describedby="problemOf(row) === 'needColor' ? `sm-${row.id}` : undefined"
+                  @input="setColor(row, ($event.target as HTMLInputElement).value)"
+                >
               </div>
               <div>
-                <label class="fl" :for="`sq-${row.id}`">{{ t('simple.pieces') }}</label>
+                <label class="fl" :for="`sq-${row.id}`">{{ t('simple.pieces') }}<span class="sr-only">{{ t('simple.ofLine', { n: i + 1 }) }}</span></label>
                 <input
                   :id="`sq-${row.id}`"
                   class="qin num"
@@ -391,6 +456,7 @@ function toAnswer() {
                   :value="row.split && sizesTyped(row) ? ('n' in rowCount(row) ? (rowCount(row) as { n: number }).n : '') : row.total"
                   :readonly="row.split"
                   :aria-invalid="problemOf(row) === 'needWhole'"
+                  :aria-describedby="problemOf(row) === 'needWhole' ? `sm-${row.id}` : undefined"
                   @input="setTotal(row, ($event.target as HTMLInputElement).value)"
                 >
               </div>
@@ -410,13 +476,22 @@ function toAnswer() {
                   <legend class="sr-only">{{ t('simple.sizesFor', { c: rowName(row, i) }) }}</legend>
                   <div v-for="k in SIZE_KEYS" :key="k">
                     <label class="fl" :for="`ss-${row.id}-${k}`">{{ t(`simple.sizes.${k}`) }}</label>
-                    <input :id="`ss-${row.id}-${k}`" class="qin num" inputmode="numeric" autocomplete="off" :value="row.sizes[k] ?? ''" @input="setSize(row, k, ($event.target as HTMLInputElement).value)">
+                    <input
+                      :id="`ss-${row.id}-${k}`"
+                      class="qin num"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      :value="row.sizes[k] ?? ''"
+                      :aria-invalid="'bad' in parseCount(row.sizes[k])"
+                      :aria-describedby="'bad' in parseCount(row.sizes[k]) ? `sm-${row.id}` : undefined"
+                      @input="setSize(row, k, ($event.target as HTMLInputElement).value)"
+                    >
                   </div>
                 </fieldset>
               </template>
               <div class="rowfoot">
                 <button type="button" class="link" :data-testid="`split-${i + 1}`" @click="toggleSplit(row)">{{ row.split ? t('simple.unsplit') : t('simple.split') }}</button>
-                <span class="rowmsg" role="status">{{ problemOf(row) ? t(`simple.${problemOf(row)}`) : '' }}</span>
+                <span :id="`sm-${row.id}`" class="rowmsg" role="status" :data-testid="`srow-msg-${i + 1}`">{{ problemOf(row) ? t(`simple.${problemOf(row)}`) : '' }}</span>
               </div>
             </div>
             <button id="s-add" type="button" class="obtn sadd" data-testid="add-color" @click="addRow">

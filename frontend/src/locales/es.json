@@ -701,15 +701,16 @@
     "perMarker": "Prendas por trazo",
     "item": "Prenda",
     "piecesHead": "Piezas por color",
-    "piecesHelp": "Un renglón por cada color de tela. Escriba el total, o divídalo por talla.",
+    "piecesHelp": "Una línea por cada color de tela. Escriba el total, o divídalo por talla.",
     "color": "Color",
     "pieces": "Piezas",
+    "ofLine": ", línea {n}",
     "remove": "Quitar {c}",
     "split": "Dividir por talla",
     "unsplit": "Usar un solo total",
     "addColor": "Agregar un color",
-    "keepTotal": "Hasta que escriba las tallas, este renglón conserva sus {n} piezas.",
-    "needColor": "Escriba el color para contar este renglón",
+    "keepTotal": "Hasta que escriba las tallas, esta línea conserva sus {n} piezas.",
+    "needColor": "Escriba el color para contar esta línea",
     "needWhole": "Las piezas van en números enteros",
     "sizes": {
       "s": "CH",
@@ -719,8 +720,8 @@
       "xxl": "2XG"
     },
     "sizesFor": "Piezas por talla, {c}",
-    "line": "Renglón {n}",
-    "lines": "Renglones {n}",
+    "line": "Línea {n}",
+    "lines": "Líneas {n}",
     "dueHead": "¿Para cuándo es?",
     "dueHelp": "Se cuenta un turno de corte por día.",
     "due": {
@@ -782,7 +783,7 @@
     "bar": {
       "fits": "cabe antes de la entrega",
       "over": "se pasa por {x} h",
-      "partial": "renglones sin contar"
+      "partial": "líneas sin contar"
     }
   }
 }
