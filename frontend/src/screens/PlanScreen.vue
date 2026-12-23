@@ -23,7 +23,7 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
-import { shippedName, storedName } from '@/lib/names'
+import { orderName, shippedName, storedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, fromSaved, isBlank, modeOf, readNumber, toSend } from '@/lib/order'
 import { guideSettingsDiffer } from '@/lib/result'
 import { sampleLine, sampleWord } from '@/lib/sample'
@@ -91,7 +91,7 @@ async function loadSettings() {
 function apply(fill: Partial<Fill>, isSample = false) {
   if (fill.profile_id && profiles.value.some(p => p.id === fill.profile_id))
     profileId.value = fill.profile_id
-  name.value = fill.name ?? ''
+  name.value = orderName(fill.name)
   product.value = fill.product ?? ''
   description.value = fill.description ?? ''
   const saved = fill.lines ?? []
@@ -634,8 +634,8 @@ const fabricLabel = (fabric: string, key: string) => {
                shift; then the fabric to issue, the markers to request, the people, and the math and settings. -->
           <div class="sec">
             <Fabric :view="view" />
-            <LayPlan :view="view" style="margin-top:16px" />
             <MarkerList :view="view" />
+            <LayPlan :view="view" style="margin-top:16px" />
           </div>
           <Minutes :view="view" />
           <MathView :id="MATH_ID" :steps="view.math" />

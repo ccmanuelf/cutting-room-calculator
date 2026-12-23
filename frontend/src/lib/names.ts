@@ -20,3 +20,10 @@ export function shippedName(name: string, taken: readonly string[] = []): string
 export function storedName(name: string): string {
   return STORED[name] ?? name
 }
+
+/** An order's name as the name field shows it. Earlier versions stored a blank name as "Untitled order"
+ * (backend/app/words.py UNTITLED); since Dec 23 a blank name is stored blank, so that shipped name reads blank again
+ * and the saved result shows it in the page's language. A name a person typed stays as typed. */
+export function orderName(name: string | undefined): string {
+  return name === 'Untitled order' ? '' : (name ?? '')
+}

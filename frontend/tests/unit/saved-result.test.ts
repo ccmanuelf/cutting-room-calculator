@@ -4,6 +4,7 @@ import type { App } from 'vue'
 import { createApp, h, nextTick } from 'vue'
 import { api } from '@/api'
 import Meters from '@/components/cutting/Meters.vue'
+import Tiles from '@/components/cutting/Tiles.vue'
 import { i18n } from '@/i18n'
 import { units } from '@/lib/units'
 import ResultView from '@/screens/ResultView.vue'
@@ -83,5 +84,34 @@ describe('the meters', () => {
     const host = mountIn(Meters, { view, partial: false })
     expect(host.querySelector('[data-testid="meter-crew"] .mt-val b')?.textContent).toBe('6.50')
     expect(host.querySelector('[data-testid="meter-support"] .mt-val b')?.textContent).toBe('0.49')
+  })
+})
+
+describe('the cost tile', () => {
+  afterEach(() => {
+    mounted.splice(0).forEach(app => app.unmount())
+  })
+
+  it('shows the labor and the marker paper so they add up to the order\'s cost as shown', () => {
+    // A large order from the owner's Mac sweep (Dec 23) read 1,312.41 + 691.17 = 2,003.59; this one reads 87.98 +
+    // 25.23 = 113.20 when each part is rounded alone. The part whose rounding moved it furthest takes the hundredth.
+    const capacity = {
+      crew: 2, support_crew: 1, plotters: 1, tables: 1, horizon_shifts: 1, shift_hours: 8, bottleneck: 'crew',
+      crew_hours: 6.4949, support_hours: 0.4921, work_hours: 6.987, shifts: 0.55, pieces_per_week: 1000,
+      plies_per_week: 100, pieces_per_hour: 10,
+    }
+    const view = {
+      shows_cost: true,
+      output: { capacity, spreads: [], markers: [], lines: [], counts: { spreads: 1, plies: 40 },
+                bom: { groups: [], fabric_yd: 100, fabric_yd_per_piece: 0.1, rolls: 1 },
+                cost: { labor: 87.977864, marker: 25.227, total: 113.204864, per_piece: 0.0307 } },
+      settings_used: [{ scope: 'site', name: 'table_length_yd', value: 30 }],
+    } as unknown as Result
+    const host = mountIn(Tiles, { view })
+    const sub = host.querySelector('[data-testid="tile-cpp"] .s')?.textContent ?? ''
+    expect(sub).toContain('87.98')
+    expect(sub).toContain('25.22')
+    expect(sub).toContain('113.20')
+    expect(host.querySelector('[data-testid="tile-people"] .s')?.textContent).toContain('6.50')
   })
 })

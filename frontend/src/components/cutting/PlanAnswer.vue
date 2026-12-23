@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
 import TickBar from '@/components/calc/TickBar.vue'
 import { reveal } from '@/lib/folds'
-import { number } from '@/lib/format'
+import { crewParts, number } from '@/lib/format'
 import { longSpreads, subjectLine, tableLength } from '@/lib/result'
 
 // The answer: cutting hours for the order with the crews as they are (crews are fixed, Dec 19), shifts under it, the
@@ -49,9 +49,11 @@ const why = computed(() => {
   const c = cap.value
   if (!c)
     return null
+  // The crews' hours as the tiles and meters show them (crewParts), so one figure reads the same on the page.
+  const [crew, support] = crewParts(c)
   const hours: Record<string, [number, number]> = {
-    crew: [c.crew_hours, c.crew_hours_per_shift],
-    support: [c.support_hours, c.support_hours_per_shift],
+    crew: [crew, c.crew_hours_per_shift],
+    support: [support, c.support_hours_per_shift],
     plotters: [c.plotter_hours, c.plotter_hours_per_shift],
     tables: [c.table_hours, c.table_hours_per_shift],
   }

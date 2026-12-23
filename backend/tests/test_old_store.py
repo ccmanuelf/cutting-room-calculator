@@ -184,6 +184,9 @@ def test_an_older_result_exports_in_spanish_with_todays_words(server, old):
     assert "Cuadrilla de corte" in pdf and "Untitled" not in pdf
     handoff = ok(server, "GET", f"/api/runs/{run_id}/export/json?lang=es")
     assert handoff["order"]["name"] == "Untitled order"
+    # The hand-off file is read by another app and stays in English by design, its file name too.
+    assert 'filename="Untitled-order-' in call(server, "GET", f"/api/runs/{run_id}/export/json?lang=es")[1][
+        "content-disposition"]
     assert handoff["flags"][0] == "Ticketing per piece is an estimate until timed (0.014 min/piece)"
 
 

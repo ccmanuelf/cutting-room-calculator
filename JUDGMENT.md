@@ -144,3 +144,11 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: the two-place line stays (the guide's checked example uses it) and a last line,
     the hours as the answer shows them, ends the step; the heading shows one decimal.
+
+- **2026-12-23 — The cost line and every copy of the crews' hours add up as shown** (pull request 10)
+  - Produced: the cost line's labor and marker paper each rounded alone, and the answer's "Set by the cutting crew"
+    line reading the crew's hours rounded alone, while the tiles showed the parts that add up.
+  - Wrong: a large order read 1,312.41 + 691.17 = 2,003.59, and the answer said 6.49 h beside a tile of 6.50.
+  - Caught by: the owner's sweep on his Mac.
+  - Decision: the owner's: "Please address all findings and fix as needed". The labor and marker paper take the
+    crews' rule (`cost_parts`, `costParts`); the answer's line reads the crews' parts (`crewParts`). No figure changed.

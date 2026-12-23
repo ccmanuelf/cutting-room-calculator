@@ -494,7 +494,7 @@ def tables(view: dict, lang: str = "en", units: str = "us", live_cells: bool = F
             rows.append([w[key], refs.num(v, f"({mc})/60*({rc})" if ok else None, 2,
                                           refs.vals[mc] / 60 * refs.vals[rc] if ok else None), "$"])
         result[w["t_cost"]] = [[w["item"], w["value"], w["unit"]]] + rows + [
-            [w["marker_paper"], refs.code(cost["marker"], "marker_cost", 2), "$"],
+            [w["marker_paper"], cost_parts(refs, cost)[1], "$"],
             ["Total", refs.code(cost["total"], "order_cost", 2), "$"],
             [w["per_piece"], refs.code(cost["per_piece"], "cost_piece", 4), "$"]]
     settings = [[w["setting"], w["value"], w["unit"], w["source"], w["marks"]]]
@@ -605,6 +605,14 @@ def crew_parts(refs: Refs, c: dict) -> tuple[live.X, live.X]:
     support_work = refs.num(c["support_hours"], f"({support_min})/60" if support_min else None, 2,
                             refs.vals[support_min] / 60 if support_min else None)
     return shown_parts(work, crew_work, support_work)
+
+
+def cost_parts(refs: Refs, cost: dict) -> tuple[live.X, live.X]:
+    """The labor and the marker paper as every place shows them: each rounded, and the two adding up to the order's
+    cost as shown (shown_parts; the owner's Mac sweep, Dec 23: 1,312.41 + 691.17 read 2,003.59). frontend/src/lib/
+    format.ts costParts() is the same for the page."""
+    return shown_parts(refs.code(cost["total"], "order_cost", 2), refs.code(cost["labor"], "labor", 2),
+                       refs.code(cost["marker"], "marker_cost", 2))
 
 
 def section_of(step_key: str, code: str, costs: bool) -> str:
@@ -859,14 +867,16 @@ def layout(view: dict, lang: str = "en", units: str = "us") -> tuple[list[Cover]
         cost_conditions = [order_cond] + [setting("site", n) for n in ("rate_spreading", "rate_cutting",
                                                                        "rate_handling", "rate_marker_making",
                                                                        "marker_cost_per_yd")]
-        split = [(w[key], v) for key, v in labor.items() if v > 0] + [(w["marker_paper"], cost["marker"])]
-        line = Live(w["cost_line"], labor=refs.code(cost["labor"], "labor", 2),
-                    marker=refs.code(cost["marker"], "marker_cost", 2), total=refs.code(cost["total"], "order_cost", 2))
+        labor_shown, marker_shown = cost_parts(refs, cost)
+        split = [(w[key], v, _num(v, 2)) for key, v in labor.items() if v > 0] + [
+            (w["marker_paper"], cost["marker"], _num(marker_shown.value, 2))]
+        line = Live(w["cost_line"], labor=labor_shown, marker=marker_shown,
+                    total=refs.code(cost["total"], "order_cost", 2))
         per_piece = refs.code(cost["per_piece"], "cost_piece", 4)
         parts.append(Part(
             "cost", "coin", w["cost"], w["q_cost"], cost_conditions, w["cost_label"], per_piece, "$", [line],
             visuals=[K.Split(w["chart_cost"], w["chart_cost_caption"],
-                             [(lab, v, _num(v, 2), colors[i % len(colors)]) for i, (lab, v) in enumerate(split)])]))
+                             [(lab, v, text, colors[i % len(colors)]) for i, (lab, v, text) in enumerate(split)])]))
         cover.append(Cover("coin", w["cost"], per_piece, "$ " + w["per_piece"], line, "cost"))
     return cover, parts, refs
 

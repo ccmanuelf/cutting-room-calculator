@@ -239,6 +239,11 @@ def test_a_saved_sample_keeps_its_english_words_and_reads_them_in_spanish_on_dis
     assert (saved["name"], saved["inputs"]["product"]) == ("Orden de muestra", "Sudadera de cuello redondo, estilo S-100")
     english = ok(server, "GET", f"/api/runs/{saved['id']}")
     assert (english["name"], english["inputs"]["product"]) == ("Sample order", "Crew-neck sweatshirt, style S-100")
+    # The saved results' list names it as it opens (the owner's Mac sweep, Dec 23: "Sample order" on the Spanish list).
+    status, _, listed = call(server, "GET", "/api/runs", language="es")
+    assert status == 200 and next(r for r in listed if r["id"] == saved["id"])["name"] == "Orden de muestra"
+    status, _, listed = call(server, "GET", "/api/runs", language="en")
+    assert next(r for r in listed if r["id"] == saved["id"])["name"] == "Sample order"
     assert (english["output"]["lines"][0]["item"], english["output"]["bom"]["groups"][0]["group"]) == \
         ("Sweatshirt", "Body · Heather")
     handoff = ok(server, "GET", f"/api/runs/{saved['id']}/export/json")
@@ -461,3 +466,18 @@ def test_a_flag_shows_a_setting_without_float_noise() -> None:
     flags = [words.note_text(f, "en") for f in service._flags(data, {})]
     assert flags == ["Spreading, fixed part (a) is an estimate until timed (0.3 min/ply)",
                      "Body: relaxation is on (0.333333 h per spread)"]
+
+
+def test_a_name_with_no_plain_letters_names_the_file_in_the_pages_language(server) -> None:
+    """Download file names follow the page's language (the owner's Mac sweep, Dec 23); the hand-off file stays in
+    English by design."""
+    pid = profile_id(server)
+    line = {"item": "Tee", "color": "Navy", "fabric_type": "Body", "quantity": 100, "pieces_per_marker": 4,
+            "marker_length_yd": 5, "perimeter_in": 60}
+    run = ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "Ñ", "lines": [line]}, status=201)
+    disposition = {lang: call(server, "GET", f"/api/runs/{run['id']}/export/csv?lang={lang}")[1]["content-disposition"]
+                   for lang in ("en", "es")}
+    assert f'filename="orden-{run["id"]}.csv"' in disposition["es"]
+    assert f'filename="order-{run["id"]}.csv"' in disposition["en"]
+    handoff = call(server, "GET", f"/api/runs/{run['id']}/export/json?lang=es")[1]["content-disposition"]
+    assert f'filename="order-{run["id"]}.handoff.json"' in handoff

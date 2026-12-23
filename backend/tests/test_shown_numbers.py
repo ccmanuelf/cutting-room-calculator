@@ -71,3 +71,59 @@ def test_a_setting_reads_half_up_in_the_reports(value, text):
 @pytest.mark.parametrize(("value", "text"), [(2250, "2.3k"), (1250, "1.3k"), (2000, "2k"), (12.5, "12.5")])
 def test_a_chart_axis_label_reads_half_up(value, text):
     assert report_kit._short(value) == text
+
+
+# The owner's Mac sweep (Dec 23): a large order's cost line read 1,312.41 + 691.17 = 2,003.59, each part rounded alone.
+# This order's parts do the same (87.98 + 25.23 beside 113.20). Every place that shows them now adds up: the cost
+# line in the PDF and the workbook, and the marker paper row of the cost table in the CSV, the appendix and the
+# workbook. The figures themselves stay as calculated.
+COST_LINE = [{"item": "Tee", "size": "M", "color": "Navy", "fabric_type": "Body", "quantity": 3692,
+              "pieces_per_marker": 39, "marker_length_yd": 8.409, "perimeter_in": 60}]
+
+
+def _three(text: str) -> tuple[Decimal, Decimal, Decimal]:
+    import re
+    labor, marker, total = (Decimal(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.\d\d", text)[:3])
+    return labor, marker, total
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_the_cost_line_adds_up_on_a_large_order(server, lang):
+    run = ok(server, "POST", "/api/runs", {"profile_id": profile_id(server), "lines": COST_LINE, "name": "Cost"},
+             status=201)
+    cost = run["output"]["cost"]
+    shown = [mathview.half_up(cost[k], 2) for k in ("labor", "marker", "total")]
+    assert shown[0] + shown[1] != shown[2]  # the case: each part rounded alone misses the total
+    view = ok(server, "GET", f"/api/runs/{run['id']}?lang={lang}")
+    # The PDF's cost line.
+    report = exports.pdf_report(view, lang, "us")
+    part = next(p for p in exports.layout(view, lang)[1] if p.key == "cost")
+    labor, marker, total = _three(live.text_of(part.lines[0]))
+    assert labor + marker == total == shown[2]
+    assert abs(labor - Decimal(str(cost["labor"]))) <= Decimal("0.01")
+    assert abs(marker - Decimal(str(cost["marker"]))) <= Decimal("0.01")
+    assert any(s.key == "cost" for s in report.sections)
+    # The cost chart labels the marker paper the same way.
+    split = next(v for v in part.visuals if isinstance(v, report_kit.Split))
+    assert Decimal(split.parts[-1][2].replace(",", "")) == marker
+    # The CSV's cost table: the marker paper row reads the line's part, beside the same total.
+    rows = list(csv.reader(io.StringIO(ok(server, "GET", f"/api/runs/{run['id']}/export/csv?lang={lang}")
+                                       .decode("utf-8"))))
+    table = {r[0]: r[1] for r in rows if len(r) == 3}
+    assert Decimal(table[exports.W[lang]["marker_paper"]]) == marker
+    assert Decimal(table["Total"]) == total
+
+
+def test_the_workbooks_cost_line_adds_up_on_a_large_order(server):
+    from openpyxl import load_workbook
+
+    from .xlsx_eval import Book
+    run = ok(server, "POST", "/api/runs", {"profile_id": profile_id(server), "lines": COST_LINE, "name": "Cost"},
+             status=201)
+    book = Book(load_workbook(io.BytesIO(ok(server, "GET", f"/api/runs/{run['id']}/export/xlsx"))))
+    sheet = book.wb[exports.W["en"]["cost"]]
+    lines = [book.cell(sheet.title, c.coordinate) for row in sheet.iter_rows() for c in row
+             if isinstance(c.value, str) and c.value.startswith("=") and "Labor" in c.value]
+    assert lines, "the cost line is a formula"
+    labor, marker, total = _three(lines[0])
+    assert labor + marker == total == mathview.half_up(run["output"]["cost"]["total"], 2)

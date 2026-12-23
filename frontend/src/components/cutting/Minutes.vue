@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FoldButton from '@/components/calc/FoldButton.vue'
 import { useFolds } from '@/lib/folds'
-import { number } from '@/lib/format'
+import { costParts, number } from '@/lib/format'
 import { activities, crewMinutes } from '@/lib/result'
 import Sideways from '@/components/shared/Sideways.vue'
 
@@ -67,7 +67,7 @@ const pick = (key: string) => (picked.value = picked.value === key ? null : key)
             </tr>
           </tbody>
           <tfoot>
-            <tr><td>{{ t('cut.minutes.crewTotal') }}</td><td /><td class="num r">{{ number(crewMinutes(view), 2) }}</td><td v-if="cost" class="num r">${{ number(view.output.cost.labor, 2) }}</td></tr>
+            <tr><td>{{ t('cut.minutes.crewTotal') }}</td><td /><td class="num r">{{ number(crewMinutes(view), 2) }}</td><td v-if="cost" class="num r">${{ number(costParts(view.output.cost)[0], 2) }}</td></tr>
           </tfoot>
         </table>
       </Sideways>

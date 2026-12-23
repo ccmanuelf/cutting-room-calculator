@@ -41,6 +41,10 @@ CASES = {
                                            new_marker=True)], {},
                                      {"site": {"marker_making_min": 30},
                                       "fabric_types": {"Body": {"relaxation_h": 4}}}),
+    # Labor and marker paper each round up (87.98 + 25.23) past the order's cost as shown (113.20): the owner's Mac
+    # sweep (Dec 23) saw a large order read 1,312.41 + 691.17 = 2,003.59.
+    "cost parts round apart": ([dict(TEE, size="M", quantity=3692, pieces_per_marker=39, marker_length_yd=8.409,
+                                     perimeter_in=60)], {}, {}),
 }
 
 
