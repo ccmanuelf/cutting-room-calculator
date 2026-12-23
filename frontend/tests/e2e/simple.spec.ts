@@ -4,8 +4,9 @@ import { expect, test } from '@playwright/test'
 import { parseGuide } from '../../src/guide/parse'
 
 // The simple first screen through the real wiring (the owner's approval, Dec 23): it opens first, for every role, with
-// the sample; its answer is the full planner's for the same order; the guide's quick example gives the guide's
-// figures on the screen; it fits a 360 px phone; it reads in Spanish; a Reader gets the planner's reader note.
+// the sample; its answer is the full planner's for the same order, a typed marker included, in yards and in meters;
+// the guide's quick example gives the guide's figures on the screen; it fits a 360 px phone; it reads in Spanish; a
+// Reader gets the planner's reader note.
 
 async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
@@ -39,7 +40,7 @@ async function samePlannerAnswer(page: Page) {
   await page.waitForLoadState('networkidle')
   const hours = (await simple(page).getByTestId('answer-value').textContent())!
   const partial = /At least/.test((await simple(page).locator('#answer-label').textContent()) ?? '')
-  const fabric = (await simple(page).getByTestId('simple-fabric-value').textContent())!.replace(/\s*(yd|m)$/, '')
+  const [, fabric, unit] = /^(.*?)\s*(yd|m)$/.exec((await simple(page).getByTestId('simple-fabric-value').textContent())!)!
   await simple(page).getByTestId('simple-how-toggle').click()
   await simple(page).getByTestId('open-planner').click()
   await expect(page.getByRole('tab', { name: 'Plan an order' })).toHaveAttribute('aria-selected', 'true')
@@ -49,15 +50,17 @@ async function samePlannerAnswer(page: Page) {
   await expect(planner.locator('#answer-label')).toHaveText(partial ? 'At least this many cutting hours' : 'Cutting hours for this order')
   // The fabric tile shows once every line is complete, as on the planner.
   if (!partial)
-    await expect(planner.getByTestId('tile-yd').locator('.v')).toHaveText(new RegExp(`^${fabric.replace(/[.,]/g, '\\$&')}\\s*yd$`))
-  return { hours, partial, fabric }
+    await expect(planner.getByTestId('tile-yd').locator('.v')).toHaveText(new RegExp(`^${fabric!.replace(/[.,]/g, '\\$&')}\\s*${unit}$`))
+  return { hours, partial, fabric: fabric! }
 }
 
 test('a new visitor meets the simple screen first, with the sample order and its answer', async ({ page }) => {
   await firstVisit(page)
   await expect(page.getByRole('tab', { name: 'Quick answer' })).toHaveAttribute('aria-selected', 'true')
   await expect(simple(page).getByRole('heading', { name: 'How long will this order take to cut?' })).toBeVisible()
-  await expect(simple(page).getByTestId('simple-style')).toHaveText('Style: Crew-neck sweatshirt, style S-100 · its marker comes from engineering')
+  await expect(simple(page).getByRole('group', { name: 'What you\'re cutting' })).toBeVisible()
+  await expect(simple(page).getByLabel('Marker length (yd)')).toHaveValue('8.749')
+  await expect(simple(page).getByLabel('Garments per marker')).toHaveValue('8')
   await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
   await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 of an 8-hour shift')
   await expect(simple(page).getByTestId('simple-spreads-value')).toHaveText('5 × 35')
@@ -73,6 +76,9 @@ test('a new visitor meets the simple screen first, with the sample order and its
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(simple(page).getByTestId('uses-plies')).toHaveText('40 (the sample\'s own)')
+  await expect(simple(page).getByTestId('uses-marker')).toHaveText('8 garments, 8.749 yd long')
+  await expect(simple(page).getByTestId('uses-perimeter')).toHaveText('120 in')
+  await expect(simple(page).getByTestId('uses-fabric')).toHaveText('Body')
   await expect(simple(page).getByTestId('simple-how')).toContainText('Plies per spread, marker 1')
   await expect(simple(page).getByTestId('simple-how')).toContainText('= round up of (((173) ÷ (5))) = 35')
   // Start my own order, then bring the sample back
@@ -125,8 +131,9 @@ for (const lang of ['en', 'es'] as const) {
     const input = (label: string) => example.inputs.find(([l]) => l === label)![1]
     await page.addInitScript(l => localStorage.setItem('language', l), lang)
     await firstVisit(page)
-    await expect(simple(page).getByTestId('simple-style')).toContainText(input(words.styleWord))
     await simple(page).getByTestId('start-own').click()
+    await simple(page).getByTestId('marker-length').fill(input(words.markerLength).replace(/ yd$/, ''))
+    await simple(page).getByTestId('per-marker').fill(input(words.perMarker))
     const row = simple(page).getByTestId('srow-1')
     await row.getByLabel(words.color).fill(input(words.color))
     await row.getByLabel(words.pieces).fill(input(words.pieces))
@@ -149,7 +156,9 @@ test('the simple screen reads in Spanish', async ({ page }) => {
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.getByRole('tab', { name: 'Respuesta rápida' })).toHaveAttribute('aria-selected', 'true')
   await expect(simple(page).getByRole('heading', { name: '¿Cuánto se tarda en cortar esta orden?' })).toBeVisible()
-  await expect(simple(page).getByTestId('simple-style')).toHaveText('Estilo: Sudadera de cuello redondo, estilo S-100 · su trazo viene de ingeniería')
+  await expect(simple(page).getByRole('group', { name: 'Lo que va a cortar' })).toBeVisible()
+  await expect(simple(page).getByLabel('Largo del trazo (yd)')).toHaveValue('8.749')
+  await expect(simple(page).getByLabel('Prendas por trazo')).toHaveValue('8')
   await expect(simple(page).getByTestId('srow-1').getByLabel('Color')).toHaveValue('Jaspeado')
   await expect(simple(page).getByTestId('answer-second')).toHaveText('0.51 de un turno de 8 horas')
   await expect(simple(page).getByTestId('simple-verdict')).toHaveText('Cabe antes de la entrega (hoy).')
@@ -173,28 +182,50 @@ test('a Reader sees the planner\'s reader note, not a form', async ({ page }) =>
   await expect(page.getByRole('tabpanel').getByTestId('reader-note')).toHaveText(note)
 })
 
-test('Change style lists a saved order\'s marker, and the answer follows it', async ({ page }) => {
-  const profiles = await (await page.request.get('/api/profiles')).json() as { id: number, name: string }[]
-  const saved = await page.request.post('/api/runs?lang=en&units=us', { data: {
-    profile_id: profiles[0]!.id,
-    name: 'Picker check',
-    product: 'Picker style P-9',
-    lines: [{ item: 'Polo', color: 'Navy', fabric_type: 'Body', quantity: 300, pieces_per_marker: 12, marker_length_yd: 6.5, perimeter_in: 80, line_no: 1 }],
-    choices: {},
-  } })
-  expect(saved.status()).toBe(201)
+test('a typed marker goes on every color, and the answer is the planner\'s, in yards and in meters', async ({ page }) => {
   await firstVisit(page)
-  await simple(page).getByTestId('change-style').click()
-  const picker = page.getByTestId('style-picker')
-  await expect(picker).toBeVisible()
-  await expect(picker.getByRole('button', { name: /Crew-neck sweatshirt, style S-100/ })).toHaveAttribute('aria-current', 'true')
-  await picker.getByRole('button', { name: /Picker style P-9/ }).first().click()
-  await expect(picker).toBeHidden()
-  await expect(simple(page).getByTestId('simple-style')).toHaveText('Style: Picker style P-9 · its marker comes from engineering')
-  // No longer the sample: the sample's note gives way to "Bring the sample back"
+  // Editing the marker makes the order one's own: the sample's note gives way to "Bring the sample back"
+  await simple(page).getByTestId('marker-length').fill('6.5')
+  await simple(page).getByTestId('per-marker').fill('6')
   await expect(simple(page).getByTestId('sample-back')).toBeVisible()
+  await simple(page).getByTestId('srow-1').getByLabel('Pieces').fill('900')
+  await simple(page).getByTestId('add-color').click()
+  await typeRow(page, 2, 'Red', '450')
   await samePlannerAnswer(page)
-  await expect(page.getByLabel('Product or style')).toHaveValue('Picker style P-9')
+  const planner = page.getByRole('tabpanel')
+  await expect(planner.getByLabel('Marker length').first()).toHaveValue('6.5')
+  await expect(planner.getByLabel('Pieces per marker').first()).toHaveValue('6')
+
+  // Under the metric switch the length is typed in meters, and the planner gets the same order
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await page.getByRole('button', { name: 'Meters and centimeters' }).click()
+  await expect(simple(page).getByLabel('Marker length (m)')).toHaveValue('5.9436')
+  await simple(page).getByTestId('marker-length').fill('7')
+  await samePlannerAnswer(page)
+  await expect(page.getByRole('tabpanel').getByLabel('Marker length').first()).toHaveValue('7')
+
+  // Bring the sample back restores its marker
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await page.getByRole('button', { name: 'Yards and inches' }).click()
+  await simple(page).getByTestId('sample-back').click()
+  await expect(simple(page).getByTestId('marker-length')).toHaveValue('8.749')
+  await expect(simple(page).getByTestId('per-marker')).toHaveValue('8')
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
+})
+
+test('a marker the planner would turn down leaves the answer out with its plain words', async ({ page }) => {
+  await firstVisit(page)
+  await simple(page).getByTestId('per-marker').fill('2.5')
+  await expect(simple(page).getByTestId('per-marker-msg')).toHaveText('Use a whole number')
+  await expect(simple(page).getByTestId('answer-empty')).toBeVisible()
+  await simple(page).getByTestId('per-marker').fill('8')
+  await simple(page).getByTestId('marker-length').fill('0')
+  await expect(simple(page).getByTestId('marker-length-msg')).toHaveText('Must be more than 0')
+  await expect(simple(page).getByTestId('answer-empty')).toBeVisible()
+  await simple(page).getByTestId('marker-length').fill('')
+  await expect(simple(page).getByTestId('marker-length-msg')).toHaveText('Needed')
+  await simple(page).getByTestId('marker-length').fill('8.749')
+  await expect(simple(page).getByTestId('answer-value')).toBeVisible()
 })
 
 test.describe('at 360 px', () => {

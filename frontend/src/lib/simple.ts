@@ -1,16 +1,20 @@
-// The simple first screen (the owner's approval, Dec 23: "Looks perfect!!!"): one floor question, the pieces for each
-// color, and when the order is due. Everything else comes from the style's marker and the site's settings, the same
-// ones the full planner uses. This module turns the screen's few inputs into the plan screen's own fill, and the
-// request into the one the plan screen sends for that fill (lib/order.ts formFromFill and planBody), so the simple
-// answer and the planner's answer come from the same request. Nothing here calculates a figure.
-import type { OrderLine, Result, RunBody } from '@/api'
-import type { FillInputs } from '@/lib/order'
-import { DEFAULT_CHOICES, formFromFill, planBody } from '@/lib/order'
-import { orderName } from '@/lib/names'
-import { sampleWord } from '@/lib/sample'
+// The simple first screen (the owner's approval, Dec 23: "Looks perfect!!!"): one floor question, what is being cut
+// (the marker's length and the garments one marker holds), the pieces for each color, and when the order is due.
+// Everything else comes from the sample's marker line and the site's settings, the same ones the full planner uses.
+// The app lists no styles: it is generic, for whatever the person plans to cut (the owner, Dec 23). This module turns
+// the screen's few inputs into the plan screen's own fill, and the request into the one the plan screen sends for that
+// fill (lib/order.ts formFromFill and planBody), so the simple answer and the planner's answer come from the same
+// request. Nothing here calculates a figure.
+import type { OrderLine, Result, RunBody, SampleOrder } from '@/api'
+import type { FillInputs, Problem } from '@/lib/order'
+import type { System } from '@/lib/units'
+import en from '@/locales/en.json'
+import es from '@/locales/es.json'
+import { blankLine, checkLine, DEFAULT_CHOICES, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
+import { fromShown, toShown } from '@/lib/units'
 
-/** The marker data a style carries: one known marker, as engineering saved it in the full planner. */
-export interface StyleMarker {
+/** The parts of the sample's marker line the simple screen does not ask: they go on every color's line as they are. */
+export interface BaseLine {
   item: string
   fabric_type: string
   pieces_per_marker: number
@@ -20,20 +24,69 @@ export interface StyleMarker {
   panels: number
 }
 
-export interface Style {
-  /** The sample's style, or a saved order's (its result number). */
-  source: 'sample' | number
-  /** What the style is called: the order's product or style, or else its name; blank when the order had neither. */
-  name: string
-  marker: StyleMarker
-  /** The sample's own name, product and description (in English, as the request carries them). */
-  about?: { name: string, product: string, description: string }
+/** The sample's own name, product and description (in English, as the request carries them). */
+export interface SampleAbout { name: string, product: string, description: string }
+
+/** What is being cut: the marker's length as typed, in the page's units (yd, or m under the metric switch), and the
+ * garments one marker holds. Both go on every color's line, as its marker length and its pieces per marker. */
+export interface CutMarker { length: string, perMarker: string }
+
+/** The item word an order of one's own sends: a generic garment, in the page's language. The sample keeps its own. */
+export const OWN_ITEM: Record<'en' | 'es', string> = { en: en.simple.item, es: es.simple.item }
+export const ownItem = (lang: string) => OWN_ITEM[lang === 'es' ? 'es' : 'en']
+
+/** The sample's marker line and its words, as the backend gives them (backend/app/sample.py). */
+export function sampleBase(sample: SampleOrder): { base: BaseLine, about: SampleAbout } {
+  const l = sample.lines[0]!
+  return {
+    base: { item: String(l.item), fabric_type: String(l.fabric_type), pieces_per_marker: Number(l.pieces_per_marker),
+      marker_length_yd: Number(l.marker_length_yd), perimeter_in: Number(l.perimeter_in), drill_holes: Number(l.drill_holes ?? 0),
+      panels: Number(l.panels ?? 1) },
+    about: { name: sample.name, product: sample.product, description: sample.description },
+  }
+}
+
+/** The sample's marker as the fields show it in `system`: the length as the planner's marker-length field shows a
+ * stored length (lib/order.ts fromSaved). */
+export function sampleMarker(base: BaseLine, system: System): CutMarker {
+  return { length: String(Number((toShown(base.marker_length_yd, 'yd', system) as number).toFixed(6))), perMarker: String(base.pieces_per_marker) }
+}
+
+/** A typed length, from one system to the other, the way the planner converts its fields when the switch moves. */
+export function convertLength(text: string, from: System, to: System): string {
+  const v = readNumber(text)
+  if (v === null || Number.isNaN(v))
+    return text
+  return String(Number((toShown(fromShown(v, 'yd', from) as number, 'yd', to) as number).toFixed(6)))
+}
+
+export type MarkerKey = 'length' | 'perMarker'
+
+/** What is wrong with the two marker fields, if anything: the plan screen's own checks for its marker-length and
+ * pieces-per-marker fields (lib/order.ts checkLine), so a blank, 0, negative or unreadable value, or garments per
+ * marker that are not a whole number, leave the answer out exactly where the planner's would. */
+export function markerProblems(marker: CutMarker): Partial<Record<MarkerKey, Problem>> {
+  const line = blankLine({ marker_length_yd: marker.length, pieces_per_marker: marker.perMarker })
+  const bad = checkLine(line, 'known', [line], [])
+  const out: Partial<Record<MarkerKey, Problem>> = {}
+  if (bad.marker_length_yd)
+    out.length = bad.marker_length_yd
+  if (bad.pieces_per_marker)
+    out.perMarker = bad.pieces_per_marker
+  return out
+}
+
+/** The marker in stored units (yd), or null while a field has a problem. */
+export function markerStored(marker: CutMarker, system: System): { marker_length_yd: number, pieces_per_marker: number } | null {
+  if (Object.keys(markerProblems(marker)).length)
+    return null
+  return { marker_length_yd: fromShown(readNumber(marker.length) as number, 'yd', system) as number, pieces_per_marker: readNumber(marker.perMarker) as number }
 }
 
 export const SIZE_KEYS = ['s', 'm', 'l', 'xl', 'xxl'] as const
 export type SizeKey = typeof SIZE_KEYS[number]
 
-/** One color of the order: a total, or the total split by size (the sizes add up into the style's one marker). */
+/** One color of the order: a total, or the total split by size (the sizes add up into the order's one marker). */
 export interface SimpleRow {
   id: number
   color: string
@@ -43,7 +96,9 @@ export interface SimpleRow {
 }
 
 export interface SimpleOrder {
-  style: Style
+  base: BaseLine
+  about: SampleAbout
+  marker: CutMarker
   rows: SimpleRow[]
   /** When the order is due, in cutting shifts: 1 (today) to 5 (in 5 days), one cutting shift a day. */
   horizon: number
@@ -118,92 +173,54 @@ export function readOrder(rows: SimpleRow[]): Reading {
   return out
 }
 
-/** A row as an order line of the plan screen: the style's marker, the row's color and its pieces. A row with nothing
- * in it is a blank line there too, and a row that is not complete is a line the planner also leaves out. */
-export function orderLine(style: Style, row: SimpleRow): Partial<OrderLine> {
+/** A row as an order line of the plan screen: the sample's marker line with this order's marker and item, the row's
+ * color and its pieces. A row with nothing in it is a blank line there too, and a row that is not complete is a line
+ * the planner also leaves out. */
+export function orderLine(order: SimpleOrder, row: SimpleRow, lang: string, system: System): Partial<OrderLine> {
   const q = rowCount(row)
   const color = row.color.trim()
   if (!color && 'blank' in q)
     return {}
-  return { ...style.marker, ...(color ? { color } : {}), ...('n' in q ? { quantity: q.n } : {}) }
+  const b = order.base
+  return {
+    item: order.sample ? b.item : ownItem(lang),
+    fabric_type: b.fabric_type,
+    perimeter_in: b.perimeter_in,
+    drill_holes: b.drill_holes,
+    panels: b.panels,
+    ...(markerStored(order.marker, system) ?? {}),
+    ...(color ? { color } : {}),
+    ...('n' in q ? { quantity: q.n } : {}),
+  }
 }
 
-/** The order as the plan screen's fill: what "Open the full planner" opens, and what the request is built from. */
-export function simpleFill(order: SimpleOrder, profileId: number): FillInputs & { profile_id: number } {
-  const about = order.sample && order.style.about
-    ? order.style.about
-    : { name: '', product: order.style.name, description: '' }
+/** The order as the plan screen's fill, in stored units: what "Open the full planner" opens, and what the request is
+ * built from. An order of one's own carries no name, product or description; the sample carries its own. */
+export function simpleFill(order: SimpleOrder, profileId: number, lang: string, system: System): FillInputs & { profile_id: number } {
+  const about = order.sample ? order.about : { name: '', product: '', description: '' }
   return {
     profile_id: profileId,
     ...about,
-    lines: order.rows.map(row => orderLine(order.style, row)),
+    lines: order.rows.map(row => orderLine(order, row, lang, system)),
     choices: { ...DEFAULT_CHOICES, horizon_shifts: order.horizon, sample: order.sample },
   }
 }
 
-const same = (value: number) => value
-
-/** The request for the simple answer: the plan screen's own request for the same fill and the same complete lines
- * (lib/order.ts planBody), in stored units whatever the page shows. Null while no row is complete. */
-export function simpleBody(order: SimpleOrder, profileId: number, lang: string): RunBody | null {
+/** The request for the simple answer: the plan screen's own request (lib/order.ts planBody) for the same fill, shown
+ * in the page's units as the planner shows it, with the marker typed into each line's marker fields as the person
+ * typed it here, for the same complete lines. Null while the marker has a problem or no row is complete. */
+export function simpleBody(order: SimpleOrder, profileId: number, lang: string, system: System): RunBody | null {
   const { counted } = readOrder(order.rows)
-  if (!counted.length)
+  if (!counted.length || Object.keys(markerProblems(order.marker)).length)
     return null
-  const form = formFromFill(simpleFill(order, profileId), same, lang)
-  return planBody({ ...form, profileId, configurator: false }, counted.map(i => form.lines[i]), same)
-}
-
-// ------------------------------------------------------------------ styles
-
-/** One known marker's data from a saved line, or null for a line that has none (an estimate line, or a line that
- * leaves its length to another line of a shared marker). */
-export function markerOf(line: Partial<OrderLine>): StyleMarker | null {
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-  const item = typeof line.item === 'string' ? line.item.trim() : ''
-  const fabric = typeof line.fabric_type === 'string' ? line.fabric_type : ''
-  const perMarker = num(line.pieces_per_marker)
-  const length = num(line.marker_length_yd)
-  const perimeter = num(line.perimeter_in)
-  if (!item || !fabric || !perMarker || !length || !perimeter || num(line.yd_per_piece) !== null)
-    return null
-  return { item, fabric_type: fabric, pieces_per_marker: perMarker, marker_length_yd: length, perimeter_in: perimeter,
-    drill_holes: num(line.drill_holes) ?? 0, panels: num(line.panels) ?? 1 }
-}
-
-export const markerKey = (m: StyleMarker) => JSON.stringify([m.item, m.fabric_type, m.pieces_per_marker,
-  m.marker_length_yd, m.perimeter_in, m.drill_holes, m.panels])
-
-/** A saved order as a style, when every line it counted shares one known marker. */
-export function styleOf(result: Pick<Result, 'id' | 'name' | 'inputs'>): Style | null {
-  const lines = result.inputs?.lines ?? []
-  const markers = lines.map(markerOf)
-  if (!markers.length || markers.some(m => m === null))
-    return null
-  const keys = new Set(markers.map(m => markerKey(m!)))
-  if (keys.size !== 1 || result.id === null)
-    return null
-  return { source: result.id, name: (result.inputs.product ?? '').trim() || orderName(result.name).trim(), marker: markers[0]! }
-}
-
-/** The styles to pick from: the sample's first, then each saved order's, newest first, each marker once. */
-export function styleList(sample: Style, results: Pick<Result, 'id' | 'name' | 'inputs'>[]): Style[] {
-  const seen = new Set([markerKey(sample.marker)])
-  const out = [sample]
-  for (const r of [...results].sort((a, b) => Number(b.id) - Number(a.id))) {
-    const style = styleOf(r)
-    if (!style || seen.has(markerKey(style.marker)))
+  const form = formFromFill(simpleFill(order, profileId, lang, system), (v, u) => toShown(v, u, system) as number, lang)
+  for (const line of form.lines) {
+    if (isBlank(line))
       continue
-    seen.add(markerKey(style.marker))
-    out.push(style)
+    line.values.marker_length_yd = order.marker.length.trim()
+    line.values.pieces_per_marker = order.marker.perMarker.trim()
   }
-  return out
-}
-
-/** A style's name as the page shows it: the sample's in the page's language, a saved order's as typed, or its number. */
-export function styleName(style: Style, lang: string, unnamed: (n: number) => string): string {
-  if (style.source === 'sample')
-    return sampleWord(style.name, 'product', lang)
-  return style.name || unnamed(style.source)
+  return planBody({ ...form, profileId, configurator: false }, counted.map(i => form.lines[i]!), (v, u) => fromShown(v, u, system) as number)
 }
 
 // ------------------------------------------------------------------ the answer, read from the response

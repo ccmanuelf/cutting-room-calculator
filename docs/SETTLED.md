@@ -147,7 +147,7 @@ owner's settled list, updated Dec 19, 2026.
 51. The app opens on one floor question, "How long will this order take to cut?", for every role and the demo, as its
     own tab; the full planner is unchanged, one tab away and at the end of "See how it's figured" (the owner: "Looks
     perfect!!!" on the mock, "Yes, go with these." on its question, inputs and answer, "Yes, for every role").
-52. A color's sizes add up into the style's one marker: one line per color, its pieces the sum of its sizes (the owner:
+52. A color's sizes add up into the order's one marker: one line per color, its pieces the sum of its sizes (the owner:
     "Add them up").
 53. The due date is quick buttons, Today, Tomorrow and In 3, 4 or 5 days, one cutting shift a day: the planning horizon
     of 1 to 5 shifts (the owner: "Quick buttons").
@@ -155,3 +155,9 @@ owner's settled list, updated Dec 19, 2026.
     are the planner's; it shows hours first and shifts second (16), the spreads and plies and the fabric with its rolls
     beside them, and the pieces to cut; past the due date it names more shifts with the same crew and the extra hours,
     or a later date, never a bigger crew (25).
+55. No styles are listed on the simple screen: the app is generic, for whatever silhouettes the person plans to cut
+    (the owner: "there should not been styles listed. The app is generic and adaptable to whatever the user is
+    planning to cut"). A short "What you're cutting" line ("Lo que va a cortar") holds only what the marker math needs,
+    the marker length (yd, or m under the metric switch) and the garments per marker, filled in from the sample's
+    marker and editable right there (the owner: "Yes, do that"); both go on every color's line, the rest of the line
+    comes from the sample's, and an order of one's own sends the generic item word "Garment" ("Prenda") and no product.

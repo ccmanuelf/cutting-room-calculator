@@ -37,8 +37,8 @@ onMounted(async () => {
   }
 })
 
-function openPlan(inputs: Fill | null) {
-  fill.value = inputs ? { ...inputs } : null
+function openPlan(inputs: Fill) {
+  fill.value = { ...inputs }
   tab.value = 'plan'
 }
 </script>

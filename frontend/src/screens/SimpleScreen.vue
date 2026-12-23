@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Style, SimpleRow } from '@/lib/simple'
+import type { BaseLine, CutMarker, SampleAbout, SimpleRow } from '@/lib/simple'
 import { reactive } from 'vue'
 
 // The order lives here, outside the component, so it stays while the person looks at another tab and comes back.
@@ -9,19 +9,19 @@ export const newRow = (values: Partial<SimpleRow> = {}): SimpleRow => ({ id: nex
 const state = reactive({
   ready: false,
   profileId: null as number | null,
-  sampleStyle: null as Style | null,
+  base: null as BaseLine | null,
+  about: null as SampleAbout | null,
   sampleRow: null as { color: string, total: string } | null,
   sampleHorizon: 1,
-  style: null as Style | null,
+  marker: { length: '', perMarker: '' } as CutMarker,
   rows: [] as SimpleRow[],
   horizon: 1,
   sample: false,
-  open: false,
 })
 </script>
 
 <script setup lang="ts">
-import type { Lang, Result } from '@/api'
+import type { Lang, Result, RunBody } from '@/api'
 import type { Fill } from '@/screens/PlanScreen.vue'
 import type { RowProblem, SizeKey } from '@/lib/simple'
 import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconClockExclamation, IconEraser, IconInfoCircle, IconMathFunction, IconPlus, IconScissors, IconShirt, IconStack2, IconX } from '@tabler/icons-vue'
@@ -31,28 +31,31 @@ import AnswerCard from '@/components/calc/AnswerCard.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
-import StylePicker from '@/components/cutting/StylePicker.vue'
 import { api } from '@/api'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { exactNumber, number } from '@/lib/format'
 import { longSpreads, setting, tableLength } from '@/lib/result'
 import { sampleWord } from '@/lib/sample'
+import { shippedName } from '@/lib/names'
 import { session } from '@/lib/session'
 import { settingShown } from '@/lib/settingWords'
-import { answerFigures, markerOf, readOrder, rowCount, simpleBody, simpleFill, SIZE_KEYS, sizesTyped, styleName } from '@/lib/simple'
+import { answerFigures, convertLength, markerProblems, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
 import { shownUnit, toShown, units } from '@/lib/units'
 
 // The simple first screen (the owner, Dec 23: "Looks perfect!!!" on the mock, and "Yes, for every role"): one floor
-// question, the pieces for each color and when the order is due; the style's marker and the site's settings give the
-// rest. The request is the plan screen's own for the same order (lib/simple.ts), sent to the same live answer, and
+// question, what is being cut (the marker's length and garments per marker, the owner's "Yes, do that", Dec 23: the
+// app lists no styles), the pieces for each color and when the order is due; the sample's marker line and the site's
+// settings give the rest. The request is the plan screen's own for the same order (lib/simple.ts), sent to the same live answer, and
 // every number below is read from its response and shown with the page's rounding. The full planner is one tap away.
-const emit = defineEmits<{ planner: [Fill | null] }>()
+const emit = defineEmits<{ planner: [Fill] }>()
 const { t, locale } = useI18n()
 const undoNote = useUndoNote()
 const canRun = computed(() => !!session.value?.can_run)
 const configurator = computed(() => !!session.value?.configurator)
 
 const view = ref<Result | null>(null)
+// The request behind the answer shown: "What it uses" lists the line as that run took it.
+const lastBody = ref<RunBody | null>(null)
 const problem = ref('')
 const answerBox = ref<HTMLElement | null>(null)
 // "See how it's figured" starts closed.
@@ -61,7 +64,7 @@ const barShown = ref(false)
 
 // ------------------------------------------------------------------ opening
 function loadSample() {
-  state.style = state.sampleStyle
+  state.marker = sampleMarker(state.base!, units.value)
   state.rows = [newRow({ ...state.sampleRow! })]
   state.horizon = state.sampleHorizon
   state.sample = true
@@ -72,12 +75,7 @@ onMounted(async () => {
     const [profiles, sample] = await Promise.all([api.profiles(), api.sample()])
     const line = sample.lines[0]!
     state.profileId = profiles[0]?.id ?? null
-    state.sampleStyle = {
-      source: 'sample',
-      name: sample.product,
-      marker: markerOf(line)!,
-      about: { name: sample.name, product: sample.product, description: sample.description },
-    }
+    Object.assign(state, sampleBase(sample))
     state.sampleRow = { color: String(line.color ?? ''), total: String(line.quantity ?? '') }
     state.sampleHorizon = sample.choices.horizon_shifts ?? 1
     loadSample()
@@ -88,7 +86,10 @@ onMounted(async () => {
 
 // ------------------------------------------------------------------ the order
 const reading = computed(() => readOrder(state.rows))
-const order = computed(() => state.style ? { style: state.style, rows: state.rows, horizon: state.horizon, sample: state.sample } : null)
+const order = computed(() => state.base && state.about
+  ? { base: state.base, about: state.about, marker: state.marker, rows: state.rows, horizon: state.horizon, sample: state.sample }
+  : null)
+const markerBad = computed(() => markerProblems(state.marker))
 
 /** The sample's own color word, shown in the page's language while the order is still the sample. */
 const shownColor = (row: SimpleRow) => (state.sample ? sampleWord(row.color, 'color', locale.value) : row.color)
@@ -152,6 +153,17 @@ function removeRow(row: SimpleRow) {
     after: () => nextTick(() => document.getElementById('s-add')?.focus()),
   })
 }
+/** What is being cut: a change to the marker makes the order the person's own, as any other edit does. */
+function setMarker(key: 'length' | 'perMarker', value: string) {
+  if (state.sample && value.trim() !== state.marker[key].trim())
+    ownOrder()
+  state.marker[key] = value
+  undoNote.edited()
+}
+// Lengths are typed in the chosen system: the switch converts the marker's length, as the planner converts its fields.
+watch(units, (now, before) => {
+  state.marker.length = convertLength(state.marker.length, before, now)
+})
 function setHorizon(n: number) {
   state.horizon = n
 }
@@ -166,22 +178,17 @@ async function sampleBack() {
   await nextTick()
   document.getElementById(`sq-${state.rows[0]!.id}`)?.focus()
 }
-function pickStyle(style: Style) {
-  if (style.source !== state.style?.source)
-    ownOrder()
-  state.style = style
-}
-
 // ------------------------------------------------------------------ the live answer, the planner's own request
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
 watch([order, locale, units, () => state.profileId], () => {
   clearTimeout(timer)
-  const body = order.value && state.profileId !== null ? simpleBody(order.value, state.profileId, locale.value) : null
+  const body = order.value && state.profileId !== null ? simpleBody(order.value, state.profileId, locale.value, units.value) : null
   if (!canRun.value || !body) {
     asked++
     view.value = null
+    lastBody.value = null
     problem.value = ''
     return
   }
@@ -196,12 +203,14 @@ async function refresh(body: NonNullable<ReturnType<typeof simpleBody>>) {
     if (mine !== asked)
       return
     view.value = answer
+    lastBody.value = body
     problem.value = ''
   }
   catch (error) {
     if (mine !== asked)
       return
     view.value = null
+    lastBody.value = null
     problem.value = error instanceof Error ? error.message : String(error)
   }
 }
@@ -268,16 +277,22 @@ const barText = computed(() => {
 // this screen shows, each with this order's numbers plugged in.
 const uses = computed(() => {
   const v = view.value
-  const style = state.style
-  if (!v || !style)
+  const base = state.base
+  const line = lastBody.value?.lines[0]
+  if (!v || !base || !line)
     return []
-  const fabric = `fabric:${style.marker.fabric_type}`
+  const fabric = `fabric:${base.fabric_type}`
   const plies = setting(v, fabric, 'max_plies')
   const roll = setting(v, fabric, 'roll_length_yd')
   const crew = setting(v, 'site', 'crew')
   const support = setting(v, 'site', 'support_crew')
   const list = [
-    { key: 'marker', label: t('simple.uMarker'), value: t('simple.uMarkerV', { s: style.marker.pieces_per_marker, l: `${exactNumber(yd(style.marker.marker_length_yd))} ${lu.value}` }) },
+    { key: 'marker', label: t('simple.uMarker'), value: t('simple.uMarkerV', { s: exactNumber(Number(line.pieces_per_marker)), l: `${exactNumber(yd(Number(line.marker_length_yd)))} ${lu.value}` }) },
+    { key: 'item', label: t('cut.field.item'), value: sampleWord(String(line.item ?? ''), 'item', locale.value) },
+    { key: 'fabric', label: t('cut.field.fabric_type'), value: shippedName(String(line.fabric_type ?? '')) },
+    { key: 'perimeter', label: t('cut.field.perimeter_in'), value: settingShown({ value: Number(line.perimeter_in), unit: 'in', kind: 'number' }) },
+    { key: 'drill', label: t('cut.field.drill_holes'), value: exactNumber(Number(line.drill_holes ?? 0)) },
+    { key: 'panels', label: t('cut.field.panels'), value: exactNumber(Number(line.panels ?? 1)) },
     { key: 'plies', label: t('simple.uPlies'), value: plies ? (plies.source === 'sample' ? t('simple.uPliesSample', { n: settingShown(plies) }) : settingShown(plies)) : '' },
     { key: 'roll', label: t('simple.uRoll'), value: roll ? settingShown(roll) : '' },
     { key: 'crew', label: t('simple.uCrew'), value: crew ? t('simple.people', { n: exactNumber(Number(crew.value)) }, Number(crew.value)) : '' },
@@ -293,11 +308,10 @@ const steps = computed(() => (view.value?.math ?? []).filter(s => STEPS.includes
 function openPlanner() {
   if (!order.value || state.profileId === null)
     return
-  const fill = simpleFill(order.value, state.profileId)
+  const fill = simpleFill(order.value, state.profileId, locale.value, units.value)
   emit('planner', { ...fill, name: fill.name ?? '', lines: fill.lines ?? [], choices: fill.choices ?? {} })
 }
 
-const styleShown = computed(() => (state.style ? styleName(state.style, locale.value, n => t('simple.styleUnnamed', { n })) : ''))
 const problemOf = (row: SimpleRow): RowProblem | undefined => reading.value.problems[row.id]
 const rowName = (row: SimpleRow, i: number) => shownColor(row).trim() || t('simple.line', { n: i + 1 })
 
@@ -323,11 +337,39 @@ function toAnswer() {
     <p v-if="!canRun" class="wrap reader" data-testid="reader-note">{{ t('cut.readerNote') }}</p>
     <div v-else class="wrap qwrap">
       <h2 id="simple-ask" class="ask">{{ t('simple.ask') }}</h2>
-      <p class="styleline">
-        <IconShirt class="ic" aria-hidden="true" />
-        <span data-testid="simple-style">{{ t('simple.style', { name: styleShown }) }} · {{ t('simple.styleFrom') }}</span>
-        <button type="button" class="link" data-testid="change-style" @click="state.open = true">{{ t('simple.changeStyle') }}</button>
-      </p>
+      <fieldset class="cutline" data-testid="simple-cutting">
+        <legend class="cutlegend"><IconShirt class="ic" aria-hidden="true" />{{ t('simple.cutHead') }}</legend>
+        <div class="cutf">
+          <label class="fl" for="s-mlen">{{ t('simple.markerLength') }} ({{ lu }})</label>
+          <input
+            id="s-mlen"
+            class="qin num"
+            inputmode="decimal"
+            autocomplete="off"
+            data-testid="marker-length"
+            :value="state.marker.length"
+            :aria-invalid="!!markerBad.length"
+            :aria-describedby="markerBad.length ? 's-mlen-msg' : undefined"
+            @input="setMarker('length', ($event.target as HTMLInputElement).value)"
+          >
+          <span v-if="markerBad.length" id="s-mlen-msg" class="rowmsg" role="status" data-testid="marker-length-msg">{{ t(`cut.problem.${markerBad.length}`) }}</span>
+        </div>
+        <div class="cutf">
+          <label class="fl" for="s-pm">{{ t('simple.perMarker') }}</label>
+          <input
+            id="s-pm"
+            class="qin num"
+            inputmode="numeric"
+            autocomplete="off"
+            data-testid="per-marker"
+            :value="state.marker.perMarker"
+            :aria-invalid="!!markerBad.perMarker"
+            :aria-describedby="markerBad.perMarker ? 's-pm-msg' : undefined"
+            @input="setMarker('perMarker', ($event.target as HTMLInputElement).value)"
+          >
+          <span v-if="markerBad.perMarker" id="s-pm-msg" class="rowmsg" role="status" data-testid="per-marker-msg">{{ t(`cut.problem.${markerBad.perMarker}`) }}</span>
+        </div>
+      </fieldset>
 
       <div class="sgrid">
         <section class="panel spanel" aria-labelledby="simple-ask" data-testid="simple-order">
@@ -465,7 +507,6 @@ function toAnswer() {
       <button v-if="fig" type="button" class="sbar" :class="{ show: barShown }" :aria-hidden="!barShown" :tabindex="barShown ? 0 : -1" data-testid="simple-bar" @click="toAnswer">
         <b class="num">{{ partial ? `${t('calc.atLeast')} ` : '' }}{{ number(fig.hours, 1) }}</b><span>{{ t('simple.unit') }} · {{ barText }}</span>
       </button>
-      <StylePicker v-if="state.style && state.sampleStyle" v-model:open="state.open" :current="state.style" :sample="state.sampleStyle" @pick="pickStyle" @planner="emit('planner', null)" />
     </div>
   </div>
 </template>
@@ -474,9 +515,11 @@ function toAnswer() {
 .reader { padding-top: 20px; color: var(--muted-foreground); }
 .qwrap { padding-top: 26px; padding-bottom: 40px; }
 .ask { font: 800 clamp(28px, 4.2cqi, 42px)/1.08 var(--font-display); letter-spacing: -0.01em; margin: 0 0 6px; max-width: 22ch; }
-.styleline { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; color: var(--muted-foreground); font-size: 15px; margin: 0 0 16px; }
-.styleline > span { flex: 1 1 220px; }
-.styleline .ic { color: var(--subtle-foreground); }
+.cutline { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
+.cutlegend { float: left; display: inline-flex; align-items: center; gap: 6px; width: 100%; padding: 0; margin: 0; font: 700 16px/1.3 var(--font-display); color: var(--muted-foreground); }
+.cutlegend .ic { color: var(--subtle-foreground); }
+.cutf { flex: 1 1 140px; max-width: 220px; min-width: 0; display: grid; }
+.cutf .rowmsg { font-size: 14px; margin-top: 4px; }
 .link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0 4px; min-height: 44px; min-width: 44px; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
 .sgrid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 @container app (min-width: 880px) {

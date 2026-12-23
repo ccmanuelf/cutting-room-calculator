@@ -2,8 +2,8 @@
 
 frontend/src/guide/{en,es}.md hold a ```quick block of "Label: value" inputs and "=> Label: value" expectations,
 each label a word the quick answer shows (frontend/src/locales, "simple"). The request is the one the quick answer
-sends for those inputs (frontend/src/lib/simple.ts: the style's marker on one line per color, the due date as the
-planning horizon; frontend/tests/unit/simple-guide.test.ts checks the page builds this same request), and each
+sends for those inputs (frontend/src/lib/simple.ts: the typed marker on one line per color, the due date as the planning
+horizon; frontend/tests/unit/simple-guide.test.ts checks the page builds this same request), and each
 expectation is checked as the page shows it, in the same language. The browser test e2e simple.spec.ts runs the same
 example on the real screen.
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.engine.rounding import half_up
-from app.sample import SAMPLE_ABOUT, SAMPLE_LINES, SAMPLE_WORDS
+from app.sample import SAMPLE_LINES
 
 from .http_client import ok, profile_id
 
@@ -57,20 +57,21 @@ def shown(value: float, places: int) -> str:
 
 
 def request(example: dict, lang: str, pid: int) -> dict:
-    """The quick answer's request for the example's inputs (lib/simple.ts simpleBody, for an order that is not the
-    untouched sample)."""
-    w = words(lang)
-    s = w["simple"]
-    style = example["inputs"][s["styleWord"]]
-    assert style == w["cut"]["sample"]["product"], f"{lang}: the example's style is the sample's style S-100"
+    """The quick answer's request for the example's inputs (lib/simple.ts simpleBody, for an order of one's own): the
+    typed marker on one line per color, the rest of the line from the sample's, the generic item word in the page's
+    language, no name or product."""
+    s = words(lang)["simple"]
+    length = example["inputs"][s["markerLength"]]
+    assert length.endswith(" yd"), f"{lang}: the example's marker length is in yards"
     color = example["inputs"][s["color"]]
     quantity = int(example["inputs"][s["pieces"]].replace(",", ""))
     due = example["inputs"][s["dueHead"]]
     horizon = [s["due"][f"d{n}"] for n in range(1, 6)].index(due) + 1
-    marker = {k: SAMPLE_LINES[0][k] for k in ("item", "fabric_type", "pieces_per_marker", "marker_length_yd",
-                                              "perimeter_in", "drill_holes", "panels")}
-    return {"profile_id": pid, "name": "", "product": SAMPLE_ABOUT["product"], "description": "",
-            "lines": [{**marker, "color": color, "quantity": quantity, "line_no": 1}],
+    line = {k: SAMPLE_LINES[0][k] for k in ("fabric_type", "perimeter_in", "drill_holes", "panels")}
+    line |= {"item": s["item"], "marker_length_yd": float(length.removesuffix(" yd")),
+             "pieces_per_marker": int(example["inputs"][s["perMarker"]])}
+    return {"profile_id": pid, "name": "", "product": "", "description": "",
+            "lines": [{**line, "color": color, "quantity": quantity, "line_no": 1}],
             "choices": {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads",
                         "horizon_shifts": horizon, "keep_styles_together": True, "sample": False}}
 
@@ -127,6 +128,9 @@ def test_an_altered_quick_example_fails(server) -> None:
     assert answer(server, more, "en")["Cutting time for this order"] != hours
 
 
-def test_the_spanish_sample_words_are_the_backend_s() -> None:
-    """The Spanish example names the style as the Spanish page does."""
-    assert words("es")["cut"]["sample"]["product"] == SAMPLE_WORDS["es"]["product"]
+def test_an_altered_quick_marker_fails(server) -> None:
+    """The marker the example types is the one sent: a longer marker, a different answer."""
+    text = (GUIDE / "en.md").read_text(encoding="utf-8")
+    longer = quick_examples(text.replace("Marker length: 8.749 yd", "Marker length: 12 yd", 1))[0]
+    fabric = next(v for n, v in longer["expects"] if n == "Fabric to pull")
+    assert answer(server, longer, "en")["Fabric to pull"] != fabric

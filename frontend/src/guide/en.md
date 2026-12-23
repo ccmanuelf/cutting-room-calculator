@@ -6,10 +6,11 @@ The methods follow published cutting room practice and were checked against publ
 
 ## The quick answer
 
-The app opens on one question: how long will this order take to cut? Type the pieces for each fabric color, or split a color by size (the sizes add up into the style's one marker), and pick when the order is due, counted as one cutting shift a day. The answer gives the cutting hours first and the shifts second, then the spreads and plies, the fabric to pull with its rolls, and the pieces to cut. The style's marker comes from engineering, and everything else from your site's settings, the same ones the full planner uses, so the figures are the planner's for the same order. See how it's figured lists the settings used and each step with this order's numbers; Open the full planner, at its end, opens this order in Plan an order.
+The app opens on one question: how long will this order take to cut? Under What you're cutting, type the marker length and the garments one marker holds; they start from the sample's marker. Then type the pieces for each fabric color, or split a color by size (the sizes add up into the one marker), and pick when the order is due, counted as one cutting shift a day. The answer gives the cutting hours first and the shifts second, then the spreads and plies, the fabric to pull with its rolls, and the pieces to cut. The rest of the marker line (fabric type, perimeter per piece, drill holes, panels) comes from the sample's line, and everything else from your site's settings, the same ones the full planner uses, so the figures are the planner's for the same order. See how it's figured lists what it uses and each step with this order's numbers; Open the full planner, at its end, opens this order in Plan an order, where every value can be changed.
 
 ```quick
-Style: Crew-neck sweatshirt, style S-100
+Marker length: 8.749 yd
+Garments per marker: 8
 Color: Navy
 Pieces: 600
 When is it due?: Tomorrow

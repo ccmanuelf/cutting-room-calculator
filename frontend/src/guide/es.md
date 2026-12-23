@@ -6,10 +6,11 @@ Los métodos siguen la práctica publicada de salas de corte y se compararon con
 
 ## La respuesta rápida
 
-La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? Escriba las piezas de cada color de tela, o divida un color por talla (las tallas se suman en el único trazo del estilo), y elija para cuándo es la orden, contando un turno de corte por día. La respuesta da primero las horas de corte y luego los turnos, después los tendidos y las capas, la tela a surtir con sus rollos y las piezas a cortar. El trazo del estilo viene de ingeniería, y todo lo demás de la configuración de su sitio, la misma que usa el planeador completo, así que las cifras son las del planeador para la misma orden. Ver cómo se calcula muestra los valores que usa y cada paso con los números de esta orden; Abrir el planeador completo, al final, abre esta orden en Planear un pedido.
+La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo y las prendas que caben en un trazo; empiezan con el trazo del ejemplo. Luego escriba las piezas de cada color de tela, o divida un color por talla (las tallas se suman en el único trazo), y elija para cuándo es la orden, contando un turno de corte por día. La respuesta da primero las horas de corte y luego los turnos, después los tendidos y las capas, la tela a surtir con sus rollos y las piezas a cortar. El resto de la línea del trazo (tipo de tela, perímetro por pieza, perforaciones, paneles) sale de la línea del ejemplo, y todo lo demás de la configuración de su sitio, la misma que usa el planeador completo, así que las cifras son las del planeador para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso con los números de esta orden; Abrir el planeador completo, al final, abre esta orden en Planear un pedido, donde se puede cambiar cualquier valor.
 
 ```quick
-Estilo: Sudadera de cuello redondo, estilo S-100
+Largo del trazo: 8.749 yd
+Prendas por trazo: 8
 Color: Marino
 Piezas: 600
 ¿Para cuándo es?: Mañana

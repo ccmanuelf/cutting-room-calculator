@@ -172,3 +172,13 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the owner's recheck on his Mac.
   - Decision: the owner's recheck list asked that a blank-named order read "Orden sin nombre" everywhere in Spanish;
     the sample's name now takes the blank-name rule after its own words (`words.localize`). No figure changed.
+
+- **2026-12-23 — The simple screen lists no styles; it asks what is being cut** (pull request 13)
+  - Produced: a style line ("Style: … · its marker comes from engineering") with a Change style picker listing the
+    sample's style and each saved order's marker.
+  - Wrong: the app is generic; a style is whatever silhouette the person plans to cut, so a list of styles has no
+    place on it.
+  - Caught by: the owner, reviewing the pull request.
+  - Decision: the owner's: "there should not been styles listed. The app is generic and adaptable to whatever the
+    user is planning to cut", then "Yes, do that" to a "What you're cutting" line with only the marker length and
+    garments per marker, filled in from the sample's marker and editable there. No figure changed.
