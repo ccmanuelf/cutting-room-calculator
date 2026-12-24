@@ -30,8 +30,7 @@ test('Plan an order keeps the typed order and its run choices across tabs, witho
   await panel(page).getByRole('button', { name: 'Per piece' }).click()
   await page.getByTestId('horizon-plus').click()
   await page.getByTestId('horizon-plus').click()
-  await panel(page).getByRole('button', { name: 'Shorter lays' }).click()
-  await panel(page).getByLabel('Allow cutting over the order').uncheck()
+  await panel(page).getByLabel('Allow cutting over the order').check()
   await panel(page).getByLabel('Order name').fill('Kept order')
   await panel(page).getByLabel('Product or style').fill('Tote T-1')
   await panel(page).getByLabel('Description').fill('Typed, never saved')
@@ -60,8 +59,7 @@ test('Plan an order keeps the typed order and its run choices across tabs, witho
   await expect(page.getByTestId('mode-known')).toHaveAttribute('aria-pressed', 'true')
   await expect(panel(page).getByRole('button', { name: 'Per piece' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('horizon')).toHaveText('3 shifts')
-  await expect(panel(page).getByRole('button', { name: 'Shorter lays' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel(page).getByLabel('Allow cutting over the order')).not.toBeChecked()
+  await expect(panel(page).getByLabel('Allow cutting over the order')).toBeChecked()
   await expect(panel(page).getByLabel('Order name')).toHaveValue('Kept order')
   await expect(panel(page).getByLabel('Product or style')).toHaveValue('Tote T-1')
   await expect(panel(page).getByLabel('Description')).toHaveValue('Typed, never saved')
@@ -71,12 +69,17 @@ test('Plan an order keeps the typed order and its run choices across tabs, witho
   await expect(page.getByTestId('start-own')).toHaveCount(0)
   await expect(page.getByTestId('answer-value')).toHaveText(answer!)
 
-  // Estimate markers is kept too
+  // Estimate markers is kept too, with the choices only it shows
   await page.getByTestId('mode-estimate').click()
+  await panel(page).getByRole('button', { name: 'Shorter lays' }).click()
+  await page.getByTestId('keep-styles').uncheck()
   await openTab(page, 'Guide')
   await openTab(page, 'Plan an order')
   await expect(page.getByTestId('mode-estimate')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('line-1').getByLabel('Item')).toHaveValue('Tote bag')
+  await expect(panel(page).getByRole('button', { name: 'Shorter lays' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('keep-styles')).not.toBeChecked()
+  await expect(panel(page).getByLabel('Allow cutting over the order')).toBeChecked()
 })
 
 test('another person signing in does not see the first person\'s unsaved order, and signing out drops it', async ({ page }) => {
