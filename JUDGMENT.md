@@ -330,5 +330,6 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     is not carried over: the planner's returning visit is the last saved order, and a sign-out drops the kept order,
     so a reload starts as before. Save keeps the order as it is; Clear still asks first; a fill (Try it, Run again,
     Open the full planner) replaces it as it replaces the order on the screen. The browser test was pushed alone first
-    and failed in CI on main's code (`plan-kept.spec.ts`); `plan-kept.test.ts` checks the store and the screen opened
-    again. No figure changed.
+    and failed in CI on main's code (`plan-kept.spec.ts`), coming back on the sample's Sweatshirt; its very first run
+    also caught a mistake in the test (it pressed Shorter lays, which only Estimate markers shows), fixed and rerun
+    before the fix went in. `plan-kept.test.ts` checks the store and the screen opened again. No figure changed.
