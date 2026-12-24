@@ -377,3 +377,14 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     rounding and read back exactly in US units), Undo after a switch, Load sample order's Undo and the saved state; all
     but the rates test failed on the code before the fix (the rates already converted). Only the values the person
     meant are sent now; every other figure is identical.
+
+- **2026-12-24 — A browser check that the guide's example boxes wrap and show their answer** (pull request 21)
+  - Produced: the Guide tab's worked examples, drawn as label and value grids, with no test of how they fit a
+    screen.
+  - Wrong: nothing measured whether an example box read whole without a sideways swipe at 360 px or 1280 px, or
+    whether its last line, the expected answer, stayed in view, so a longer label or value could later cut a box
+    with every check still green.
+  - Caught by: the owner's final recheck of the four calculators.
+  - Decision: "Fix all four" (the owner, Dec 24). Every box already wraps on main, in English and Spanish, at both
+    widths, so no style changed; `tests/e2e/guide-examples.spec.ts` guards it from now on, and passed on main's code
+    in CI before this entry was added. No figure, guide text or screen changed.
