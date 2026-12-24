@@ -346,3 +346,34 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     the language and the saved state were seen failing on the commit before; the tests that a fill wins over the kept
     order and that Save works again after an edit or a new settings version guard what already held. No figure
     changed.
+
+- **2026-12-24 — A one-run change with a unit follows the units switch** (pull request 20)
+  - Produced: on Plan an order, the units switch converted the order's lengths, on the screen and in an order kept
+    while away (`convertLengths`), but not the values under *Changes for this run only*, and their rows showed no unit.
+  - Wrong: a one-run cuttable width of 60 in stayed "60" after the switch to metric and was then sent as width_in
+    23.622, that is 60 cm, a figure the person never meant; nothing on the row said which unit it was in.
+  - Caught by: the separate review of pull request 19.
+  - Decision: the owner's rule that the app must not show or send a wrong figure; reversible by reverting this pull
+    request. The one-run values now go through the same conversion as the lines (`convertOneRun` in
+    `lib/planKept.ts`, rounded to 6 decimals; a blank or unreadable value, a count and an on/off setting stay as typed),
+    in the switch's watch and when a kept order comes back in other units; each row shows its unit beside its name, as
+    the lines do, in English and Spanish (none for a count or an on/off setting). The browser test was pushed alone
+    first and failed in CI on main's code, first on the missing unit label, then, reordered, on the figure sent (20 in
+    sent as 20 cm); the unit tests (`one-run-units.test.ts`) were pushed alone next and failed on main's code too.
+    Figures: only a one-run value with a unit, after a units switch, now sends the value the person meant; every
+    other figure is identical.
+  - The separate review's five findings, fixed in one commit. Undo kept the lengths in the units they had when the
+    step was taken: remove a line, switch to metric, Undo, and the fields read "5" and "6" and were sent as 5.468 and
+    6.562 yd. What Undo restores (a removed line, a paste, Clear the order, Load sample order) now carries the units it
+    was typed in and is converted, the lines and the one-run values alike, when the switch moved since; it reads
+    4.572 and 5.4864 m and sends 5 and 6 yd. Load sample order's Undo did not bring back the one-run changes the sample
+    replaced: it now carries them, with the setting picked to add next, a kept fabric-type clash and its note. A units
+    switch cleared the saved state, because the watch that clears it saw the converted fields as an edit, against its
+    own comment, AC34 and the guide ("changing the language or the units does not"); the comment was the right one, so
+    a switch that rewrote a field now marks that one change as the switch's and the saved order stays saved. A plan
+    year's row read "Plan year year": a row shows no unit for a year, nor for a unit its name already holds as a word
+    (in Spanish this also drops "capas" after "Altura de capas mínima preferida"); text only. New unit tests cover the
+    rates per length (0.04 min/in reads 0.015748 min/cm and 1 $/yd reads 1.093613 $/m, sent within the 6-decimal
+    rounding and read back exactly in US units), Undo after a switch, Load sample order's Undo and the saved state; all
+    but the rates test failed on the code before the fix (the rates already converted). Only the values the person
+    meant are sent now; every other figure is identical.
