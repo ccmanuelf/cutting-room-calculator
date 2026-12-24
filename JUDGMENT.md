@@ -266,3 +266,15 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     mark, so the mark's own text stays as it was. A scan of every `.vue` file under `frontend/src` found no other
     space typed on one line where Vue drops it, and the guardian `typed-space-is-kept.test.ts` keeps it so. No figure
     changed.
+
+- **2026-12-24 — "See the math for every step" is a 44 px tap area at phone width** (pull request 17)
+  - Produced: at 360 px, the full planner's link under the Flow heading, "See the math for every step" ("Ver el
+    cálculo de cada paso"), stood after the lead's sentence about 20 px tall, its line's height. `phone.spec.ts`
+    skipped it: its allowance for a link inside a sentence took any link in a paragraph with more text than the link.
+  - Wrong: a tap target under 44 px, and a test whose allowance hid it.
+  - Caught by: the owner's recheck at 360 px on his Mac (Dec 23).
+  - Decision: the owner's: "Fix all five". At phone width the link is a flex box of at least 44 px, as wide as its
+    words; wider screens keep its line. The allowance now covers a link only when words of its sentence run on before
+    or after it, so a link after a finished sentence is measured; the test alone failed on `main`'s code first. The
+    answer card's "See the math" button was already 44 px at phone width; the quick screen shows neither. No figure
+    changed.
