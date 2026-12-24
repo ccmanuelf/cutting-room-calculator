@@ -388,3 +388,17 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: "Fix all four" (the owner, Dec 24). Every box already wraps on main, in English and Spanish, at both
     widths, so no style changed; `tests/e2e/guide-examples.spec.ts` guards it from now on, and passed on main's code
     in CI before this entry was added. No figure, guide text or screen changed.
+
+- **2026-12-24 — The guide's example boxes keep each number with its unit** (pull request 22)
+  - Produced: the Guide tab's worked examples and quick answer, each label and value drawn as plain text that a
+    narrow screen could break at any space.
+  - Wrong: at 360 px in Spanish the quick answer's "Tela a surtir" read "660.3 yd, 5" on one line and "rollos" on
+    the next, a number cut from the word it counts.
+  - Caught by: the owner's final recheck of the four calculators, on the Mac.
+  - Decision: "Fix all four, then done" (the owner, Dec 24). Each label and value is now drawn in pieces
+    (`keepUnits`, `src/guide/parse.ts`): a number and the word right after it sit in one span that does not break,
+    and the pieces join back to the text exactly, so the guide's text, its tests and every figure are unchanged.
+    `tests/e2e/guide-units.spec.ts` reads every number token in every box at 360 and 1280 px, in English and
+    Spanish, and fails if it and the next token land on two lines; it failed on main's code in CI, on that one
+    box, before the fix. `tests/unit/guide-keep-units.test.ts` checks the pieces join back to every label and value
+    of both guides.

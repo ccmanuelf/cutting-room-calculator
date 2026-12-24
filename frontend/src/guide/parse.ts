@@ -97,3 +97,38 @@ export function exampleOrder(
   }
   return { lines: lines.filter(Boolean), maxPlies }
 }
+
+export type GuidePiece = { text: string, keep: boolean }
+
+// A number: digits with their separators, a sign or a currency mark before, a % or punctuation after.
+const NUMBER = /^[-+−$]?\d[\d.,]*%?[,.;:)]?$/
+
+/** A label's or value's text in pieces, for drawing: each number with the word right after it (its unit, or the word
+ * it counts: "5 rollos", "10 %") is one piece kept on one line, so a narrow screen never leaves a number at the end of
+ * one line and its unit at the start of the next. The pieces join back to the text exactly; only the line breaks
+ * change. */
+export function keepUnits(text: string): GuidePiece[] {
+  const parts = text.split(/(\s+)/)
+  const pieces: GuidePiece[] = []
+  const push = (piece: string, keep: boolean) => {
+    const last = pieces.at(-1)
+    if (!keep && last && !last.keep)
+      last.text += piece
+    else if (piece)
+      pieces.push({ text: piece, keep })
+  }
+  // parts holds the words at even places and the spaces between them at odd places.
+  for (let i = 0; i < parts.length; i += 2) {
+    let piece = parts[i]
+    let joined = false
+    while (NUMBER.test(parts[i]) && i + 2 < parts.length) {
+      piece += parts[i + 1] + parts[i + 2]
+      joined = true
+      i += 2
+    }
+    push(piece, joined)
+    if (i + 1 < parts.length)
+      push(parts[i + 1], false)
+  }
+  return pieces
+}
