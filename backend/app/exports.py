@@ -24,6 +24,7 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 from . import APP_VERSION, live, mathview, report_kit, words
+from .auth import DEMO_NAME
 from .engine.rounding import plain, significant
 
 FORMAT_VERSION = 1
@@ -58,6 +59,7 @@ W = {
         "standalone": "Each section stands alone: it repeats the conditions it depends on.",
         "meta": "{result} · run by {by} on {at} · {profile}, settings version {version} · {units}",
         "meta_solo": "{result} · run on this computer on {at} · {profile}, settings version {version} · {units}",
+        "meta_demo": "{result} · run on the public demo on {at} · {profile}, settings version {version} · {units}",
         "units_us": "US units (yd, in)", "units_metric": "metric units (m, cm)",
         "preview": "not saved",
         # sections
@@ -161,6 +163,7 @@ W = {
         "standalone": "Cada sección se sostiene sola: repite las condiciones de las que depende.",
         "meta": "{result} · calculado por {by} el {at} · {profile}, versión de configuración {version} · {units}",
         "meta_solo": "{result} · calculado en esta computadora el {at} · {profile}, versión de configuración {version} · {units}",
+        "meta_demo": "{result} · calculado en la demostración pública el {at} · {profile}, versión de configuración {version} · {units}",
         "units_us": "unidades de EE. UU. (yd, in)", "units_metric": "unidades métricas (m, cm)",
         "preview": "sin guardar",
         "hours": "Horas de corte y capacidad", "layplan": "Lista de trazos y plan de tendidos",
@@ -917,8 +920,8 @@ def _local_time(stamp, tz: str | None) -> str:
 def _meta(view: dict, lang: str, units: str, tz: str | None) -> str:
     w = W[lang]
     run_at = _local_time(view.get("created_at"), tz) or w["preview"]
-    # Solo mode has no accounts: the run was made by whoever uses this computer.
-    template = w["meta_solo"] if view.get("created_by") == "solo" else w["meta"]
+    # Solo mode has no accounts: the run was made by whoever uses this computer; on the public demo, by its visitor.
+    template = {"solo": w["meta_solo"], DEMO_NAME: w["meta_demo"]}.get(view.get("created_by"), w["meta"])
     return template.format(result=view["name"], by=view.get("created_by") or "—", at=run_at,
                            profile=view.get("profile", ""), version=view.get("settings_version", ""),
                            units=w["units_metric"] if units == "metric" else w["units_us"])

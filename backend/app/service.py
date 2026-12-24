@@ -9,14 +9,14 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .auth import Who
+from .auth import Who, no_shared_change
 from .engine.calc import InputError, calculate, planning_horizon
 from .engine.rounding import plain
 from .sample import apply_sample as _apply_sample
 from .engine.settings import (CUTTING_KEYS, OLD_FABRIC, cutting_values, fold_fabric_types, legal_hours_per_week, load_seed,
                               values)
 from .mathview import show_number
-from .store import LastInputs, Profile, Result, SettingsVersion, current_version, fold_version
+from .store import DemoRun, LastInputs, Profile, Result, SettingsVersion, current_version, fold_version
 from . import words
 
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
@@ -123,7 +123,8 @@ def settings_view(version: SettingsVersion, prof: Profile, person: Who) -> dict:
         data["settings"] = {k: v for k, v in data["settings"].items() if not v.get("cost")}
     return {"profile": {"id": prof.id, "name": prof.name}, "version": version.number,
             "created_by": version.created_by, "created_at": version.created_at, "note": version.note,
-            "editable": person.configurator, "settings": data["settings"]}
+            # The public demo shows every setting a PowerUser sees, read-only: a change is for one run only.
+            "editable": person.configurator and not person.visitor, "settings": data["settings"]}
 
 
 def settings_used(data: dict, changes: list[dict], configurator: bool) -> list[dict]:
@@ -478,11 +479,14 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
                  differs_from_default=differs_from_default(p["base"], p["profile"].name), output=p["output"],
                  created_by=person.username)
     db.add(row)
-    last = db.get(LastInputs, person.username)
+    if person.visitor:
+        db.flush()
+        db.add(DemoRun(result_id=row.id, visitor=person.visitor))
+    last = db.get(LastInputs, person.inputs_key)
     if last:
         last.inputs = p["inputs"]
     else:
-        db.add(LastInputs(username=person.username, inputs=p["inputs"]))
+        db.add(LastInputs(username=person.inputs_key, inputs=p["inputs"]))
     db.commit()
     return row
 
@@ -493,8 +497,19 @@ def view_result(db: Session, person: Who, row: Result) -> dict:
     return result_view(row, person, prof.name, version.number, data_for(version, row.one_run_changes, prof.name, row.output))
 
 
-def list_results(db: Session, lang: str = "en") -> list[dict]:
-    rows = db.scalars(select(Result).order_by(Result.id.desc())).all()
+def owns(db: Session, person: Who, row: Result) -> bool:
+    """Whether this person may read a saved run: everyone, except on the public demo, where only its own visitor."""
+    if not person.visitor:
+        return True
+    owner = db.get(DemoRun, row.id)
+    return owner is not None and owner.visitor == person.visitor
+
+
+def list_results(db: Session, lang: str = "en", visitor: str | None = None) -> list[dict]:
+    query = select(Result).order_by(Result.id.desc())
+    if visitor:
+        query = query.where(Result.id.in_(select(DemoRun.result_id).where(DemoRun.visitor == visitor)))
+    rows = db.scalars(query).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
     # A run of the sample lists its own name in the language, as it opens (words.sample_word, Dec 23 sweep).
     return [{"id": r.id, "name": words.sample_word(words.order_name(r.name, lang), lang,
@@ -508,6 +523,7 @@ def list_results(db: Session, lang: str = "en") -> list[dict]:
 # ----- settings ------------------------------------------------------------------------------------------------------
 
 def save_settings(db: Session, person: Who, profile_id: int, body: dict) -> SettingsVersion:
+    no_shared_change(person)
     if not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin can change settings")
     prof, version = _profile(db, profile_id)
@@ -530,6 +546,7 @@ def save_settings(db: Session, person: Who, profile_id: int, body: dict) -> Sett
 
 
 def add_profile(db: Session, person: Who, body: dict) -> Profile:
+    no_shared_change(person)
     if not person.configurator:
         raise HTTPException(403, "Only a PowerUser or Admin can add a site profile")
     name = str(body.get("name") or "").strip()

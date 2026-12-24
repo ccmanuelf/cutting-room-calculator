@@ -2,7 +2,9 @@
 
 import base64
 import hashlib
+import os
 import re
+import secrets
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -19,6 +21,19 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 # The app listens on 127.0.0.1 only. Answering only these host names keeps a web page that points its own domain at
 # 127.0.0.1 (DNS rebinding) from reading or changing the data through the browser.
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
+# The public demo (CRC_DEMO=1): every browser is its own anonymous visitor, named by this cookie, and the host names in
+# CRC_ALLOWED_HOSTS (comma separated) are answered too. Without the demo the variable is not read.
+VISITOR_COOKIE = "crc_visitor"
+VISITOR_ID = re.compile(r"[A-Za-z0-9_-]{32}")
+
+
+def demo_from_env() -> bool:
+    return os.environ.get("CRC_DEMO") == "1"
+
+
+def allowed_hosts(demo: bool) -> list[str]:
+    extra = os.environ.get("CRC_ALLOWED_HOSTS", "") if demo else ""
+    return ALLOWED_HOSTS + [h.strip() for h in extra.split(",") if h.strip()]
 
 
 def _inline_script_hashes(index: Path) -> list[str]:
@@ -40,10 +55,26 @@ def security_headers(frontend_dist: Path) -> dict[str, str]:
             "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin"}
 
 
-def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None) -> FastAPI:
+def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None, demo: bool | None = None) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing in the page calls them (no orphans).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.demo = demo_from_env() if demo is None else demo
     headers = security_headers(frontend_dist)
+
+    if app.state.demo:
+        @app.middleware("http")
+        async def demo_visitor(request: Request, call_next):
+            """Each browser is its own visitor, with no sign-in: a random id in an HttpOnly cookie (auth.who)."""
+            visitor = request.cookies.get(VISITOR_COOKIE, "")
+            fresh = not VISITOR_ID.fullmatch(visitor)
+            if fresh:
+                visitor = secrets.token_urlsafe(24)
+            request.state.visitor = visitor
+            response = await call_next(request)
+            if fresh:
+                response.set_cookie(VISITOR_COOKIE, visitor, httponly=True, samesite="lax",
+                                    secure=request.url.scheme == "https")
+            return response
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
@@ -60,7 +91,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None)
             exc = StarletteHTTPException(exc.status_code, words.say(exc.detail, lang), exc.headers)
         return await http_exception_handler(request, exc)
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts(app.state.demo))
     app.include_router(build_router(make_sessionmaker(db_path)))
     # Mounted last, so it can't shadow a route. A missing folder stops the server at startup: build the frontend first.
     app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

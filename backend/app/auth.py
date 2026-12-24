@@ -1,4 +1,5 @@
-"""Who is asking: solo mode (no sign-in, the one person is Admin) or team mode (sign-in, four roles)."""
+"""Who is asking: solo mode (no sign-in, the one person is Admin) or team mode (sign-in, four roles), or, on the public
+demo, each browser its own anonymous visitor (a PowerUser), whatever mode the store holds."""
 
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ FAILED_LIMIT = 5
 FAILED_WINDOW_S = 15 * 60
 _failed: dict[str, list[float]] = {}
 _failed_lock = threading.Lock()
+# The stored name of a public demo visitor's runs (no user name holds a colon). The visitor's own id is never shown.
+DEMO_NAME = "app:demo"
 
 
 def sign_in_blocked(username: str) -> bool:
@@ -57,6 +60,13 @@ class Who:
     username: str
     role: str
     mode: str
+    # The public demo's anonymous visitor (the browser's cookie), None everywhere else.
+    visitor: str | None = None
+
+    @property
+    def inputs_key(self) -> str:
+        """The key of this person's last inputs: the user name, or on the public demo the visitor's own."""
+        return f"{DEMO_NAME}:{self.visitor}" if self.visitor else self.username
 
     @property
     def configurator(self) -> bool:
@@ -102,7 +112,26 @@ def start_session(db: Session, user: User) -> str:
     return token
 
 
+def demo_on(request: Request) -> bool:
+    return bool(getattr(request.app.state, "demo", False))
+
+
+def no_accounts_in_demo(request: Request) -> None:
+    """On the public demo nobody can lock the app: no sign-in, accounts or team mode."""
+    if demo_on(request):
+        raise HTTPException(403, "The public demo has no sign-in, accounts or team mode")
+
+
+def no_shared_change(person: Who) -> None:
+    """On the public demo nothing shared is saved; a value changes for one run only."""
+    if person.visitor:
+        raise HTTPException(403, "The public demo keeps no shared changes: change values for your own run only")
+
+
 def who(db: Session, request: Request) -> Who:
+    if demo_on(request):
+        # Solo for every visitor, whatever mode the store holds; each browser is its own visitor (main.demo_visitor).
+        return Who(DEMO_NAME, "PowerUser", "solo", request.state.visitor)
     mode = get_mode(db)
     if mode == "solo":
         return Who("solo", "Admin", mode)

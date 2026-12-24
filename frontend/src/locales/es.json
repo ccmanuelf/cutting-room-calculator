@@ -3,7 +3,8 @@
     "title": "Calculadora de sala de corte",
     "loadError": "La página no pudo llegar al servidor de la calculadora. Inícielo con npm run backend y vuelva a cargar.",
     "subtitle": "Plan de corte, materiales y horas de corte",
-    "footer": "Hecho por Manuel Campos para la industria manufacturera"
+    "footer": "Hecho por Manuel Campos para la industria manufacturera",
+    "demo": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera."
   },
   "shell": {
     "language": "Idioma de la interfaz",
@@ -21,7 +22,8 @@
     "dark": "Oscuro",
     "motion": "Animación",
     "solo": "Modo individual · Administrador",
-    "sideways": "Deslice de lado para ver todas las columnas"
+    "sideways": "Deslice de lado para ver todas las columnas",
+    "demo": "Demostración pública · {role}"
   },
   "grid": {
     "noRows": "No hay filas que mostrar"
@@ -96,7 +98,8 @@
     "versionLine": "Versión {version}, guardada {by}, {at}: {note}",
     "on": "Sí",
     "off": "No",
-    "savedButton": "Guardado"
+    "savedButton": "Guardado",
+    "demoOneRun": "En la demostración pública estos valores se cambian solo para su propio cálculo, en Cambios solo para este cálculo de Planear una orden."
   },
   "source": {
     "default": "Predeterminado",
@@ -524,7 +527,9 @@
     "soloName": "Esta computadora",
     "seedName": "Configuración inicial",
     "app": "por la aplicación, una vez",
-    "appName": "La aplicación"
+    "appName": "La aplicación",
+    "demo": "en la demostración pública",
+    "demoName": "Demostración pública"
   },
   "words": {
     "site": {

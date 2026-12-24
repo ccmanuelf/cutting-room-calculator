@@ -202,4 +202,4 @@ A saved result exports from its **Download** buttons, beside **Save result** onc
 
 ## Where your data stays
 
-Settings, accounts and saved results stay in the calculator's own database, on the computer that runs its server; exports are files you download. The quick answer's last order, and the language, units, dark mode, motion and guide switch, stay in this browser. The order **Plan an order** keeps while you move between tabs stays only in the open page. Nothing is sent anywhere else.
+Settings, accounts and saved results stay in the calculator's own database, on the computer that runs its server; exports are files you download. The quick answer's last order, and the language, units, dark mode, motion and guide switch, stay in this browser. The order **Plan an order** keeps while you move between tabs stays only in the open page. Nothing is sent anywhere else. On the public demo, what you type goes to the demo's server, is kept only until that server sleeps or restarts, and is not shown to other visitors; settings change for your own run only.

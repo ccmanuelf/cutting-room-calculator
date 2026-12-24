@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from . import APP_VERSION, exports, mathview, service, words
 from .sample import sample_order
-from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, find_user, hash_password, note_failed_sign_in,
-                   require, sign_in_blocked, start_session, token_hash, who)
+from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, demo_on, find_user, hash_password,
+                   no_accounts_in_demo, note_failed_sign_in, require, sign_in_blocked, start_session, token_hash, who)
 from .engine.settings import legal_hours_per_week
 from .store import LastInputs, Profile, Result, SettingsVersion, SignIn, User, current_version, get_mode, set_mode
 
@@ -30,6 +30,13 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
     def person(request: Request, session: Session = Depends(db)) -> Who:
         return who(session, request)
 
+    def saved(session: Session, me: Who, run_id: int) -> Result:
+        """A saved result this person may read; on the public demo another visitor's reads as missing."""
+        row = session.get(Result, run_id)
+        if row is None or not service.owns(session, me, row):
+            raise HTTPException(404, "No such saved result")
+        return row
+
     # ----- the app and who is asking --------------------------------------------------------------------------------
 
     @router.get("/health")
@@ -38,9 +45,10 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
 
     @router.get("/session")
     def session_info(request: Request, session: Session = Depends(db)) -> dict:
-        mode = get_mode(session)
+        demo = demo_on(request)
+        mode = "solo" if demo else get_mode(session)
         legal = [{"year": y, "hours": legal_hours_per_week(y)} for y in range(2027, 2031)]
-        base = {"mode": mode, "app_version": APP_VERSION, "roles": list(ROLES), "legal_hours": legal}
+        base = {"mode": mode, "app_version": APP_VERSION, "roles": list(ROLES), "legal_hours": legal, "demo": demo}
         try:
             me = who(session, request)
         except HTTPException:
@@ -48,7 +56,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return {**base, "signed_in": True, "username": me.username, "role": me.role,
                 "configurator": me.configurator, "can_run": me.can_run}
 
-    @router.post("/login")
+    @router.post("/login", dependencies=[Depends(no_accounts_in_demo)])
     def login(body: dict, session: Session = Depends(db)) -> dict:
         if get_mode(session) != "team":
             raise HTTPException(409, "Sign-in is only used in team mode")
@@ -83,7 +91,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         if role not in ROLES:
             raise HTTPException(422, "Unknown role")
 
-    @router.post("/mode")
+    @router.post("/mode", dependencies=[Depends(no_accounts_in_demo)])
     def change_mode(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
         require(me, admin=True)
         mode = body.get("mode")
@@ -106,13 +114,13 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
             return {"mode": "solo"}
         raise HTTPException(422, "Mode is solo or team")
 
-    @router.get("/users")
+    @router.get("/users", dependencies=[Depends(no_accounts_in_demo)])
     def list_users(me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
         require(me, admin=True)
         return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active, "created_at": u.created_at}
                 for u in session.scalars(select(User).order_by(User.username)).all()]
 
-    @router.post("/users", status_code=201)
+    @router.post("/users", status_code=201, dependencies=[Depends(no_accounts_in_demo)])
     def add_user(body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
         require(me, admin=True)
         username, password, role = str(body.get("username") or ""), str(body.get("password") or ""), body.get("role")
@@ -124,7 +132,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         session.commit()
         return {"id": user.id, "username": user.username, "role": user.role, "active": user.active}
 
-    @router.patch("/users/{user_id}")
+    @router.patch("/users/{user_id}", dependencies=[Depends(no_accounts_in_demo)])
     def change_user(user_id: int, body: dict, me: Who = Depends(person), session: Session = Depends(db)) -> dict:
         require(me, admin=True)
         user = session.get(User, user_id)
@@ -234,14 +242,13 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
 
     @router.get("/runs")
     def runs(request: Request, me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
-        return service.list_results(session, words.request_language(None, request.headers.get("accept-language")))
+        return service.list_results(session, words.request_language(None, request.headers.get("accept-language")),
+                                    me.visitor)
 
     @router.get("/runs/{run_id}")
     def one_run(run_id: int, lang: str = "en", units: str = "us", me: Who = Depends(person),
                 session: Session = Depends(db)) -> dict:
-        row = session.get(Result, run_id)
-        if row is None:
-            raise HTTPException(404, "No such saved result")
+        row = saved(session, me, run_id)
         return with_math(service.view_result(session, me, row), lang, units, profile_names(session))
 
     @router.get("/runs/{run_id}/export/{kind}")
@@ -253,9 +260,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
             raise HTTPException(422, "lang is en or es; units is us or metric")
         if tz is not None and not re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", tz):
             raise HTTPException(422, "tz is a time zone name, such as America/Mexico_City")
-        row = session.get(Result, run_id)
-        if row is None:
-            raise HTTPException(404, "No such saved result")
+        row = saved(session, me, run_id)
         media, make = exports.EXPORTS[kind]
         view = service.view_result(session, me, row)
         if view["older"]:
@@ -272,7 +277,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
 
     @router.get("/last-inputs")
     def last_inputs(me: Who = Depends(person), session: Session = Depends(db)) -> dict:
-        row = session.get(LastInputs, me.username)
+        row = session.get(LastInputs, me.inputs_key)
         return row.inputs if row else {}
 
     return router

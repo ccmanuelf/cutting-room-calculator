@@ -158,6 +158,10 @@ FIXED = {
         "Este resultado se guardó con una versión anterior de la calculadora: vuelva a calcularlo para exportarlo",
     "Sign in to continue": "Inicie sesión para continuar",
     "Only an Admin can do this": "Solo un Administrador puede hacer esto",
+    "The public demo keeps no shared changes: change values for your own run only":
+        "La demostración pública no guarda cambios compartidos: cambie los valores solo para su propio cálculo",
+    "The public demo has no sign-in, accounts or team mode":
+        "La demostración pública no tiene inicio de sesión, cuentas ni modo equipo",
     "Only a PowerUser or Admin can change settings":
         "Solo un Usuario avanzado o un Administrador puede cambiar los ajustes",
     "A Reader views results; ask a Creator to run the plan":

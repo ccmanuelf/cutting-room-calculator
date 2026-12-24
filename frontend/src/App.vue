@@ -25,7 +25,9 @@ const loadError = ref('')
 const fill = ref<Fill | null>(null)
 
 const needsSignIn = computed(() => session.value?.mode === 'team' && !session.value.signed_in)
-const isAdmin = computed(() => session.value?.role === 'Admin')
+// The public demo has no accounts or team mode (its visitors are PowerUsers, so Accounts stays hidden anyway).
+const isAdmin = computed(() => session.value?.role === 'Admin' && !session.value.demo)
+const demo = computed(() => !!session.value?.demo)
 const metric = computed(() => units.value === 'metric')
 
 onMounted(async () => {
@@ -55,6 +57,9 @@ function openPlan(inputs: Fill) {
         </button>
       </div>
     </template>
+    <p v-if="demo" class="shell-wrap demo-line" data-testid="demo-line">
+      {{ t('app.demo') }}
+    </p>
     <p v-if="loadError" role="alert" class="shell-wrap pt-5 text-destructive">
       {{ loadError }}
     </p>
@@ -71,7 +76,7 @@ function openPlan(inputs: Fill) {
           <TabsTrigger v-if="isAdmin" value="accounts">{{ t('tabs.accounts') }}</TabsTrigger>
         </TabsList>
         <span class="who" data-testid="signed-in-as">
-          {{ session.mode === 'solo' ? t('shell.solo') : t('shell.signedInAs', { name: session.username, role: t(`roles.${session.role}`) }) }}
+          {{ demo ? t('shell.demo', { role: t(`roles.${session.role}`) }) : session.mode === 'solo' ? t('shell.solo') : t('shell.signedInAs', { name: session.username, role: t(`roles.${session.role}`) }) }}
         </span>
         <button v-if="session.mode === 'team' && session.signed_in" type="button" class="obtn" @click="signOut">{{ t('shell.signOut') }}</button>
       </div>
@@ -102,5 +107,6 @@ function openPlan(inputs: Fill) {
 
 <style scoped>
 .tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 14px; }
+.demo-line { padding-top: 14px; font-size: 14px; font-weight: 600; color: var(--foreground); }
 .who { margin-left: auto; font-size: 14px; color: var(--muted-foreground); }
 </style>

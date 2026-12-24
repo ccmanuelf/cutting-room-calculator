@@ -3,7 +3,8 @@
     "title": "Cutting room calculator",
     "loadError": "The page could not reach the calculator's server. Start it with npm run backend, then reload.",
     "subtitle": "Cut plan, materials and cutting hours",
-    "footer": "Made by Manuel Campos for the manufacturing industry"
+    "footer": "Made by Manuel Campos for the manufacturing industry",
+    "demo": "Public demo: nothing is kept. Run and export as many times as you like."
   },
   "shell": {
     "language": "Interface language",
@@ -21,7 +22,8 @@
     "dark": "Dark",
     "motion": "Motion",
     "solo": "Solo mode · Admin",
-    "sideways": "Scroll sideways to see every column"
+    "sideways": "Scroll sideways to see every column",
+    "demo": "Public demo · {role}"
   },
   "grid": {
     "noRows": "No rows to show"
@@ -96,7 +98,8 @@
     "versionLine": "Version {version}, saved {by}, {at}: {note}",
     "on": "On",
     "off": "Off",
-    "savedButton": "Saved"
+    "savedButton": "Saved",
+    "demoOneRun": "On the public demo these values can be changed for your own run only, under Changes for this run only in Plan an order."
   },
   "source": {
     "default": "Default",
@@ -524,7 +527,9 @@
     "soloName": "This computer",
     "seedName": "Starting settings",
     "app": "by the app, once",
-    "appName": "The app"
+    "appName": "The app",
+    "demo": "on the public demo",
+    "demoName": "Public demo"
   },
   "words": {
     "site": {

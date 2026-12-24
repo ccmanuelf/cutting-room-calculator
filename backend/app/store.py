@@ -86,6 +86,15 @@ class Result(Base):
     created_at: Mapped[str] = mapped_column(String(40), default=now)
 
 
+class DemoRun(Base):
+    """On the public demo, the visitor a saved run belongs to, so each visitor sees only their own. A table of its own,
+    so a store without the demo is unchanged."""
+
+    __tablename__ = "demo_runs"
+    result_id: Mapped[int] = mapped_column(ForeignKey("results.id"), primary_key=True)
+    visitor: Mapped[str] = mapped_column(String(64), index=True)
+
+
 class LastInputs(Base):
     __tablename__ = "last_inputs"
     username: Mapped[str] = mapped_column(String(80), primary_key=True)
