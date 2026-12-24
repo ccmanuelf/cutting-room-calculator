@@ -3,8 +3,8 @@
 //
 // Vue's compiler drops a text that is only spaces when it is the first or last thing inside an element or a
 // <template>, so `{{ value }}<template v-if="unit"> <small>{{ unit }}</small></template>` renders "100.0yd". It looks
-// right in the source and in a browser's own HTML, and was written three times: an order field's label (pull request
-// 15), a tile's value and unit and a setting's name and mark (the pull request after). Correct:
+// right in the source, and an HTML file would keep it, and was written three times: an order field's label (pull
+// request 15), a tile's value and unit and a setting's name and mark (the pull request after). Correct:
 // `{{ value }}<small v-if="unit">{{ ` ${unit}` }}</small>`, or `<template v-if="mark">{{ ' ' }}<small>` where the
 // tag's own text must stay as it is. A space on a line of its own, before a line break, is only layout and is not
 // flagged.

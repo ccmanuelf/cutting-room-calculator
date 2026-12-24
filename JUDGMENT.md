@@ -263,5 +263,6 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Decision: the owner's: "Fix all three". The label's rule moved out of the phone-width block, so it holds at every
     width (17.43:1 light, 14.56:1 dark), and `phone.spec.ts` measures it at 1280 px in both themes. The tile writes the
     space inside its unit's expression, as the order field does; the setting writes it as an expression before the
-    mark, so the mark's own text stays as it was. A scan of every `.vue` file found no other space typed on one line
-    where Vue drops it, and the guardian `typed-space-is-kept.test.ts` keeps it so. No figure changed.
+    mark, so the mark's own text stays as it was. A scan of every `.vue` file under `frontend/src` found no other
+    space typed on one line where Vue drops it, and the guardian `typed-space-is-kept.test.ts` keeps it so. No figure
+    changed.
