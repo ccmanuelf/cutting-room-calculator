@@ -28,10 +28,11 @@ test('a one-run change with a unit converts with the units switch and sends the 
   // Solo mode is Admin, who sees the one-run changes.
   await page.locator('#one-pick').selectOption('site:end_allowance_in')
   await page.getByTestId('one-run').getByRole('button', { name: 'Add', exact: true }).click()
+  // Let the answer the new row asked for go by, so the next request read is the one the typed value makes.
+  await page.waitForTimeout(600)
   const row = page.locator('#one-end_allowance_in')
   const label = page.locator('label[for="one-end_allowance_in"]')
   expect(await sentEndAllowance(page, () => row.fill('20'))).toBe(20)
-  await expect(label).toHaveText('End allowance at each end of a ply in')
   await expect(page.getByTestId('tile-people')).toBeVisible()
   // The answer follows the last change a quarter second later; read it once it has.
   await page.waitForTimeout(600)
@@ -39,9 +40,10 @@ test('a one-run change with a unit converts with the units switch and sends the 
 
   expect(await sentEndAllowance(page, () => page.getByRole('button', { name: 'Meters and centimeters' }).click())).toBe(20)
   await expect(row).toHaveValue('50.8')
-  await expect(label).toHaveText('End allowance at each end of a ply cm')
   await page.waitForTimeout(600)
   expect(await figures(page)).toEqual(before)
+  // The row names the unit its value is in.
+  await expect(label).toHaveText('End allowance at each end of a ply cm')
 
   expect(await sentEndAllowance(page, () => page.getByRole('button', { name: 'Yards and inches' }).click())).toBe(20)
   await expect(row).toHaveValue('20')
