@@ -39,6 +39,8 @@ test('Plan an order keeps the typed order and its run choices across tabs, witho
   await page.getByTestId('one-run').getByRole('button', { name: 'Add', exact: true }).click()
   await page.locator('#one-max_plies').fill('30')
   await expect(page.getByTestId('answer-value')).toBeVisible()
+  // The answer follows the last edit a quarter second later; read it once it has.
+  await page.waitForTimeout(600)
   const answer = await page.getByTestId('answer-value').textContent()
 
   await openTab(page, 'Saved results')

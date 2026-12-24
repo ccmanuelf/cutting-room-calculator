@@ -314,3 +314,21 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     defect whose fix waits for the owner. The guard now needs the tab's name in bold in the section its heading names
     (it passed before on "Who this guide is for" for the Guide tab) and checks that every bold name is text the page
     shows; it was seen failing on both. No figure changed; the examples are unchanged.
+
+- **2026-12-24 — Plan an order keeps the order being typed while you move between tabs** (pull request 19)
+  - Produced: Plan an order held the whole order inside its screen, and a tab's panel is taken off the page while
+    another tab shows (reka-ui's TabsRoot `unmountOnHide`, on by default), so coming back reloaded the last saved
+    inputs or the sample; the guide told the person to save first.
+  - Wrong: unsaved work was lost on a tab switch, with no question and no Undo, though the quick answer already kept
+    its order outside its screen for the same reason.
+  - Caught by: the guide review of Dec 24 above, which named it as a known defect waiting for the owner.
+  - Decision: "keep the order and proceed" (the owner, Dec 24). The order now lives in `lib/planKept.ts`, outside the
+    screen, in the page's memory only, for one person (solo, or the name signed in, the key the quick answer uses);
+    the screen reads profiles and settings fresh each time it opens. Panels are not kept on the page instead
+    (`:unmount-on-hide="false"`), because Saved results, Settings and Accounts would then show what they read when
+    first opened. The quick answer also keeps its order in this browser's storage for a returning visit (AC31); that
+    is not carried over: the planner's returning visit is the last saved order, and a sign-out drops the kept order,
+    so a reload starts as before. Save keeps the order as it is; Clear still asks first; a fill (Try it, Run again,
+    Open the full planner) replaces it as it replaces the order on the screen. The browser test was pushed alone first
+    and failed in CI on main's code (`plan-kept.spec.ts`); `plan-kept.test.ts` checks the store and the screen opened
+    again. No figure changed.

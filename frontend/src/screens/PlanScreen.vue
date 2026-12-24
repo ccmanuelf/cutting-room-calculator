@@ -2,6 +2,7 @@
 import type { Lang, Profile, Result, RunBody, RunChoices, SettingsView } from '@/api'
 import type { KeptOneRun } from '@/lib/oneRunKept'
 import type { FieldKey, Line, Mode, OneRun, Problem } from '@/lib/order'
+import type { PlanDraft } from '@/lib/planKept'
 import { IconClipboardText, IconDeviceFloppy, IconEraser, IconSettings, IconX } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -25,8 +26,9 @@ import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
 import { shippedName } from '@/lib/names'
-import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
+import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { keptOneRun } from '@/lib/oneRunKept'
+import { convertLengths, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
 import { siteLabel } from '@/lib/settingWords'
@@ -48,6 +50,8 @@ export interface Fill {
 // The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
 // types; nothing is saved until they press Save. A new person meets the published sample order with the guide on.
 // A line that is not complete yet is left out of the count, and the answer says "at least" until it is.
+// The order being typed is kept outside the screen (lib/planKept.ts, the owner, Dec 24: "keep the order and
+// proceed"), so it stays while the person looks at another tab and comes back.
 const props = defineProps<{ fill: Fill | null }>()
 const emit = defineEmits<{ filled: [] }>()
 
@@ -146,20 +150,74 @@ async function loadSample(remember = true) {
     undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
 
+// ------------------------------------------------------------------ the order kept between tabs
+// Whose order this screen holds: the person signed in when it opened.
+const owner = planOwner(session.value)
+let ready = false
+// Kept only while that person is still the one signed in: a sign-out while the screen opens keeps nothing.
+const keep = () => {
+  if (ready && planOwner(session.value) === owner)
+    keepPlan(owner, draft())
+}
+const draft = (): PlanDraft => ({
+  system: units.value,
+  profileId: profileId.value,
+  name: name.value,
+  product: product.value,
+  description: description.value,
+  lines: lines.value,
+  mode: mode.value,
+  choices,
+  sample: sample.value,
+  fromGuide: fromGuide.value ?? null,
+  oneRunSite,
+  oneRunPick: oneRunPick.value,
+  keptFabric: keptFabric.value,
+  covered: covered.value,
+})
+/** The order as this person left it, its lengths in the units the page shows now. */
+function restoreDraft(d: PlanDraft) {
+  if (d.system !== units.value)
+    convertLengths(d.lines, d.mode, d.system, units.value)
+  name.value = d.name
+  product.value = d.product
+  description.value = d.description
+  mode.value = d.mode
+  lines.value = d.lines
+  Object.assign(choices, d.choices)
+  sample.value = d.sample
+  fromGuide.value = d.fromGuide
+  for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
+  Object.assign(oneRunSite, d.oneRunSite)
+  oneRunPick.value = d.oneRunPick
+  keptFabric.value = d.keptFabric
+  covered.value = d.covered
+}
+
+// Opening: a fill ("Run again", "Try it", "Open the full planner") replaces the order, as it does while the screen
+// shows; else the order this person left on the tab; else the last saved inputs or the sample. Profiles and
+// settings are read fresh every time.
 onMounted(async () => {
+  const left = props.fill ? null : keptPlan(owner)
   profiles.value = await api.profiles()
-  profileId.value = profiles.value[0]?.id ?? null
+  profileId.value = left && profiles.value.some(p => p.id === left.profileId) ? left.profileId : profiles.value[0]?.id ?? null
   await loadSettings()
   if (props.fill) {
     apply(props.fill)
     emit('filled')
-    return
   }
-  const last = canRun.value ? await api.lastInputs() : {}
-  if (last.lines?.length)
-    apply(last as Fill)
-  else
-    await loadSample(false)
+  else if (left) {
+    restoreDraft(left)
+  }
+  else {
+    const last = canRun.value ? await api.lastInputs() : {}
+    if (last.lines?.length)
+      apply(last as Fill)
+    else
+      await loadSample(false)
+  }
+  ready = true
+  keep()
 })
 
 watch(profileId, loadSettings)
@@ -170,15 +228,10 @@ watch(() => props.fill, (fill) => {
   }
 })
 // Lengths are typed in the chosen system: switching converts what is in the fields, so nothing changes size.
-watch(units, (now, before) => {
-  for (const line of lines.value) {
-    for (const f of FIELDS[mode.value]) {
-      const v = readNumber(line.values[f.key])
-      if (f.unit && v !== null && !Number.isNaN(v))
-        line.values[f.key] = String(Number((toShown(fromShown(v, f.unit, before) as number, f.unit, now) as number).toFixed(6)))
-    }
-  }
-})
+watch(units, (now, before) => convertLengths(lines.value, mode.value, before, now))
+// After the conversion above, every change is kept for this person. Save keeps the order as it is, as staying on the
+// tab does; Clear and Bring the sample back keep what they leave.
+watch([name, product, description, lines, mode, choices, sample, fromGuide, oneRunSite, oneRunPick, keptFabric, covered, profileId, units], keep, { deep: true })
 
 // ------------------------------------------------------------------ checking the order
 const checked = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(

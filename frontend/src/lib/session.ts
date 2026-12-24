@@ -2,6 +2,7 @@
 import type { SessionInfo } from '@/api'
 import { ref } from 'vue'
 import { api, setToken } from '@/api'
+import { dropPlan } from '@/lib/planKept'
 
 export const session = ref<SessionInfo | null>(null)
 
@@ -24,6 +25,9 @@ export async function signOut() {
   }
   finally {
     setToken(null)
+    // Signing out drops the order Plan an order kept (lib/planKept.ts): the next person to sign in, the same one
+    // included, starts from their saved order or the sample.
+    dropPlan()
     await refreshSession()
   }
 }
