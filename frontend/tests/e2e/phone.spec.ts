@@ -123,10 +123,17 @@ async function audit(page: Page, where: string, only?: string) {
       const el = raw.tagName === 'INPUT' && ['checkbox', 'radio'].includes(input.type) ? (raw.closest('label') ?? raw) : raw
       if (!shown(el))
         continue
-      // A link inside a sentence is sized by its line (WCAG 2.5.8's inline exception).
-      if (el.tagName === 'A' && el.parentElement && ['P', 'LI', 'SPAN', 'DD'].includes(el.parentElement.tagName)
-        && el.parentElement.textContent!.trim().length > el.textContent!.trim().length + 10)
-        continue
+      // A link inside a sentence is sized by its line (WCAG 2.5.8's inline exception): words of the same sentence run
+      // on before or after it. A link that stands after a finished sentence, as Flow's "See the math for every step"
+      // does, is a target of its own and is measured (the owner's recheck at 360 px, Dec 23, found it 20 px tall).
+      if (el.tagName === 'A' && el.parentElement && ['P', 'LI', 'SPAN', 'DD'].includes(el.parentElement.tagName)) {
+        const whole = el.parentElement.textContent!
+        const at = whole.indexOf(el.textContent!)
+        const before = whole.slice(0, at).trim()
+        const after = whole.slice(at + el.textContent!.length).trim()
+        if (/^[\p{L}\p{N}]/u.test(after) || (before && !/[.!?:;]$/.test(before)))
+          continue
+      }
       const box = el.getBoundingClientRect()
       if (box.height < 44 - 0.5)
         out.push(`${el.tagName.toLowerCase()} "${name(el)}" is ${Math.round(box.height)} px tall`)

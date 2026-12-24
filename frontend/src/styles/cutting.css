@@ -276,6 +276,7 @@
 @container app (max-width:700px){
   .crc .seg button,.crc .hbtn,.crc .obtn,.crc .gbar .conf .obtn,.crc .crow,.crc .stepper button,.crc .f input,.crc .f select{min-height:44px}
   .crc .ibtn{width:44px;height:44px;flex:none}
+  .crc .sec-h p a.to-math{display:flex;align-items:center;min-height:44px;width:fit-content}
   .crc .tag,.crc .step .n,.crc .f .u,.crc .f .msg,.crc .tk,.crc .tb,.crc .sprs th,.crc .mtab th,.crc .mtab .how{font-size:14px}
   .crc .tag{line-height:20px;white-space:nowrap}
   .crc .tile .k{flex-wrap:wrap}
