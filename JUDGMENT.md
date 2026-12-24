@@ -278,3 +278,39 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     or after it, so a link after a finished sentence is measured; the test alone failed on `main`'s code first. The
     answer card's "See the math" button was already 44 px at phone width; the quick screen shows neither. No figure
     changed.
+
+- **2026-12-24 — The user guide covers every part of the app, in English and Spanish** (pull request 18)
+  - Produced: the guide explained the math well but left out most of the screens' controls: Saved results, Settings
+    editing, Accounts and sign-in, the app bar, the planner's buttons and run choices, paste, the one-run changes, the
+    answer's meters, tiles and tables, and the Guide tab's own Try it. Seven lines were wrong: it said it was for
+    PowerUser and Admin only (every role sees it); that a first visit opens the sample in Plan an order (the app opens
+    on Quick answer, and the planner opens the last saved order); that clearing shows Undo (it asks first); "panels
+    per piece" (the label is Panels); "prefers 16 plies" as a fixed rule (it is the editable Preferred lowest ply
+    height, a preference); and two formulas without named variables and brackets.
+  - Wrong: of 135 items inventoried from the code, 27 were covered, 33 partly, 68 missing and 7 wrong; a reader could
+    not learn from the guide what most controls do, who may use them, or why a value is refused.
+  - Caught by: the owner's ask (Dec 24) that each guide "properly reflect each and every portion of the app", and to
+    triple-check it.
+  - Decision: the owner's ask. Both guides now have a section for every tab and part of the screen, with the
+    on-screen names in bold as the page shows them in each language (the guide now renders **bold** and *italics*;
+    `guide-coverage.test.ts` checks it), the limits and refusal reasons the code has, and the formulas written with
+    named variables and brackets. The three worked examples and the quick example are unchanged, character for
+    character. A new guard, `guide-coverage.test.ts`, fails when a tab App.vue shows has no heading naming it in either
+    language, when a role goes unnamed, or when the two languages' blocks differ; it was seen failing on a guide with
+    the Accounts heading renamed. No figure changed; the review below changed one line of app text.
+  - Review (Dec 24, a separate code-against-guide pass of 141 items, 3 with nothing to cover): it found 121 covered, 8
+    partly, 7 missing and 2 wrong, and one wrong line of app text. Wrong: the Spanish paste header examples were the
+    English aliases (the Spanish page matches only the Spanish words, `es.json` `cut.paste`: estilo, piezas,
+    perímetro), and "Run again" was said to keep the one-run changes for every Creator and up (`PlanScreen.vue`
+    `oneRun()` sends them only for a PowerUser or Admin). Missing or partly: the quick answer's field messages, its
+    "at least" and long-lay labels, its refusal, pace line and load failure; the planner's name, product and
+    description limits (120, 120, 240, one line); the tiles and tables waiting on an incomplete line; the Undo note
+    that closes at the next edit; paste cells past the last field; the lay plan's "from the marker" chip and foot line;
+    the empty saved list; the settings refusals for a blank or unreadable value and hours per week of 0; the quick
+    example's lack of Try it. The quick answer's "What it uses" note named a role the app does not have and said the
+    settings are set in the planner: it now says the item's values come from the sample's line and the rest are the
+    site's settings, set in Settings by a PowerUser or Admin. All 138 are covered now in both languages. The guide also
+    says that Plan an order keeps the order only while you stay on its tab, so save first; that loss is a known app
+    defect whose fix waits for the owner. The guard now needs the tab's name in bold in the section its heading names
+    (it passed before on "Who this guide is for" for the Guide tab) and checks that every bold name is text the page
+    shows; it was seen failing on both. No figure changed; the examples are unchanged.

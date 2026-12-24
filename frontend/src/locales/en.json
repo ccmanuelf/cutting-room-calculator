@@ -751,7 +751,7 @@
     "how": "See how it's figured",
     "hide": "Hide how it's figured",
     "uses": "What it uses",
-    "usesNote": "Engineering sets these in the full planner. Every one can be changed there.",
+    "usesNote": "The marker and the fabric are what you typed; the item, perimeter, drill holes and panels come from the sample's line, and you can change them in the full planner. The rest are the site's settings: a PowerUser or Admin sets them in Settings and can change one for a single run in the full planner.",
     "uMarker": "Marker",
     "uMarkerV": "{s} garments, {l} long",
     "uPlies": "Most plies in one spread",

@@ -1,4 +1,5 @@
-// The in-app guide is plain text with four kinds of block: "## " headings, paragraphs, ```example blocks whose lines
+// The in-app guide is plain text with four kinds of block: "## " headings, paragraphs (with **bold** on-screen names and
+// *italic* section names, inlineRuns), ```example blocks whose lines
 // are "Label: value" inputs and "=> Name: value" expectations, each Name a formula of the math view, and ```quick
 // blocks of the same form for the quick answer, each label a word that screen shows. backend/tests/test_guide.py runs
 // every example through the calculator, and test_guide_quick.py and the browser test simple.spec.ts every quick one,
@@ -48,6 +49,25 @@ export function parseGuide(text: string): GuideBlock[] {
   }
   flush()
   return blocks
+}
+
+export type GuideRun = { text: string, style: 'plain' | 'bold' | 'italic' }
+
+/** A paragraph's text in runs: **a name the app shows on screen** in bold, *another section of the guide* in italics,
+ * plain text otherwise. An asterisk with no partner stays as it is. */
+export function inlineRuns(text: string): GuideRun[] {
+  const runs: GuideRun[] = []
+  const pattern = /\*\*(.+?)\*\*|\*([^*]+)\*/g
+  let at = 0
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > at)
+      runs.push({ text: text.slice(at, match.index), style: 'plain' })
+    runs.push(match[1] !== undefined ? { text: match[1], style: 'bold' } : { text: match[2]!, style: 'italic' })
+    at = match.index + match[0].length
+  }
+  if (at < text.length)
+    runs.push({ text: text.slice(at), style: 'plain' })
+  return runs
 }
 
 /** An example's inputs as an order the plan screen can open ("Try it"). Labels are the page's own words: "Line 1,
