@@ -250,3 +250,18 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     Spanish locale file or guide).
     A browser test opens each tab at 360 px in both languages and measures the header, the tabs and the open tab
     (`phone.spec.ts`). No figure changed.
+
+- **2026-12-24 — The plies label reads at every width; a tile's unit and a setting's mark keep their space**
+  (pull request 16)
+  - Produced: pull request 15 put the plies on a lay-plan bar on a card-colored label at phone width only, so at
+    1280 px they still read white on the bar's gray, 3.81:1 light and 4.03:1 dark; and it gave an order field's unit
+    its space back, while the same pattern stayed in a tile's value and unit ("100.0yd") and in a setting's name and
+    its mark ("Spreading speedEstimated").
+  - Wrong: text under WCAG's 4.5:1 on wider screens; two words glued together on the full planner and in saved
+    results.
+  - Caught by: the review of pull request 15.
+  - Decision: the owner's: "Fix all three". The label's rule moved out of the phone-width block, so it holds at every
+    width (17.43:1 light, 14.56:1 dark), and `phone.spec.ts` measures it at 1280 px in both themes. The tile writes the
+    space inside its unit's expression, as the order field does; the setting writes it as an expression before the
+    mark, so the mark's own text stays as it was. A scan of every `.vue` file found no other space typed on one line
+    where Vue drops it, and the guardian `typed-space-is-kept.test.ts` keeps it so. No figure changed.

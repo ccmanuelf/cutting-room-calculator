@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { goToDark } from './helpers'
 
 // The owner's final sweep at 360 px (Dec 23) found, on the full planner, Saved results, Settings and the shared header
 // and tabs: tabs 26 px tall, header buttons 36 to 42 px, text of 13 and 11 px, Settings' number boxes squeezed to 22 to
@@ -19,10 +20,11 @@ const ALLOWED = {
   grid: '.ag-tab-guard, .ag-body-horizontal-scroll, .ag-body-vertical-scroll, .ag-sticky-top, .ag-sticky-bottom, .ag-aria-description-container',
 }
 
-async function audit(page: Page, where: string) {
+// With `only`, the contrast of the text in the elements it selects and nothing else (a wider screen keeps its own sizes).
+async function audit(page: Page, where: string, only?: string) {
   // Past any color change still running after a press.
   await page.waitForTimeout(400)
-  const found = await page.evaluate(({ width, targets, allowed }) => {
+  const found = await page.evaluate(({ width, targets, allowed, only }) => {
     const out: string[] = []
     const shown = (el: Element) => {
       const box = el.getBoundingClientRect()
@@ -86,6 +88,18 @@ async function audit(page: Page, where: string) {
         return null
       const [hi, lo] = [luminance(over(fg, under)), luminance(under)].sort((x, y) => y - x) as [number, number]
       return (hi + 0.05) / (lo + 0.05)
+    }
+
+    if (only) {
+      const els = Array.from(document.querySelectorAll(only)).filter(shown)
+      if (!els.length)
+        out.push(`nothing shown matches ${only}`)
+      for (const el of els) {
+        const ratio = contrastOf(el)
+        if (ratio === null || ratio < 4.5)
+          out.push(`text "${(el as HTMLElement).innerText.trim().slice(0, 30)}" has contrast ${ratio === null ? 'that cannot be read' : ratio.toFixed(2)}`)
+      }
+      return out
     }
 
     // 1. No sideways scroll of the page, and no element wider than the screen or past its edge.
@@ -177,7 +191,7 @@ async function audit(page: Page, where: string) {
     if (title.scrollWidth > title.clientWidth)
       out.push(`the title "${title.textContent}" is cut off`)
     return out
-  }, { width: WIDTH, targets: TARGETS, allowed: ALLOWED })
+  }, { width: WIDTH, targets: TARGETS, allowed: ALLOWED, only })
   expect.soft(found, where).toEqual([])
   // Spanish pages name the PowerUser in Spanish and call an order "orden" (the owner's sweep, Dec 23).
   if (where.startsWith('es:'))
@@ -251,4 +265,18 @@ test.describe('at 360 px, every tab', () => {
       await audit(page, `${lang}: ${tabs.accounts}`)
     })
   }
+})
+
+// Pull request 15 put the plies on a lay-plan bar on a card-colored label at phone width only; at desktop width they
+// still read white on the bar's gray at about 3.8:1. The label now holds at every width, in both themes.
+test('at 1280 px, the plies on the lay-plan bars read at 4.5:1 or more, light and dark', async ({ page }) => {
+  await page.goto('/')
+  await openTab(page, 'Plan an order')
+  await expect(page.getByTestId('tiles')).toBeVisible()
+  await openAll(page)
+  await expect(page.getByTestId('lay-plan')).toBeVisible()
+  const plies = '.crc .tb .cnt:not(.out)'
+  await audit(page, 'light, 1280 px', plies)
+  await goToDark(page)
+  await audit(page, 'dark, 1280 px', plies)
 })
