@@ -751,7 +751,7 @@
     "how": "Ver cómo se calcula",
     "hide": "Ocultar cómo se calcula",
     "uses": "Lo que usa",
-    "usesNote": "Ingeniería fija estos valores en el planeador completo. Todos se pueden cambiar ahí.",
+    "usesNote": "El trazo y la tela son los que usted escribió; el artículo, el perímetro, las perforaciones y los paneles vienen de la línea del ejemplo, y puede cambiarlos en el planeador completo. Lo demás es la configuración del sitio: un Usuario avanzado o un Administrador la fija en Configuración y puede cambiar un valor solo para un cálculo en el planeador completo.",
     "uMarker": "Trazo",
     "uMarkerV": "{s} prendas, {l} de largo",
     "uPlies": "Capas máximas por tendido",

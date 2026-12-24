@@ -297,4 +297,20 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     named variables and brackets. The three worked examples and the quick example are unchanged, character for
     character. A new guard, `guide-coverage.test.ts`, fails when a tab App.vue shows has no heading naming it in either
     language, when a role goes unnamed, or when the two languages' blocks differ; it was seen failing on a guide with
-    the Accounts heading renamed. No figure and no app text changed.
+    the Accounts heading renamed. No figure changed; the review below changed one line of app text.
+  - Review (Dec 24, a separate code-against-guide pass of 141 items, 3 with nothing to cover): it found 121 covered, 8
+    partly, 7 missing and 2 wrong, and one wrong line of app text. Wrong: the Spanish paste header examples were the
+    English aliases (the Spanish page matches only the Spanish words, `es.json` `cut.paste`: estilo, piezas,
+    perímetro), and "Run again" was said to keep the one-run changes for every Creator and up (`PlanScreen.vue`
+    `oneRun()` sends them only for a PowerUser or Admin). Missing or partly: the quick answer's field messages, its
+    "at least" and long-lay labels, its refusal, pace line and load failure; the planner's name, product and
+    description limits (120, 120, 240, one line); the tiles and tables waiting on an incomplete line; the Undo note
+    that closes at the next edit; paste cells past the last field; the lay plan's "from the marker" chip and foot line;
+    the empty saved list; the settings refusals for a blank or unreadable value and hours per week of 0; the quick
+    example's lack of Try it. The quick answer's "What it uses" note named a role the app does not have and said the
+    settings are set in the planner: it now says the item's values come from the sample's line and the rest are the
+    site's settings, set in Settings by a PowerUser or Admin. All 138 are covered now in both languages. The guide also
+    says that Plan an order keeps the order only while you stay on its tab, so save first; that loss is a known app
+    defect whose fix waits for the owner. The guard now needs the tab's name in bold in the section its heading names
+    (it passed before on "Who this guide is for" for the Guide tab) and checks that every bold name is text the page
+    shows; it was seen failing on both. No figure changed; the examples are unchanged.
