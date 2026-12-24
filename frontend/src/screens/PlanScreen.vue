@@ -258,9 +258,15 @@ watch(() => props.fill, (fill) => {
 })
 // Lengths are typed in the chosen system: switching converts what is in the fields, the order's lines and the one-run
 // changes that carry a unit, so nothing changes size.
+// The conversion rewrites the fields, but the order is the same order in other units: a saved one stays saved.
+// unitsMoved is set only when the conversion changed a field, so the watch that clears the saved state (below) runs
+// once for it, reads it and sets it back.
+let unitsMoved = false
 watch(units, (now, before) => {
+  const was = JSON.stringify([lines.value, oneRunSite])
   convertLengths(lines.value, mode.value, before, now)
   convertOneRun(oneRunSite, unitOf, before, now)
+  unitsMoved = JSON.stringify([lines.value, oneRunSite]) !== was
 })
 // After the conversion above, every change is kept for this person. Save keeps the order as it is, as staying on the
 // tab does, and keeps that it is saved; Clear and Load sample order keep what they leave.
@@ -315,8 +321,13 @@ function body(only: Line[]): RunBody {
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A saved result stays saved while only the language or the units change; any change to what is planned starts a
-// new, unsaved answer, and Save works again.
+// new, unsaved answer, and Save works again. A units switch rewrites the lengths in the fields (the watch on units,
+// above), which is not a change to what is planned (the separate review of pull request 20, Dec 24).
 watch([lines, mode, choices, oneRunSite, keptFabric, profileId, product, description], () => {
+  if (unitsMoved) {
+    unitsMoved = false
+    return
+  }
   savedId.value = null
   savedVersion.value = null
 }, { deep: true })
@@ -454,7 +465,10 @@ function setChoice<K extends keyof RunChoices>(key: K, value: RunChoices[K]) {
     sample.value = false
 }
 
+// What Undo puts back: the order and its one-run changes as they were, and the units their lengths were typed in, so
+// an Undo after a units switch brings them back in the units shown now (the separate review of pull request 20).
 const snapshot = () => ({
+  system: units.value,
   lines: lines.value.map(copyLineKeepId),
   mode: mode.value,
   sample: sample.value,
@@ -462,18 +476,33 @@ const snapshot = () => ({
   product: product.value,
   description: description.value,
   choices: { ...choices },
+  oneRunSite: { ...oneRunSite },
+  oneRunPick: oneRunPick.value,
+  keptFabric: JSON.parse(JSON.stringify(keptFabric.value)) as KeptOneRun['conflicts'],
+  covered: covered.value.map(c => ({ ...c, fabrics: [...c.fabrics] })),
 })
 function copyLineKeepId(l: Line): Line {
   return { id: l.id, values: { ...l.values }, touched: { ...l.touched }, pasted: { ...l.pasted }, flags: { ...l.flags } }
 }
 function restore(saved: ReturnType<typeof snapshot>) {
-  lines.value = saved.lines
+  const back = saved.lines.map(copyLineKeepId)
+  const oneRunBack = { ...saved.oneRunSite }
+  if (saved.system !== units.value) {
+    convertLengths(back, saved.mode, saved.system, units.value)
+    convertOneRun(oneRunBack, unitOf, saved.system, units.value)
+  }
+  lines.value = back
   mode.value = saved.mode
   sample.value = saved.sample
   name.value = saved.name
   product.value = saved.product
   description.value = saved.description
   Object.assign(choices, saved.choices)
+  for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
+  Object.assign(oneRunSite, oneRunBack)
+  oneRunPick.value = saved.oneRunPick
+  keptFabric.value = saved.keptFabric
+  covered.value = saved.covered
 }
 
 // Starting one's own order from the sample clears at once (the sample can be loaded back); clearing one's own order
@@ -592,9 +621,14 @@ const oneRunLabel = (key: string) => {
 }
 // The unit a one-run row's value is typed in, in the page's units and words, as the order's lines show theirs; none
 // for a count or an on/off setting.
+// Nor where the unit only repeats the label (the separate review of pull request 20: "Plan year year"): a year, or a
+// unit word the label already holds as a word of its own.
 const oneRunUnit = (key: string) => {
   const unit = unitOf(key)
-  return !unit || unit === 'count' || unit === 'on/off' || typeof oneRunSite[key] === 'boolean' ? '' : unitWord(shownUnit(unit, units.value))
+  if (!unit || unit === 'count' || unit === 'on/off' || unit === 'year' || typeof oneRunSite[key] === 'boolean')
+    return ''
+  const shown = unitWord(shownUnit(unit, units.value))
+  return oneRunLabel(key).toLocaleLowerCase().split(/[\s,()]+/).includes(shown.toLocaleLowerCase()) ? '' : shown
 }
 </script>
 

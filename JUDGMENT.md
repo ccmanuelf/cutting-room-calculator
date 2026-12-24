@@ -362,3 +362,18 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     sent as 20 cm); the unit tests (`one-run-units.test.ts`) were pushed alone next and failed on main's code too.
     Figures: only a one-run value with a unit, after a units switch, now sends the value the person meant; every
     other figure is identical.
+  - The separate review's five findings, fixed in one commit. Undo kept the lengths in the units they had when the
+    step was taken: remove a line, switch to metric, Undo, and the fields read "5" and "6" and were sent as 5.468 and
+    6.562 yd. What Undo restores (a removed line, a paste, Clear the order, Load sample order) now carries the units it
+    was typed in and is converted, the lines and the one-run values alike, when the switch moved since; it reads
+    4.572 and 5.4864 m and sends 5 and 6 yd. Load sample order's Undo did not bring back the one-run changes the sample
+    replaced: it now carries them, with the setting picked to add next, a kept fabric-type clash and its note. A units
+    switch cleared the saved state, because the watch that clears it saw the converted fields as an edit, against its
+    own comment, AC34 and the guide ("changing the language or the units does not"); the comment was the right one, so
+    a switch that rewrote a field now marks that one change as the switch's and the saved order stays saved. A plan
+    year's row read "Plan year year": a row shows no unit for a year, nor for a unit its name already holds as a word
+    (in Spanish this also drops "capas" after "Altura de capas mínima preferida"); text only. New unit tests cover the
+    rates per length (0.04 min/in reads 0.015748 min/cm and 1 $/yd reads 1.093613 $/m, sent within the 6-decimal
+    rounding and read back exactly in US units), Undo after a switch, Load sample order's Undo and the saved state; all
+    but the rates test failed on the code before the fix (the rates already converted). Only the values the person
+    meant are sent now; every other figure is identical.
