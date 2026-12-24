@@ -2,8 +2,10 @@
 import type { Lang, Profile, Result, RunBody, RunChoices, SettingsView } from '@/api'
 import type { KeptOneRun } from '@/lib/oneRunKept'
 import type { FieldKey, Line, Mode, OneRun, Problem } from '@/lib/order'
+import type { PlanDraft } from '@/lib/planKept'
+import type { UndoRequest } from '@/composables/useUndoNote'
 import { IconClipboardText, IconDeviceFloppy, IconEraser, IconSettings, IconX } from '@tabler/icons-vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import GuideSwitch from '@/components/calc/GuideSwitch.vue'
@@ -25,10 +27,12 @@ import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { number } from '@/lib/format'
 import { shippedName } from '@/lib/names'
-import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, FIELDS, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
+import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { keptOneRun } from '@/lib/oneRunKept'
+import { convertLengths, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
+import { sampleLine, sampleWord } from '@/lib/sample'
 import { siteLabel } from '@/lib/settingWords'
 import { fromShown, toShown, units } from '@/lib/units'
 
@@ -48,12 +52,22 @@ export interface Fill {
 // The plan screen in the approved look (the cutting room mock, Dec 19): the answer leads and updates as the person
 // types; nothing is saved until they press Save. A new person meets the published sample order with the guide on.
 // A line that is not complete yet is left out of the count, and the answer says "at least" until it is.
+// The order being typed is kept outside the screen (lib/planKept.ts, the owner, Dec 24: "keep the order and
+// proceed"), so it stays while the person looks at another tab and comes back.
 const props = defineProps<{ fill: Fill | null }>()
 const emit = defineEmits<{ filled: [] }>()
 
 const { t, locale } = useI18n()
 const guide = useGuide('cutting-room-calculator')
 const undoNote = useUndoNote()
+// The Undo note is the page's (AppShell draws it), but its Undo puts back this screen's order. The note this screen
+// showed last, so leaving the tab closes it, without undoing: an Undo pressed after the screen is gone would restore
+// nothing (the separate review, Dec 24).
+let shownNote: UndoRequest | null = null
+function showNote(request: UndoRequest) {
+  shownNote = request
+  undoNote.show(request)
+}
 const MATH_ID = 'p-math'
 
 const profiles = ref<Profile[]>([])
@@ -80,6 +94,9 @@ const view = ref<Result | null>(null)
 const problem = ref('')
 const saving = ref(false)
 const savedId = ref<number | null>(null)
+// The settings version the saved result was figured on, so a saved order brought back to the tab reads Saved only
+// while its answer is still the saved one.
+const savedVersion = ref<number | null>(null)
 
 const configurator = computed(() => !!session.value?.configurator)
 const canRun = computed(() => !!session.value?.can_run)
@@ -143,23 +160,89 @@ async function loadSample(remember = true) {
   const hadOwn = !sample.value && lines.value.some(l => !isBlank(l))
   apply(await api.sample(), true)
   if (remember && hadOwn)
-    undoNote.show({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
+    showNote({ text: t('cut.sample.loaded'), undoLabel: t('cut.sample.undo'), undo: () => restore(saved), dropOnEdit: true })
 }
 
+// ------------------------------------------------------------------ the order kept between tabs
+// Whose order this screen holds: the person signed in when it opened.
+const owner = planOwner(session.value)
+let ready = false
+// Kept only while that person is still the one signed in: a sign-out while the screen opens keeps nothing.
+const keep = () => {
+  if (ready && planOwner(session.value) === owner)
+    keepPlan(owner, draft())
+}
+const draft = (): PlanDraft => ({
+  system: units.value,
+  profileId: profileId.value,
+  name: name.value,
+  product: product.value,
+  description: description.value,
+  lines: lines.value,
+  mode: mode.value,
+  choices,
+  sample: sample.value,
+  fromGuide: fromGuide.value ?? null,
+  oneRunSite,
+  oneRunPick: oneRunPick.value,
+  keptFabric: keptFabric.value,
+  covered: covered.value,
+  saved: savedId.value !== null && savedVersion.value !== null ? { id: savedId.value, version: savedVersion.value } : null,
+})
+/** The order as this person left it, its lengths in the units the page shows now and, while it is still the sample,
+ * the sample's words in the page's language now, as loading the sample gives them. */
+async function restoreDraft(d: PlanDraft) {
+  if (d.system !== units.value)
+    convertLengths(d.lines, d.mode, d.system, units.value)
+  const lang = locale.value
+  const word = (text: string, key: 'name' | 'product' | 'description') => (d.sample ? sampleWord(text, key, lang) : text)
+  name.value = word(d.name, 'name')
+  product.value = word(d.product, 'product')
+  description.value = word(d.description, 'description')
+  mode.value = d.mode
+  lines.value = d.sample ? d.lines.map(l => ({ ...l, values: sampleLine(l.values, lang) })) : d.lines
+  Object.assign(choices, d.choices)
+  sample.value = d.sample
+  fromGuide.value = d.fromGuide
+  for (const key of Object.keys(oneRunSite)) delete oneRunSite[key]
+  Object.assign(oneRunSite, d.oneRunSite)
+  oneRunPick.value = d.oneRunPick
+  keptFabric.value = d.keptFabric
+  covered.value = d.covered
+  // Saved as it was left: the button reads Saved again and a second press saves no copy. The edits above clear the
+  // saved state once they settle (the watch below), so it is set after them; and only while the answer figured now is
+  // the saved one, on the same profile and settings version (a change in Settings while away makes a new version).
+  await nextTick()
+  if (d.saved && d.profileId === profileId.value && settings.value?.version === d.saved.version) {
+    savedId.value = d.saved.id
+    savedVersion.value = d.saved.version
+  }
+}
+
+// Opening: a fill ("Run again", "Try it", "Open the full planner") replaces the order, as it does while the screen
+// shows; else the order this person left on the tab; else the last saved inputs or the sample. Profiles and
+// settings are read fresh every time.
 onMounted(async () => {
+  const left = props.fill ? null : keptPlan(owner)
   profiles.value = await api.profiles()
-  profileId.value = profiles.value[0]?.id ?? null
+  profileId.value = left && profiles.value.some(p => p.id === left.profileId) ? left.profileId : profiles.value[0]?.id ?? null
   await loadSettings()
   if (props.fill) {
     apply(props.fill)
     emit('filled')
-    return
   }
-  const last = canRun.value ? await api.lastInputs() : {}
-  if (last.lines?.length)
-    apply(last as Fill)
-  else
-    await loadSample(false)
+  else if (left) {
+    await restoreDraft(left)
+  }
+  else {
+    const last = canRun.value ? await api.lastInputs() : {}
+    if (last.lines?.length)
+      apply(last as Fill)
+    else
+      await loadSample(false)
+  }
+  ready = true
+  keep()
 })
 
 watch(profileId, loadSettings)
@@ -170,15 +253,10 @@ watch(() => props.fill, (fill) => {
   }
 })
 // Lengths are typed in the chosen system: switching converts what is in the fields, so nothing changes size.
-watch(units, (now, before) => {
-  for (const line of lines.value) {
-    for (const f of FIELDS[mode.value]) {
-      const v = readNumber(line.values[f.key])
-      if (f.unit && v !== null && !Number.isNaN(v))
-        line.values[f.key] = String(Number((toShown(fromShown(v, f.unit, before) as number, f.unit, now) as number).toFixed(6)))
-    }
-  }
-})
+watch(units, (now, before) => convertLengths(lines.value, mode.value, before, now))
+// After the conversion above, every change is kept for this person. Save keeps the order as it is, as staying on the
+// tab does, and keeps that it is saved; Clear and Load sample order keep what they leave.
+watch([name, product, description, lines, mode, choices, sample, fromGuide, oneRunSite, oneRunPick, keptFabric, covered, profileId, units, savedId, savedVersion], keep, { deep: true })
 
 // ------------------------------------------------------------------ checking the order
 const checked = computed<Record<number, Partial<Record<FieldKey, Problem>>>>(() => Object.fromEntries(
@@ -232,6 +310,7 @@ let asked = 0
 // new, unsaved answer, and Save works again.
 watch([lines, mode, choices, oneRunSite, keptFabric, profileId, product, description], () => {
   savedId.value = null
+  savedVersion.value = null
 }, { deep: true })
 watch([lines, mode, choices, oneRunSite, keptFabric, locale, units, profileId, product, description], () => {
   clearTimeout(timer)
@@ -243,7 +322,13 @@ watch([lines, mode, choices, oneRunSite, keptFabric, locale, units, profileId, p
   }
   timer = setTimeout(refresh, 250)
 }, { deep: true })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  // This screen's Undo note closes with it, without undoing; another screen's note is left alone.
+  if (shownNote && toRaw(undoNote.current.value) === shownNote)
+    undoNote.close(false)
+  shownNote = null
+})
 
 const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
 async function refresh() {
@@ -272,6 +357,7 @@ async function save() {
     asked++
     view.value = result
     savedId.value = result.id
+    savedVersion.value = result.settings_version
     toast.success(t('cut.saved', { id: result.id }))
   }
   catch (error) {
@@ -309,7 +395,7 @@ function remove(id: number) {
   const at = lines.value.findIndex(l => l.id === id)
   lines.value.splice(at, 1)
   edited()
-  undoNote.show({
+  showNote({
     text: t('cut.order.removed', { n: at + 1 }),
     undoLabel: t('cut.order.undoRemove', { n: at + 1 }),
     undo: () => restore(saved),
@@ -336,7 +422,7 @@ function onPaste(startId: number, key: FieldKey, rows: { values: Record<string, 
   }
   void key
   edited()
-  undoNote.show({
+  showNote({
     text: [t('cut.order.pasted', { n: rows.length }, rows.length), flagged ? t('cut.order.pastedFlagged', { n: flagged }, flagged) : ''].filter(Boolean).join(' '),
     undoLabel: t('cut.order.undoPaste'),
     undo: () => restore(saved),
@@ -394,7 +480,7 @@ function startOwn() {
   sample.value = false
   Object.assign(choices, { ...DEFAULT_CHOICES, horizon_shifts: choices.horizon_shifts })
   if (!wasSample)
-    undoNote.show({ text: t('cut.order.cleared'), undoLabel: t('cut.order.undoClear'), undo: () => restore(saved), dropOnEdit: true })
+    showNote({ text: t('cut.order.cleared'), undoLabel: t('cut.order.undoClear'), undo: () => restore(saved), dropOnEdit: true })
   nextTick(() => document.getElementById(`f-${lines.value[0].id}-item`)?.focus())
 }
 const asking = ref(false)
