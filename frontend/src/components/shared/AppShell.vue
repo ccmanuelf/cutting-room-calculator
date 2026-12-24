@@ -41,7 +41,7 @@ watchEffect(() => {
         <div class="mr-auto flex min-w-0 items-center gap-3">
           <AppLogo />
           <div class="min-w-0">
-            <h1 class="truncate text-heading-compact">{{ t('app.title') }}</h1>
+            <h1 class="truncate text-heading-compact @max-[700px]:overflow-visible @max-[700px]:whitespace-normal">{{ t('app.title') }}</h1>
             <p v-if="subtitle" class="truncate text-label font-normal text-subtle-foreground @max-[700px]:hidden">{{ subtitle }}</p>
           </div>
           <!-- Always present, so a screen reader announces the words when they arrive: a live region that appears

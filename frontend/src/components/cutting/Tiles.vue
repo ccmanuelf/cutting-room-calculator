@@ -35,7 +35,7 @@ const tiles = computed(() => {
   if (props.view.shows_cost && o.value.cost) {
     // Labor and marker paper shown so they add up to the order's cost as shown.
     const [labor, marker] = costParts(o.value.cost)
-    list.push({ key: 'cpp', icon: IconCoin, label: t('cut.tiles.cost'), value: `$${number(o.value.cost.per_piece, 4)}`, unit: '', sub: t('cut.tiles.costSub', { labor: number(labor, 2), marker: number(marker, 2), total: number(o.value.cost.total, 2) }), tag: 'PowerUser' })
+    list.push({ key: 'cpp', icon: IconCoin, label: t('cut.tiles.cost'), value: `$${number(o.value.cost.per_piece, 4)}`, unit: '', sub: t('cut.tiles.costSub', { labor: number(labor, 2), marker: number(marker, 2), total: number(o.value.cost.total, 2) }), tag: t('roles.PowerUser') })
   }
   return list
 })

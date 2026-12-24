@@ -58,4 +58,6 @@ function mark(s: SettingUsed) {
 
 <style scoped>
 .mark { font-size: 12px; color: var(--subtle-foreground); }
+/* No text under 14 px at phone width (the owner's sweep at 360 px, Dec 23). */
+@container (max-width: 700px) { .mark { font-size: 14px; } }
 </style>

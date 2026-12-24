@@ -124,6 +124,8 @@ const label = computed(() => (long.value.length ? t('cut.answer.labelIfFit') : t
 .ans-product { margin: 8px 0 0; overflow-wrap: anywhere; }
 .ans-why { font-size: 16px; line-height: 1.45; color: var(--foreground); margin: 0; }
 .see-math { margin-top: 12px; margin-right: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--primary); background: var(--card); color: var(--primary); border-radius: 9px; min-height: 40px; padding: 0 12px; font-weight: 600; font-size: 14px; }
+/* A 44 px target at phone width (the owner's sweep at 360 px, Dec 23). */
+@container (max-width: 700px) { .see-math { min-height: 44px; } }
 .see-math:hover { background: var(--primary-soft); }
 .chip { display: inline-flex; align-items: flex-start; gap: 6px; border-radius: 12px; padding: 6px 12px 6px 9px; font-size: 14px; font-weight: 600; line-height: 1.3; margin-top: 12px; border: 1px solid transparent; background: var(--success-soft); color: var(--success); }
 .chip :deep(svg) { margin-top: 2px; }

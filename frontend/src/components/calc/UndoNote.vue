@@ -56,5 +56,7 @@ function focusLeft(event: FocusEvent) {
 .toast { position: fixed; left: 50%; bottom: 20px; width: max-content; max-width: calc(100vw - 24px); z-index: 20; display: flex; align-items: center; gap: 14px; background: var(--foreground); color: var(--background); border-radius: 12px; padding: 6px 6px 6px 16px; box-shadow: var(--shadow-pop); font-size: 15px; font-weight: 600; transform: translate(-50%, calc(12px * var(--motion-scale))); opacity: 0; visibility: hidden; transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base), visibility 0s linear var(--duration-base); }
 .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base); }
 .toast button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; border: 0; background: var(--background); color: var(--foreground); border-radius: 8px; min-height: 40px; padding: 0 16px; font-weight: 700; font-size: 15px; cursor: pointer; }
+/* A 44 px target at phone width (the owner's sweep at 360 px, Dec 23). */
+@container (max-width: 700px) { .toast button { min-height: 44px; } }
 .toast button:hover { background: var(--secondary); }
 </style>

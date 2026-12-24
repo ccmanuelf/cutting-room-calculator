@@ -148,10 +148,13 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                   </select>
                 </td>
                 <td class="p-1">
-                  <input type="checkbox" class="size-4" :checked="u.active" :aria-label="t('accounts.activeOf', { name: u.username })" @change="change(u, { active: !u.active })">
+                  <!-- At phone width the label makes the whole 44 px square the target (the owner's sweep at 360 px, Dec 23). -->
+                  <label class="inline-flex cursor-pointer items-center justify-center @max-[700px]:min-h-11 @max-[700px]:min-w-11">
+                    <input type="checkbox" class="size-4" :checked="u.active" :aria-label="t('accounts.activeOf', { name: u.username })" @change="change(u, { active: !u.active })">
+                  </label>
                 </td>
                 <td class="p-1">
-                  <Button variant="ghost" size="sm" @click="resetPassword(u)">
+                  <Button variant="ghost" size="sm" class="@max-[700px]:text-sm" @click="resetPassword(u)">
                     {{ t('accounts.setPassword') }}
                   </Button>
                 </td>
