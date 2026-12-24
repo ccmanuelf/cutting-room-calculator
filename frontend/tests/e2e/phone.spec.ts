@@ -33,7 +33,8 @@ async function audit(page: Page, where: string) {
         if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0)
           return false
       }
-      return !el.closest('.sr-only, .sr, [hidden], [aria-hidden="true"], [data-state="inactive"]')
+      // A tab panel not chosen is out of view; a tab button not chosen is still on screen and is measured.
+      return !el.closest('.sr-only, .sr, [hidden], [aria-hidden="true"], [role="tabpanel"][data-state="inactive"]')
     }
     const name = (el: Element) => ((el as HTMLElement).innerText || el.getAttribute('aria-label') || el.id || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40)
     // Inside a box that scrolls sideways on its own (a wide table or the grid), not the page.

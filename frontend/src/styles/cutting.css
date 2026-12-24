@@ -276,7 +276,6 @@
   .crc .tag,.crc .step .n,.crc .f .u,.crc .f .msg,.crc .tk,.crc .tb,.crc .sprs th,.crc .mtab th,.crc .mtab .how{font-size:14px}
   .crc .tag{line-height:20px;white-space:nowrap}
   .crc .tile .k{flex-wrap:wrap}
-  .crc .f .u{margin-left:.25em}
   .crc .mtab tr{column-gap:12px}
   /* The plies on a lay-plan bar sit on a card-colored label: white on the bar's gray read 3.8:1, under WCAG's 4.5:1. */
   .crc .tb .cnt:not(.out){background:var(--card);color:var(--foreground);border-radius:3px;padding:0 6px;line-height:20px}

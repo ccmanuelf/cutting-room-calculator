@@ -235,14 +235,18 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Produced: at 360 px, tabs 26 px tall and header buttons 36 to 42 px; text of 11 to 13 px in the planner (tags,
     units, ticks, table headers, step numbers), the saved list's headers, the sideways hint and the toast; Settings'
     number boxes squeezed to 22 to 36 px wide by a four-column row; the app's title cut off; the plies on a lay-plan
-    bar white on gray at 3.8:1. In Spanish, the cost tile's tag read "PowerUser", and the page said "orden" in most
+    bar white on gray at 3.8:1. At every width, an order field's label and its spoken name glued the unit to the name
+    ("Marker lengthyd"). In Spanish, the cost tile's tag read "PowerUser", and the page said "orden" in most
     places but "pedido" in the plan tab, the saved list's column and the overproduction switch.
   - Wrong: tap targets under 44 px, text under 14 px, values that could not be read and a label under WCAG's 4.5:1;
     English and two words for one thing on the Spanish page.
-  - Caught by: the owner's final sweep on his Mac (Dec 23).
+  - Caught by: the owner's final sweep on his Mac (Dec 23); the glued unit by the review of pull request 15.
   - Decision: the owner's: "Yes, send the fixes". At phone width every control is at least 44 px and no text under
     14 px; a Settings row stacks its name, its box and unit, then its source; the title wraps; the bar's plies sit on
-    a card-colored label. The tag uses the Spanish role name, and those three places and the guide say "orden", the word
-    of the quick screen's approved question (`locales.test.ts` finds no "pedido" in the Spanish locale file or guide).
+    a card-colored label. Wider screens keep their sizes (the Accounts switch's 44 px label too). The unit in an order
+    field's label has its space back at every width, a plain bug: Vue drops a space written before a tag at the start
+    of a block, so the space is now in the expression. The tag uses the Spanish role name, and those three places and
+    the guide say "orden", the word of the quick screen's approved question (`locales.test.ts` finds no "pedido" in the
+    Spanish locale file or guide).
     A browser test opens each tab at 360 px in both languages and measures the header, the tabs and the open tab
     (`phone.spec.ts`). No figure changed.

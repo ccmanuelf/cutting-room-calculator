@@ -120,8 +120,10 @@ function onPaste(event: ClipboardEvent, line: Line, key: FieldKey) {
         </div>
         <div class="fields">
           <div v-for="f in fields" :key="f.key" class="f" :class="{ miss: message(line, f.key), next: isNext(line, f.key) }" :data-f="f.key">
+            <!-- The space before the unit is in the expression: Vue drops a space written before a tag at the start of a
+                 block, and the label and its spoken name read "Marker lengthyd". -->
             <label :for="fid(line, f.key)">
-              {{ t(`cut.field.${f.key}`) }}<template v-if="f.unit"> <span class="u">{{ unitOf(f.unit) }}</span></template><i v-if="f.required" aria-hidden="true">*</i>
+              {{ t(`cut.field.${f.key}`) }}<span v-if="f.unit" class="u">{{ ` ${unitOf(f.unit)}` }}</span><i v-if="f.required" aria-hidden="true">*</i>
             </label>
             <input
               :id="fid(line, f.key)"
