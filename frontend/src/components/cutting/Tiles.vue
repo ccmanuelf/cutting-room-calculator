@@ -45,7 +45,7 @@ const tiles = computed(() => {
   <div class="tiles" :class="{ chk: ifFit }" data-testid="tiles">
     <div v-for="tile in tiles" :key="tile.key" class="tile" :data-testid="`tile-${tile.key}`">
       <div class="k"><component :is="tile.icon" class="ic" aria-hidden="true" />{{ tile.label }}<span class="tag">{{ tile.tag }}</span></div>
-      <div class="v num">{{ tile.value }}<template v-if="tile.unit"> <small>{{ tile.unit }}</small></template></div>
+      <div class="v num">{{ tile.value }}<small v-if="tile.unit">{{ ` ${tile.unit}` }}</small></div>
       <div class="s">{{ tile.sub }}</div>
       <div v-if="ifFit" class="iff"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('cut.ifFit') }}</div>
     </div>

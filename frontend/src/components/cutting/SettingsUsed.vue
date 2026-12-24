@@ -49,7 +49,7 @@ function mark(s: SettingUsed) {
     <p v-if="guide" class="gnote"><IconCompass class="ic" aria-hidden="true" /><span>{{ power ? t('cut.settings.guidePower') : t('cut.settings.guideCreator') }}</span></p>
     <div v-show="fold['p-set']" id="p-set-body" class="sets">
       <div v-for="s in rows" :key="`${s.scope}-${s.name}`" class="set" :class="{ chg: s.one_run || s.source === 'sample' }" :data-testid="`set-${s.scope}-${s.name}`">
-        <span>{{ s.label }}<template v-if="mark(s)"> <small class="mark">{{ mark(s) }}</small></template></span>
+        <span>{{ s.label }}<template v-if="mark(s)">{{ ' ' }}<small class="mark">{{ mark(s) }}</small></template></span>
         <b class="num">{{ shown(s) }}</b>
       </div>
     </div>
