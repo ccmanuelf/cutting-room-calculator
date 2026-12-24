@@ -6,7 +6,7 @@ Los métodos siguen la práctica publicada de salas de corte y se compararon con
 
 ## La respuesta rápida
 
-La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo, las prendas por trazo y el nombre de la tela, una etiqueta que no cambia las cifras. Luego escriba las piezas de cada color, o divida un color por talla (las tallas se suman en un trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, tendidos y capas, la tela a surtir con sus rollos y las piezas a cortar. Lo demás sale del ejemplo y de la configuración del sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear un pedido. Al volver, ve su última orden, guardada en este navegador.
+La aplicación abre con una pregunta: ¿cuánto se tarda en cortar esta orden? En Lo que va a cortar, escriba el largo del trazo, las prendas por trazo y el nombre de la tela, una etiqueta que no cambia las cifras. Luego escriba las piezas de cada color, o divida un color por talla (las tallas se suman en un trazo), y elija para cuándo es, un turno de corte por día. La respuesta da las horas de corte, los turnos, tendidos y capas, la tela a surtir con sus rollos y las piezas a cortar. Lo demás sale del ejemplo y de la configuración del sitio: las cifras son las del planeador completo para la misma orden. Ver cómo se calcula muestra lo que usa y cada paso; Abrir el planeador completo abre esta orden en Planear una orden. Al volver, ve su última orden, guardada en este navegador.
 
 ```quick
 Largo del trazo: 8.749 yd
@@ -23,7 +23,7 @@ Piezas: 600
 
 ## Empiece con la orden de muestra
 
-En la primera visita, Planear un pedido abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; borrar su propia orden, o quitar una línea, muestra Deshacer durante cinco segundos.
+En la primera visita, Planear una orden abre una orden de muestra, una sudadera de un caso de estudio publicado, con la guía paso a paso encendida. Mientras la muestra no cambie, conserva su ajuste publicado de 40 capas máximas; cambie cualquier valor y la orden es suya, y se aplica la configuración de su sitio. Cargar orden de muestra la trae de vuelta; borrar su propia orden, o quitar una línea, muestra Deshacer durante cinco segundos.
 
 ## Capture una orden
 

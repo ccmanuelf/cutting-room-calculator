@@ -153,14 +153,16 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           <Sideways>
             <table class="w-full text-body">
               <tbody>
-                <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top">
-                  <th scope="row" class="py-2 pr-4 text-left font-normal">
+                <!-- At phone width a row stacks: its name and note, then the box and unit, then where the value comes from, so
+                     the box keeps room to show its number (the owner's sweep at 360 px, Dec 23, found it 22 to 36 px wide). -->
+                <tr v-for="[key, entry] in rows" :key="key" class="border-b border-border align-top @max-[700px]:grid @max-[700px]:grid-cols-[minmax(0,9rem)_minmax(0,1fr)] @max-[700px]:items-center @max-[700px]:gap-x-2 @max-[700px]:py-2">
+                  <th scope="row" class="py-2 pr-4 text-left font-normal @max-[700px]:col-span-2 @max-[700px]:pt-0 @max-[700px]:pr-0">
                     <div>{{ siteLabel(String(key), entry) }}</div>
                     <div v-if="entry.note" class="text-muted-foreground">
                       {{ siteNote(String(key), entry) }}
                     </div>
                   </th>
-                  <td class="w-28 py-2 sm:w-48">
+                  <td class="w-28 py-2 sm:w-48 @max-[700px]:w-auto @max-[700px]:py-0">
                     <label v-if="editable && entry.kind === 'bool'" class="flex min-h-11 items-center gap-2 text-body">
                       <input
                         type="checkbox"
@@ -182,10 +184,10 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
                     />
                     <span v-else class="tabular-nums">{{ readOnly(entry) }}</span>
                   </td>
-                  <td class="py-2 pl-2 text-muted-foreground">
+                  <td class="py-2 pl-2 text-muted-foreground @max-[700px]:py-0 @max-[700px]:pl-0">
                     {{ unitWord(shownUnit(entry.unit)) }}
                   </td>
-                  <td class="py-2 pl-2">
+                  <td class="py-2 pl-2 @max-[700px]:col-span-2 @max-[700px]:pb-0 @max-[700px]:pl-0">
                     <div class="flex flex-wrap gap-1">
                       <Badge variant="outline" class="text-label">
                         {{ sourceLabel(entry.source) }}
@@ -215,7 +217,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
         <CardHeader>
           <CardTitle>{{ t('settings.newProfile') }}</CardTitle>
         </CardHeader>
-        <CardContent class="flex items-end gap-2">
+        <CardContent class="flex flex-wrap items-end gap-2">
           <Field v-slot="{ id }" :label="t('settings.profileName')">
             <Input :id="id" v-model="newProfile" />
           </Field>

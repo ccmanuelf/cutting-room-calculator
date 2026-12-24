@@ -43,4 +43,6 @@ onBeforeUnmount(() => observer?.disconnect())
 .box { overflow-x: auto; max-width: 100%; }
 .box:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted-foreground); }
+/* No text under 14 px at phone width (the owner's sweep at 360 px, Dec 23). */
+@container (max-width: 700px) { .hint { font-size: 14px; } }
 </style>

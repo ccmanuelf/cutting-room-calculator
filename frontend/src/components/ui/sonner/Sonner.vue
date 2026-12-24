@@ -60,3 +60,11 @@ const delegatedProps = reactiveOmit(props, 'class', 'toastOptions')
     </template>
   </Sonner>
 </template>
+
+<style>
+/* No text under 14 px at phone width (the owner's sweep at 360 px, Dec 23): the toast library's 13 px and 12 px. */
+@container (max-width: 700px) {
+  [data-sonner-toaster] [data-sonner-toast][data-styled='true'],
+  [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] { font-size: 14px; }
+}
+</style>

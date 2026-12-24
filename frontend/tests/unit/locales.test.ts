@@ -31,6 +31,15 @@ describe('the language files', () => {
     expect(es.calc.role.short).toEqual({ reader: 'Lector', creator: 'Creador', poweruser: 'Avanzado', admin: 'Adm.' })
   })
 
+  // The owner's final sweep (Dec 23): Spanish mixed "orden" and "pedido". One word, "orden", the word of the quick
+  // screen's approved question "¿Cuánto se tarda en cortar esta orden?".
+  it('call an order "orden" on the Spanish page and guide', () => {
+    const pedido = /\bpedidos?\b/i
+    expect(Object.entries(flatten(es)).filter(([, text]) => pedido.test(text))).toEqual([])
+    expect(guide.split('\n').filter(line => pedido.test(line))).toEqual([])
+    expect(es.tabs.plan).toBe('Planear una orden')
+  })
+
   // The owner's footer (Dec 23): who made it, and for whom; the font and icon licences are in the README's credits.
   it('sign the page with the short footer', () => {
     expect(en.app.footer).toBe('Made by Manuel Campos for the manufacturing industry')

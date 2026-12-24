@@ -28,7 +28,7 @@
   },
   "tabs": {
     "simple": "Respuesta rápida",
-    "plan": "Planear un pedido",
+    "plan": "Planear una orden",
     "saved": "Resultados guardados",
     "settings": "Configuración",
     "guide": "Guía",
@@ -70,7 +70,7 @@
   "saved": {
     "hint": "Cada corrida se guarda y nunca cambia. Elija una para verla de nuevo.",
     "number": "Resultado",
-    "name": "Pedido",
+    "name": "Orden",
     "by": "Calculado por",
     "when": "Guardado",
     "rerun": "Calcular de nuevo con estos datos"
@@ -386,7 +386,7 @@
       "optimize": "Si dos planes empatan en tendidos, preferir",
       "fewest": "Más capas por tendido",
       "shortest": "Tendidos más cortos",
-      "overAllowed": "Permitir cortar más que el pedido",
+      "overAllowed": "Permitir cortar más que la orden",
       "keepStyles": "Mantener junta la familia de estilos",
       "summary": "{n} piezas en {lines} línea | {n} piezas en {lines} líneas",
       "clear": "Borrar la orden",

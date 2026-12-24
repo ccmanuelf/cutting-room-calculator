@@ -132,7 +132,7 @@ test('the language switch changes the text and survives a reload', async ({ page
 
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
-  await expect(page.getByRole('tab', { name: 'Planear un pedido' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Planear una orden' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar resultado' })).toBeVisible()
   await expect(page.getByTestId('line-1').getByLabel('Cantidad')).toBeVisible()
   await expect(page.getByTestId('answer-card')).toContainText('Horas de corte de esta orden')
@@ -140,7 +140,7 @@ test('the language switch changes the text and survives a reload', async ({ page
 
   await page.reload()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
-  await page.getByRole('tab', { name: 'Planear un pedido' }).click()
+  await page.getByRole('tab', { name: 'Planear una orden' }).click()
   await expect(page.getByRole('button', { name: 'Guardar resultado' })).toBeVisible()
 })
 

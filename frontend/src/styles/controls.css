@@ -33,6 +33,13 @@
   button:not(:disabled):active { transform: translateY(calc(1px * var(--motion-scale))); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
 
+  /* At phone width every control is at least a 44 px target (the owner's sweep at 360 px, Dec 23, measured tabs at
+     26 px and the header's buttons at 36 to 42 px); min-height, so a taller control stays as it is. */
+  @container (max-width: 700px) {
+    .seg button, .tbtn, .obtn, .hbtn, [data-slot="tabs-trigger"], [data-slot="button"], [data-slot="input"], select { min-height: 44px; }
+    .ibtn { width: 44px; height: 44px; flex: none; }
+  }
+
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .num { font-variant-numeric: tabular-nums; }
 

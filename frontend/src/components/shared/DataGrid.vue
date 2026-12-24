@@ -99,3 +99,10 @@ watch(() => props.columns, fitColumns, { flush: 'post' })
     @row-data-updated="onRowDataUpdated"
   />
 </template>
+
+<style scoped>
+/* At phone width no text under 14 px (the owner's sweep at 360 px, Dec 23): the grid theme's 13 px headers grow. */
+@container (max-width: 700px) {
+  :deep(.ag-header-cell-text) { font-size: 14px; }
+}
+</style>
