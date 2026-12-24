@@ -346,3 +346,19 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     the language and the saved state were seen failing on the commit before; the tests that a fill wins over the kept
     order and that Save works again after an edit or a new settings version guard what already held. No figure
     changed.
+
+- **2026-12-24 — A one-run change with a unit follows the units switch** (pull request 20)
+  - Produced: on Plan an order, the units switch converted the order's lengths, on the screen and in an order kept
+    while away (`convertLengths`), but not the values under *Changes for this run only*, and their rows showed no unit.
+  - Wrong: a one-run cuttable width of 60 in stayed "60" after the switch to metric and was then sent as width_in
+    23.622, that is 60 cm, a figure the person never meant; nothing on the row said which unit it was in.
+  - Caught by: the separate review of pull request 19.
+  - Decision: the owner's rule that the app must not show or send a wrong figure; reversible by reverting this pull
+    request. The one-run values now go through the same conversion as the lines (`convertOneRun` in
+    `lib/planKept.ts`, rounded to 6 decimals; a blank or unreadable value, a count and an on/off setting stay as typed),
+    in the switch's watch and when a kept order comes back in other units; each row shows its unit beside its name, as
+    the lines do, in English and Spanish (none for a count or an on/off setting). The browser test was pushed alone
+    first and failed in CI on main's code, first on the missing unit label, then, reordered, on the figure sent (20 in
+    sent as 20 cm); the unit tests (`one-run-units.test.ts`) were pushed alone next and failed on main's code too.
+    Figures: only a one-run value with a unit, after a units switch, now sends the value the person meant; every
+    other figure is identical.

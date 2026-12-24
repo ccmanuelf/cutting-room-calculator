@@ -63,7 +63,7 @@ Under **Estimate markers** only: **When plans tie on spreads, prefer** **More pl
 
 ## Changes for this run only
 
-PowerUser and Admin see **Changes for this run only** under the lines: **Pick a setting**, press **Add**, and type the value this run uses, or tick it for an on/off setting; the X beside it removes it. The site's settings stay as they are. The answer and the saved result keep the change, and so does **Run again with these inputs** when a PowerUser or Admin uses it, and **Settings this run used** marks it **This run only**. A result saved before the cutting values became one set, run again, brings its fabric type's changes back on the one set, with a note that they now cover every line.
+PowerUser and Admin see **Changes for this run only** under the lines: **Pick a setting**, press **Add**, and type the value this run uses, or tick it for an on/off setting; the X beside it removes it. Each value shows its unit beside its name and follows the units switch, as the lines do: a cuttable width of 60 in reads 152.4 cm, and the run uses the same width either way. The site's settings stay as they are. The answer and the saved result keep the change, and so does **Run again with these inputs** when a PowerUser or Admin uses it, and **Settings this run used** marks it **This run only**. A result saved before the cutting values became one set, run again, brings its fabric type's changes back on the one set, with a note that they now cover every line.
 
 ## Read the answer
 

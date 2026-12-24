@@ -9,7 +9,7 @@ import type { KeptOneRun } from '@/lib/oneRunKept'
 import type { Line, Mode } from '@/lib/order'
 import type { System } from '@/lib/units'
 import { FIELDS, readNumber } from '@/lib/order'
-import { fromShown, toShown } from '@/lib/units'
+import { fromShown, shownUnit, toShown } from '@/lib/units'
 
 /** Everything Plan an order holds as the person's input. */
 export interface PlanDraft {
@@ -62,14 +62,34 @@ export function dropPlan() {
   kept = null
 }
 
+/** A typed value from one system to the other in its stored unit: a readable number, rounded to 6 decimals; null
+ * when there is nothing to convert (blank or unreadable text, or a unit the switch leaves alone). */
+function converted(text: string, unit: string, from: System, to: System): string | null {
+  const v = readNumber(text)
+  if (!unit || shownUnit(unit, 'metric') === unit || v === null || Number.isNaN(v))
+    return null
+  return String(Number((toShown(fromShown(v, unit, from) as number, unit, to) as number).toFixed(6)))
+}
+
 /** The lengths in the lines, from one system to the other, the way the screen converts its fields when the switch
  * moves: each length field with a readable number, rounded to 6 decimals; anything else stays as typed. */
 export function convertLengths(lines: Line[], mode: Mode, from: System, to: System) {
   for (const line of lines) {
     for (const f of FIELDS[mode]) {
-      const v = readNumber(line.values[f.key])
-      if (f.unit && v !== null && !Number.isNaN(v))
-        line.values[f.key] = String(Number((toShown(fromShown(v, f.unit, from) as number, f.unit, to) as number).toFixed(6)))
+      const text = converted(line.values[f.key], f.unit ?? '', from, to)
+      if (text !== null)
+        line.values[f.key] = text
     }
+  }
+}
+
+/** The one-run changes, from one system to the other, the same way: each value typed for a setting whose unit the
+ * switch converts (unitOf gives the setting's stored unit), rounded to 6 decimals; an on/off setting, a count, a blank
+ * or unreadable text stays as typed (the separate review of pull request 19: 60 in stayed "60" and was sent as 60 cm). */
+export function convertOneRun(oneRun: Record<string, string | boolean>, unitOf: (key: string) => string, from: System, to: System) {
+  for (const [key, value] of Object.entries(oneRun)) {
+    const text = typeof value === 'string' ? converted(value, unitOf(key), from, to) : null
+    if (text !== null)
+      oneRun[key] = text
   }
 }

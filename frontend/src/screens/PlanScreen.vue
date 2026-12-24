@@ -29,12 +29,12 @@ import { number } from '@/lib/format'
 import { shippedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { keptOneRun } from '@/lib/oneRunKept'
-import { convertLengths, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
+import { convertLengths, convertOneRun, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
 import { sampleLine, sampleWord } from '@/lib/sample'
-import { siteLabel } from '@/lib/settingWords'
-import { fromShown, toShown, units } from '@/lib/units'
+import { siteLabel, unitWord } from '@/lib/settingWords'
+import { fromShown, shownUnit, toShown, units } from '@/lib/units'
 
 /** What the screen can be filled with: a saved result's inputs ("Run again") or a guide example ("Try it"). */
 export interface Fill {
@@ -103,6 +103,8 @@ const canRun = computed(() => !!session.value?.can_run)
 const markerMaking = computed(() => Number(settings.value?.settings.marker_making_min?.value ?? 0) > 0 || 'marker_making_min' in oneRunSite)
 const toStored = (v: number, unit: string) => fromShown(v, unit, units.value) as number
 const toShownUnit = (v: number, unit: string) => toShown(v, unit, units.value) as number
+// A setting's stored unit, as the one-run rows and the switch read it.
+const unitOf = (key: string) => settings.value?.settings[key]?.unit ?? ''
 
 // ------------------------------------------------------------------ opening
 async function loadSettings() {
@@ -192,8 +194,10 @@ const draft = (): PlanDraft => ({
 /** The order as this person left it, its lengths in the units the page shows now and, while it is still the sample,
  * the sample's words in the page's language now, as loading the sample gives them. */
 async function restoreDraft(d: PlanDraft) {
-  if (d.system !== units.value)
+  if (d.system !== units.value) {
     convertLengths(d.lines, d.mode, d.system, units.value)
+    convertOneRun(d.oneRunSite, unitOf, d.system, units.value)
+  }
   const lang = locale.value
   const word = (text: string, key: 'name' | 'product' | 'description') => (d.sample ? sampleWord(text, key, lang) : text)
   name.value = word(d.name, 'name')
@@ -252,8 +256,12 @@ watch(() => props.fill, (fill) => {
     emit('filled')
   }
 })
-// Lengths are typed in the chosen system: switching converts what is in the fields, so nothing changes size.
-watch(units, (now, before) => convertLengths(lines.value, mode.value, before, now))
+// Lengths are typed in the chosen system: switching converts what is in the fields, the order's lines and the one-run
+// changes that carry a unit, so nothing changes size.
+watch(units, (now, before) => {
+  convertLengths(lines.value, mode.value, before, now)
+  convertOneRun(oneRunSite, unitOf, before, now)
+})
 // After the conversion above, every change is kept for this person. Save keeps the order as it is, as staying on the
 // tab does, and keeps that it is saved; Clear and Load sample order keep what they leave.
 watch([name, product, description, lines, mode, choices, sample, fromGuide, oneRunSite, oneRunPick, keptFabric, covered, profileId, units, savedId, savedVersion], keep, { deep: true })
@@ -582,6 +590,12 @@ const oneRunLabel = (key: string) => {
   const entry = settings.value?.settings[key]
   return entry ? siteLabel(key, entry) : key
 }
+// The unit a one-run row's value is typed in, in the page's units and words, as the order's lines show theirs; none
+// for a count or an on/off setting.
+const oneRunUnit = (key: string) => {
+  const unit = unitOf(key)
+  return !unit || unit === 'count' || unit === 'on/off' || typeof oneRunSite[key] === 'boolean' ? '' : unitWord(shownUnit(unit, units.value))
+}
 </script>
 
 <template>
@@ -672,7 +686,8 @@ const oneRunLabel = (key: string) => {
               <p v-if="coveredNote" class="legend" data-testid="one-run-covered">{{ coveredNote }}</p>
               <div v-for="(value, key) in oneRunSite" :key="`s-${key}`" class="orow">
                 <div class="f">
-                  <label :for="`one-${key}`">{{ oneRunLabel(String(key)) }}</label>
+                  <!-- The space before the unit is in the expression, as on the order's lines (OrderPanel.vue). -->
+                  <label :for="`one-${key}`">{{ oneRunLabel(String(key)) }}<span v-if="oneRunUnit(String(key))" class="u">{{ ` ${oneRunUnit(String(key))}` }}</span></label>
                   <input v-if="typeof value === 'boolean'" :id="`one-${key}`" v-model="oneRunSite[key]" type="checkbox" class="box" @change="settled(String(key)); edited()">
                   <input v-else :id="`one-${key}`" v-model="oneRunSite[key]" inputmode="decimal" @input="settled(String(key)); edited()">
                 </div>
