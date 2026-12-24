@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
-import { exampleOrder, parseGuide } from '@/guide/parse'
+import { exampleOrder, inlineRuns, parseGuide } from '@/guide/parse'
 import { DEFAULT_CHOICES } from '@/lib/order'
 import { session } from '@/lib/session'
 
@@ -39,7 +39,11 @@ function tryIt(block: Extract<GuideBlock, { kind: 'example' }>) {
     <h2 class="text-heading-3">{{ t('guide.title') }}</h2>
     <template v-for="(block, n) in blocks" :key="n">
       <h3 v-if="block.kind === 'heading'" class="mt-2 text-heading-4">{{ block.text }}</h3>
-      <p v-else-if="block.kind === 'paragraph'" class="text-body">{{ block.text }}</p>
+      <p v-else-if="block.kind === 'paragraph'" class="text-body">
+        <template v-for="(run, r) in inlineRuns(block.text)" :key="r">
+          <b v-if="run.style === 'bold'">{{ run.text }}</b><i v-else-if="run.style === 'italic'">{{ run.text }}</i><template v-else>{{ run.text }}</template>
+        </template>
+      </p>
       <div v-else-if="block.kind === 'quick'" class="flex flex-col gap-2 rounded-md border border-border bg-card p-3" data-testid="guide-quick">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-compact">
           <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
