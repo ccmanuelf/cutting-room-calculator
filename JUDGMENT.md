@@ -333,3 +333,16 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     and failed in CI on main's code (`plan-kept.spec.ts`), coming back on the sample's Sweatshirt; its very first run
     also caught a mistake in the test (it pressed Shorter lays, which only Estimate markers shows), fixed and rerun
     before the fix went in. `plan-kept.test.ts` checks the store and the screen opened again. No figure changed.
+  - The separate review's five findings, fixed in one commit. The Undo note is the page's, but its Undo restores the
+    planner, so an Undo pressed after leaving the tab restored nothing: the planner now closes the note it showed,
+    without undoing, when it leaves the page (another screen's note stays). A kept sample came back in the language it
+    was kept in: it now reads the sample's words in the page's language, as Load sample order does. AC34 said a fill wins over the kept order, with no test
+    of it; a unit test now checks it. Save after a tab
+    trip read Save result again and a second press saved a copy: the kept order now carries the saved result and the
+    settings version it was figured on, and comes back Saved only while the order is unedited and the profile's
+    settings version is the same (a change in Settings while away makes a new version, so the answer is no longer the
+    saved one). AC34 named the button "Bring the sample back", the quick answer's; the planner's is Load sample order.
+    A test comment gave a made-up account a pronoun; it now uses the account's name. The new unit tests for the note,
+    the language and the saved state were seen failing on the commit before; the tests that a fill wins over the kept
+    order and that Save works again after an edit or a new settings version guard what already held. No figure
+    changed.

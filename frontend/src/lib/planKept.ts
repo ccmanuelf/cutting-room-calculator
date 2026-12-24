@@ -32,6 +32,8 @@ export interface PlanDraft {
   /** A run saved before Dec 23: the fabric types' clashing changes and the ones that now cover every line. */
   keptFabric: KeptOneRun['conflicts']
   covered: KeptOneRun['covered']
+  /** Saved as it stands: the saved result and the settings version it was figured on; null once edited since. */
+  saved: { id: number, version: number } | null
 }
 
 /** Whose order it is: the same key the quick answer uses for its own. */

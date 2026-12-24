@@ -119,7 +119,7 @@ test('another person signing in does not see the first person\'s unsaved order, 
   await expect(page.getByTestId('start-own')).toBeVisible()
   await ownLine(page)
   await panel(page).getByLabel('Order name').fill('Ana draft')
-  // Kept for Ana while she moves between tabs
+  // Kept for Ana while they move between tabs
   await openTab(page, 'Saved results')
   await openTab(page, 'Plan an order')
   await expect(page.getByTestId('line-1').getByLabel('Item')).toHaveValue('Tote bag')
@@ -132,7 +132,7 @@ test('another person signing in does not see the first person\'s unsaved order, 
   await expect(page.getByTestId('line-1').getByLabel('Item')).not.toHaveValue('Tote bag')
   await expect(panel(page).getByLabel('Order name')).not.toHaveValue('Ana draft')
 
-  // Ana signing back in after her sign-out meets the sample too: the sign-out dropped her unsaved order
+  // Ana signing back in after signing out meets the sample too: the sign-out dropped Ana's unsaved order
   await signOut()
   await signInAs('ana.cutter')
   await openTab(page, 'Plan an order')
