@@ -13,7 +13,8 @@ fabric, and lists no products, styles or fabrics: you type what you are cutting.
 The public demo's address is https://cutting-room-calculator.onrender.com. It opens on a sample order, so you see an
 answer before you type anything; the first open after a quiet spell takes about a minute while the free host wakes up.
 Your runs are not kept for long: each browser sees only its own, cleared when the free host sleeps, restarts or
-redeploys, and settings change for your own run only.
+redeploys, and settings change for your own run only. Two lines at the top of every screen say so: nothing is kept,
+and what you type goes to the demo's server, where other visitors don't see it.
 
 ## What you get
 
@@ -145,7 +146,8 @@ is off unless set:
 
 - `CRC_DEMO=1`: each browser is its own anonymous visitor, a PowerUser with no sign-in, who sees only its own saved
   results and last inputs; sign-in, accounts, the solo/team switch and every shared save (settings, site profiles)
-  answer 403, and a value changes for one run only. Every screen says it is the public demo.
+  answer 403, and a value changes for one run only. Every screen says it is the public demo, and that what you type
+  goes to the demo's server.
 - `CRC_ALLOWED_HOSTS`: the host names the demo answers besides 127.0.0.1, localhost and [::1], comma separated (the
   service's own address, for example `cutting-room-calculator.onrender.com`). It is read only with `CRC_DEMO=1`.
 - `CRC_DB_PATH`: where the store goes, as always (by default `backend/data/`).
@@ -213,7 +215,8 @@ La dirección de la demostración pública es https://cutting-room-calculator.on
 así que ve una respuesta antes de escribir nada; la primera vez que se abre después de un rato sin uso tarda cerca de un
 minuto, mientras el servidor gratuito despierta. Sus cálculos no se guardan por mucho tiempo: cada navegador ve solo los
 suyos, que se borran cuando el servidor gratuito se duerme, se reinicia o se vuelve a desplegar, y la configuración
-cambia solo para su propio cálculo.
+cambia solo para su propio cálculo. Dos líneas arriba de cada pantalla lo dicen: no se guarda nada, y lo que usted
+escribe se envía al servidor de la demostración, donde otros visitantes no lo ven.
 
 ### Qué incluye
 
