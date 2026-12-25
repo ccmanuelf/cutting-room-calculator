@@ -94,12 +94,13 @@ def test_a_saved_run_keeps_its_lines_normalized_and_its_name_cut_to_the_results_
     assert ok(server, "GET", "/api/last-inputs")["lines"] == [WORKED_LINE]
 
 
-def test_the_saved_list_shows_the_newest_fifty(server) -> None:
+def test_the_saved_list_shows_every_run_with_only_its_own_columns(server) -> None:
+    # Without the demo nothing is cut from the list (only the demo lists a visitor's newest 50, test_demo.py).
     pid = profile_id(server)
     ids = [ok(server, "POST", "/api/runs", {"profile_id": pid, "name": f"List {n}", "lines": [WORKED_LINE]},
               status=201)["id"] for n in range(52)]
     listed = ok(server, "GET", "/api/runs")
-    assert len(listed) == 50
+    assert set(ids) <= {r["id"] for r in listed}
     assert [r["id"] for r in listed] == sorted({r["id"] for r in listed}, reverse=True)
     newest = ok(server, "GET", f"/api/runs/{ids[-1]}")
     assert listed[0] == {"id": ids[-1], "name": "List 51", "created_at": newest["created_at"], "created_by": "solo",

@@ -553,14 +553,16 @@ LISTED_RUNS = 50
 
 
 def list_results(db: Session, lang: str = "en", visitor: str | None = None) -> list[dict]:
-    """The newest LISTED_RUNS saved results, with only the columns the list shows: the saved output and inputs stay
-    unread (a run's own route reads them)."""
+    """The saved results, newest first, with only the columns the list shows: the saved output and inputs stay unread
+    (a run's own route reads them). On the public demo, the visitor's newest LISTED_RUNS; local and team list every
+    run, so each one can be opened and run again."""
     query = select(Result.id, Result.name, Result.created_at, Result.created_by, Result.profile_id,
                    Result.output[("order", "quantity")].label("quantity"),
                    Result.output[("order", "pieces_cut")].label("pieces_cut"),
-                   Result.inputs[("choices", "sample")].label("sample")).order_by(Result.id.desc()).limit(LISTED_RUNS)
+                   Result.inputs[("choices", "sample")].label("sample")).order_by(Result.id.desc())
     if visitor:
         query = query.where(Result.id.in_(select(DemoRun.result_id).where(DemoRun.visitor == visitor)))
+        query = query.limit(LISTED_RUNS)
     rows = db.execute(query).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
     # A run of the sample lists its own name in the language, as it opens (words.sample_word, Dec 23 sweep).

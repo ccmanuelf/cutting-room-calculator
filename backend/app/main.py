@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import words
 from .api import build_router
-from .limits import RATE_WINDOW_S, BodyCap, Heavy, RateLimit, client_key, rate_limited, say_json
+from .limits import PREVIEW_RATE_LIMIT, RATE_WINDOW_S, BodyCap, Heavy, RateLimit, client_key, rate_bucket, say_json
 from .store import make_sessionmaker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -71,13 +71,15 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None,
     # answer carries them, a refusal of a host name or a body included.
     app.add_middleware(BodyCap)
     if app.state.demo:
-        app.state.rate = RateLimit()
+        app.state.rate = {"runs": RateLimit(), "preview": RateLimit(limit=PREVIEW_RATE_LIMIT)}
 
         @app.middleware("http")
         async def demo_rate_limit(request: Request, call_next):
-            """Each client calculates, previews, saves and exports at most RATE_LIMIT times a minute (limits.py)."""
+            """Each client calculates, saves and exports at most RATE_LIMIT times a minute, and previews at most
+            PREVIEW_RATE_LIMIT times, on a budget of its own (limits.py)."""
             key = client_key(request.headers, request.client.host if request.client else None)
-            if rate_limited(request.method, request.url.path) and not app.state.rate.allow(key):
+            bucket = rate_bucket(request.method, request.url.path)
+            if bucket and not app.state.rate[bucket].allow(key):
                 lang = words.request_language(request.query_params.get("lang"), request.headers.get("accept-language"))
                 return say_json(lang, 429, "Too many requests from this address; wait a minute and try again",
                                 {"Retry-After": str(int(RATE_WINDOW_S))})

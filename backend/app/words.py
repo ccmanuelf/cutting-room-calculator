@@ -196,7 +196,7 @@ FIXED = {
         "La configuración tiene un solo juego de valores de corte: no hay tipos de tela que cambiar",
     "Loaded from the seed file": "Cargado del archivo inicial",
     "New marker and grouping on an order line are on or off (true or false)":
-        "Trazo nuevo y agrupar, en una línea de la orden, son encendido o apagado (true o false)",
+        "Trazo nuevo y agrupar, en una línea de la orden, se marcan o se desmarcan (true o false)",
     "Too many requests from this address; wait a minute and try again":
         "Demasiadas solicitudes desde esta dirección; espere un minuto y vuelva a intentarlo",
     "The public demo is busy with other runs; try again in a moment":

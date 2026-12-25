@@ -32,8 +32,11 @@ DEMO_LIMITS = Limits(spreads=2_000, search_work=5_000_000, lay_shapes=20_000, or
 DEMO_RUNS_PER_VISITOR = 50
 DEMO_RUNS_TOTAL = 5_000
 
-# Requests that calculate, preview, save or export, per client and minute on the demo.
+# Requests that calculate, save or export, and lists of saved runs, per client and minute on the demo. The live
+# preview, which the page sends a few hundred ms after each pause in typing, has its own budget, so quick editing
+# never uses up the one for saving and exporting.
 RATE_LIMIT = 60
+PREVIEW_RATE_LIMIT = 300
 RATE_WINDOW_S = 60.0
 RATE_KEYS = 10_000
 
@@ -129,10 +132,15 @@ class RateLimit:
             return count + 1 <= self.limit
 
 
-def rate_limited(method: str, path: str) -> bool:
-    """The demo's routes that calculate, preview, save or export, and the saved list."""
-    return (method == "POST" and path in ("/api/preview", "/api/runs")) or (method == "GET" and (
-        path == "/api/runs" or (path.startswith("/api/runs/") and "/export/" in path)))
+def rate_bucket(method: str, path: str) -> str | None:
+    """Which of the demo's budgets a request counts against: "preview" for the live preview, "runs" for the routes
+    that calculate and save, export, or list the saved runs, and None for the rest, which are not limited."""
+    if method == "POST" and path == "/api/preview":
+        return "preview"
+    if (method == "POST" and path == "/api/runs") or (method == "GET" and (
+            path == "/api/runs" or (path.startswith("/api/runs/") and "/export/" in path))):
+        return "runs"
+    return None
 
 
 class Heavy:

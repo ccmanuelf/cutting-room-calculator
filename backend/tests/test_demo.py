@@ -306,12 +306,39 @@ def test_a_client_past_sixty_runs_a_minute_hears_why_in_its_language(demo) -> No
     assert data["detail"] == "Demasiadas solicitudes desde esta dirección; espere un minuto y vuelva a intentarlo"
     assert first.headers.get("retry-after") == "60"
     spoofed = Browser(demo, forwarded_for="203.0.113.1, 198.51.100.7")
-    code, data = spoofed.call("POST", "/api/preview", {"profile_id": 1, "lines": [WORKED_LINE]})
+    code, data = spoofed.call("POST", "/api/runs", {"profile_id": 1, "lines": [WORKED_LINE]})
     assert (code, data["detail"]) == (429, "Too many requests from this address; wait a minute and try again")
     assert spoofed.call("GET", "/api/runs/1/export/csv")[0] == 429
     # Routes that work nothing out stay open, and another client is counted on its own.
     assert first.call("GET", "/api/session")[0] == 200
     assert Browser(demo, forwarded_for="198.51.100.8").call("GET", "/api/runs")[0] == 200
+
+
+def test_the_live_preview_has_its_own_budget_and_save_still_works(demo) -> None:
+    # The page previews a few hundred ms after each pause in typing, so a quick editor sends many: they count on their
+    # own budget (PREVIEW_RATE_LIMIT a minute), and save, run and export keep theirs.
+    browser = Browser(demo, forwarded_for="198.51.100.9")
+    body = {"profile_id": _pid(browser), "lines": [WORKED_LINE]}
+    for n in range(limits.RATE_LIMIT + 1):
+        assert browser.call("POST", "/api/preview", body)[0] == 200, n
+    assert browser.call("POST", "/api/runs", body)[0] == 201
+
+
+def test_a_client_past_its_preview_budget_hears_why(demo) -> None:
+    browser = Browser(demo, forwarded_for="198.51.100.10")
+    body = {"profile_id": _pid(browser), "lines": [WORKED_LINE]}
+    for _ in range(limits.PREVIEW_RATE_LIMIT):
+        assert demo_preview_allowed(browser)
+    code, data = browser.call("POST", "/api/preview", body, language="es")
+    assert code == 429, data
+    assert data["detail"] == "Demasiadas solicitudes desde esta dirección; espere un minuto y vuelva a intentarlo"
+    assert browser.call("GET", "/api/runs")[0] == 200  # the other budget is untouched
+
+
+def demo_preview_allowed(browser: Browser) -> bool:
+    """One preview counted for this client without the work of a run: an order for no site profile is refused (404)
+    after the rate limit has counted it, and 429 once the budget is spent."""
+    return browser.call("POST", "/api/preview", {"profile_id": 0, "lines": []})[0] == 404
 
 
 def test_without_the_demo_nothing_is_rate_limited(server) -> None:
@@ -444,6 +471,22 @@ def test_the_demo_keeps_each_visitors_newest_fifty_runs_and_five_thousand_in_all
         assert sorted(db.scalars(select(DemoRun.result_id)).all()) == newest
         assert db.scalar(select(func.count()).select_from(Result)) == 3
         assert db.get(LastInputs, a.inputs_key) is None and db.get(LastInputs, b.inputs_key) is not None
+
+
+def test_without_the_demo_the_saved_list_shows_every_run(site: Path) -> None:
+    # Only the demo lists its visitor's newest LISTED_RUNS; a local or team user sees every run they saved (and can run
+    # any of them again).
+    factory = make_sessionmaker(site.parent / "list-all.sqlite")
+    with factory() as db:
+        pid = db.scalars(select(Profile.id).where(Profile.name == "Site A")).one()
+        solo = Who("solo", "Admin", "solo")
+        ids = [service.run_plan(db, solo, {"profile_id": pid, "lines": [WORKED_LINE]}).id
+               for _ in range(service.LISTED_RUNS + 2)]
+        assert [r["id"] for r in service.list_results(db)] == ids[::-1]
+        visitor = "c" * 32
+        db.add_all(DemoRun(result_id=i, visitor=visitor) for i in ids)
+        db.commit()
+        assert [r["id"] for r in service.list_results(db, visitor=visitor)] == ids[:1:-1]
 
 
 def test_without_the_demo_every_run_is_kept(site: Path) -> None:
