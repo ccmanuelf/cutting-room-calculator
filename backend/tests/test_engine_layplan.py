@@ -21,14 +21,14 @@ def line(item, qty, ypp, color="Black", fabric="Body", **extra):
             "perimeter_in": 40} | extra
 
 
-def run(lines, choices=EXACT, table=12.0, max_plies=None, end_in=None, **site):
+def run(lines, choices=EXACT, table=12.0, max_plies=None, end_in=None, search=True, **site):
     s, fabrics = site_and_fabrics(table_length_yd=table, **site)
     for f in fabrics.values():
         if max_plies is not None:
             f["max_plies"] = max_plies
         if end_in is not None:
             f["end_allowance_in"] = end_in
-    return calculate(s, fabrics, lines, choices)
+    return calculate(s, fabrics, lines, choices, search=search)
 
 
 def test_100_pieces_at_two_per_marker_cut_exactly_100():
@@ -103,12 +103,13 @@ def test_sizes_of_one_style_still_share_a_spread_with_styles_kept_together():
 
 
 def test_the_preferred_ply_floor_lifts_low_spreads_to_16_plies_when_the_group_can():
-    # A made-up three-size group: without the floor, shortest lays ends with a 13-ply spread; with the default floor
-    # of 16 (a preference, Dec 19) every spread reaches 16 plies, with the same number of spreads and pieces.
+    # A made-up three-size group: without the floor, the quick plan's shortest lays end with a 13-ply spread; with
+    # the default floor of 16 (a preference, Dec 19) every spread reaches 16 plies, with the same number of spreads and
+    # pieces. (The ply-height search plans this group in 2 spreads of 21 and 16 plies either way, AC37.)
     sizes = [line("P", 111, 0.3, size="S"), line("P", 16, 0.3, size="M"), line("P", 101, 0.6, size="L")]
     choices = EXACT | {"optimize": "shortest_lay"}
-    floor = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0)
-    free = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0, ply_floor=0)
+    floor = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0, search=False)
+    free = run(sizes, choices=choices, table=12.0, max_plies=32, end_in=0, search=False, ply_floor=0)
     assert min(s["plies"] for s in free["spreads"]) < 16
     assert min(s["plies"] for s in floor["spreads"]) >= 16
     assert floor["counts"]["spreads"] == free["counts"]["spreads"]

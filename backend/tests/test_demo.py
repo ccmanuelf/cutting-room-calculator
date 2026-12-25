@@ -386,7 +386,9 @@ def test_the_demo_refuses_an_order_past_its_plan_limits_and_the_app_plans_it(dem
     assert code == 422, data
     assert data["detail"] == ("Body · Black: the lay plan search is larger than the public demo allows; split the "
                               "order, or run the calculator on your own computer")
-    assert "work limit" not in str(ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server))))
+    # The quick plan is enough here: the app's own search of this group would run to its 30 s cap (AC37).
+    app_answer = ok(server, "POST", "/api/preview?plan=quick", dict(body, profile_id=profile_id(server)))
+    assert "work limit" not in str(app_answer)
     # Pieces short enough to give more lay shapes than the demo searches, on one line or in the whole order.
     short = dict(lines[0], quantity=99_000, yd_per_piece=0.01)
     code, data = browser.call("POST", "/api/preview", {"profile_id": _pid(browser), "lines": [short]}, language="es")

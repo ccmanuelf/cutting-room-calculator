@@ -7,10 +7,11 @@ display only. Rates and cost are computed here and removed later for roles that 
 from __future__ import annotations
 
 import math
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from .joint import joint_search, lower_bound_spreads, rank_of
+from .joint import TIME_CAP_S, joint_search, lower_bound_spreads, rank_of
 from .layplan import PlanError, Segment, Spread, mixed_marker_spreads, plan_estimate_group
 from .rounding import places, plain
 from .settings import legal_hours_per_week
@@ -199,12 +200,15 @@ def _fabric_value(fabric: dict, site: dict, key: str, site_key: str):
 
 
 def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], choices: dict,
-                  limits: Limits = Limits(), search: bool = True, report: dict | None = None):
+                  limits: Limits = Limits(), search: bool = True, report: dict | None = None,
+                  should_stop=None):
     """All spreads for the order, plus warnings and errors by row.
 
     With `search` on (and not on the public demo, the owner's pick of Dec 25), each estimate group's quick plan is then
     handed to the joint ply-height search (joint.py), whose plan replaces it only when it ranks better. `report`, when
-    given, gets what the search did: see `plan_search` in calculate's result."""
+    given, gets what the search did: see `plan_search` in calculate's result. The order's groups share one time cap,
+    the owner's 30 s (Dec 19); `should_stop` says a newer edit replaced this search (the live answer only)."""
+    deadline = time.monotonic() + TIME_CAP_S
     groups: OrderedDict[tuple[str, str], list[int]] = OrderedDict()
     for i, line in enumerate(lines):
         groups.setdefault((line["fabric_type"], line["color"]), []).append(i)
@@ -311,15 +315,20 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             if report is not None and searchable:
                 report["can_improve"] = True
             if search and searchable and not limits.demo:
-                found = joint_search(lines, rows, table, e_yd, p_max, allow_over, tolerance_for(rows), floor,
-                                     keep_styles, packed)
-                better = found is not None and rank_of(found.packed, found.over, floor) < quick_rank
+                try:
+                    found = joint_search(lines, rows, table, e_yd, p_max, allow_over, tolerance_for(rows), floor,
+                                         keep_styles, packed, optimize, deadline, should_stop)
+                except Exception:  # the quick plan stands whatever the search met (review, Dec 25)
+                    found = None
+                    warnings.append(f"{group}: the ply-height search could not finish, so the quick plan stands")
+                better = (found is not None and found.packed is not None
+                          and rank_of(found.packed, found.over, floor) < quick_rank)
                 if report is not None:
                     report["groups"].append({"group": group, "quick_spreads": len(packed),
                                              "spreads": len(found.packed) if better else len(packed),
                                              "quick_over": int(over), "over": found.over if better else int(over),
                                              "improved": better, "stopped": bool(found and found.stopped)})
-                if found is not None and found.stopped:
+                if found is not None and found.stopped == "time":
                     warnings.append(f"{group}: the ply-height search stopped at its time limit, so the plan may not use "
                                     "the fewest spreads")
                 if better:
@@ -407,13 +416,14 @@ def planning_horizon(choices: dict) -> int:
 
 
 def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], choices: dict,
-              limits: Limits = Limits(), search: bool = True) -> dict:
-    """`search` off gives the quick plan only (the page's first answer while the joint search runs)."""
+              limits: Limits = Limits(), search: bool = True, should_stop=None) -> dict:
+    """`search` off gives the quick plan only (the page's first answer while the joint search runs); `should_stop`
+    stops a search a newer edit replaced."""
     lines = normalize_lines(raw_lines, fabric_types)
     horizon = planning_horizon(choices)
     ticketing = choices.get("ticketing", "stack")
     report = {"can_improve": False, "groups": []}
-    spreads, warnings = build_spreads(lines, site, fabric_types, choices, limits, search, report)
+    spreads, warnings = build_spreads(lines, site, fabric_types, choices, limits, search, report, should_stop)
     if limits.demo:
         state = "demo"
     else:

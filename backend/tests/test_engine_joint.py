@@ -170,6 +170,8 @@ def test_the_live_answer_gives_the_quick_plan_first_and_the_searched_plan_after(
     quick = ok(server, "POST", "/api/preview?plan=quick", body)
     full = ok(server, "POST", "/api/preview", body)
     assert (quick["output"]["counts"]["spreads"], full["output"]["counts"]["spreads"]) == (2, 1)
+    assert sorted((sp["plies"], [(i["size"], i["pieces_per_ply"]) for i in sp["items"]])
+                  for sp in quick["output"]["spreads"]) == [(25, [("S", 4)]), (30, [("M", 8)])]
     assert quick["output"]["plan_search"] == {"state": "quick", "can_improve": True, "groups": []}
     assert full["output"]["plan_search"]["state"] == "done"
     assert full["output"]["plan_search"]["groups"][0]["improved"] is True
@@ -177,3 +179,123 @@ def test_the_live_answer_gives_the_quick_plan_first_and_the_searched_plan_after(
     assert saved["output"]["spreads"] == full["output"]["spreads"]  # a saved run is always the searched plan
     code, _, data = call(server, "POST", "/api/preview?plan=slow", body)
     assert (code, data["detail"]) == (422, "plan is quick or full")
+
+
+def _shape(result):
+    """Spreads, the lowest ply height, and marker yards in all: the keys the run's tie-break reads."""
+    spreads = result["spreads"]
+    return len(spreads), min(s["plies"] for s in spreads), sum(s["marker_length_yd"] for s in spreads)
+
+
+@pytest.mark.parametrize(("seed", "choices"), [(10, OVER | MIX), (13, EXACT | MIX)], ids=["over", "exact"])
+def test_the_search_follows_the_runs_own_tie_break(seed, choices):
+    # Same spreads both ways; "fewest_spreads" leans to taller spreads, "shortest_lay" to fewer marker yards.
+    lines = made_up(seed)
+    tall = run(lines, choices=choices, end_in=1, max_plies=25)
+    short = run(lines, choices=choices | {"optimize": "shortest_lay"}, end_in=1, max_plies=25)
+    assert tall["plan_search"]["groups"][0]["improved"] and short["plan_search"]["groups"][0]["improved"]
+    (n_tall, low_tall, yd_tall), (n_short, low_short, yd_short) = _shape(tall), _shape(short)
+    assert n_tall == n_short
+    assert low_tall >= low_short and yd_short <= yd_tall
+    assert (low_tall, yd_short) != (low_short, yd_tall)
+
+
+def test_a_search_cut_short_by_the_time_cap_keeps_the_quick_plan_and_says_so(monkeypatch):
+    import app.engine.calc as calc
+    from app.words import say
+    monkeypatch.setattr(calc, "TIME_CAP_S", 0.0)
+    quick = sweatshirt(OVER, search=False)
+    result = sweatshirt(OVER)
+    assert result["spreads"] == quick["spreads"]
+    assert result["plan_search"]["groups"] == [
+        {"group": "Body · Black", "quick_spreads": 3, "spreads": 3, "quick_over": 15, "over": 15, "improved": False,
+         "stopped": True}]
+    note = "Body · Black: the ply-height search stopped at its time limit, so the plan may not use the fewest spreads"
+    assert note in result["warnings"]
+    assert say(note, "es") == ("Body · Black: la búsqueda de alturas de capas llegó a su límite de tiempo, así que el "
+                               "plan puede no usar los menos tendidos")
+
+
+def test_a_search_a_newer_edit_replaced_stops_with_the_quick_plan_and_no_note():
+    s, fabrics = site_and_fabrics(table_length_yd=20 * METER)
+    for f in fabrics.values():
+        f["max_plies"], f["end_allowance_in"] = 40, 0
+    lines = [line("Sweatshirt", qty, METER, size=size) for size, qty in SWEATSHIRT]
+    result = calculate(s, fabrics, lines, OVER, should_stop=lambda: True)
+    assert result["spreads"] == sweatshirt(OVER, search=False)["spreads"]
+    assert result["plan_search"]["groups"][0]["stopped"] is True
+    assert not [w for w in result["warnings"] if "ply-height search" in w]
+
+
+def test_a_search_that_breaks_leaves_the_quick_plan_with_a_note(monkeypatch):
+    import app.engine.calc as calc
+    from app.words import say
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("solver missing")
+
+    monkeypatch.setattr(calc, "joint_search", broken)
+    result = sweatshirt(OVER)
+    assert result["spreads"] == sweatshirt(OVER, search=False)["spreads"]
+    note = "Body · Black: the ply-height search could not finish, so the quick plan stands"
+    assert note in result["warnings"]
+    assert say(note, "es") == ("Body · Black: la búsqueda de alturas de capas no pudo terminar, así que se queda el "
+                               "plan rápido")
+
+
+def test_the_groups_of_one_order_share_one_time_cap(monkeypatch):
+    import app.engine.calc as calc
+    monkeypatch.setattr(calc, "TIME_CAP_S", 2.0)
+    lines = [x | {"color": color} for color in ("Black", "Navy", "Gray") for x in made_up(9)]
+    start = time.monotonic()
+    run(lines, choices=OVER | MIX, end_in=1, max_plies=25, search=False)
+    quick_s = time.monotonic() - start
+    start = time.monotonic()
+    result = run(lines, choices=OVER | MIX, end_in=1, max_plies=25)
+    took = time.monotonic() - start
+    # The quick plans, one 2 s cap, and one solve's last step; a cap per group would take 6 s or more here.
+    assert took < quick_s + 2.0 + 2.0, took
+    assert any(g["stopped"] for g in result["plan_search"]["groups"])
+
+
+def test_styles_kept_together_can_still_improve_and_mixing_them_saves_more():
+    # Shirts at 0.75 yd and pants at 1.0 yd, 25 plies at most: kept together, the search keeps 3 spreads but ranks
+    # better; mixed, it cuts the order in 2.
+    lines = [line("Shirt", q, 0.75, size=f"S{k}") for k, q in enumerate((170, 70, 70))] + \
+            [line("Pant", 30, 1.0, size=f"P{k}") for k in range(2)]
+    kept = run(lines, choices=EXACT, end_in=1, max_plies=25)
+    mixed = run(lines, choices=EXACT | MIX, end_in=1, max_plies=25)
+    group = kept["plan_search"]["groups"][0]
+    assert (group["quick_spreads"], group["spreads"], group["improved"]) == (3, 3, True)
+    for s in kept["spreads"]:
+        assert len({i["item"] for i in s["items"]}) == 1
+    assert mixed["counts"]["spreads"] == 2
+
+
+def test_the_guides_example_on_the_public_demo_keeps_its_two_spreads():
+    s, fabrics = site_and_fabrics()  # the shipped settings, as the guide's example uses them
+    demo = calculate(s, fabrics, TWO_SIZES, EXACT, Limits(demo=True))
+    assert demo["counts"]["spreads"] == 2
+    assert demo["plan_search"] == {"state": "demo", "can_improve": True, "groups": []}
+
+
+def test_a_newer_live_answer_stops_the_older_ones_search(server):
+    # Two live answers from one page: the second one's arrival stops the first one's search, which keeps its quick plan.
+    import threading
+
+    from .http_client import ok, profile_id
+    slow = {"profile_id": profile_id(server), "lines": [x | {"perimeter_in": 40} for x in made_up(9)],
+            "choices": OVER | MIX}
+    answers = {}
+
+    def first():
+        answers["first"] = ok(server, "POST", "/api/preview?live=page-1", slow)
+
+    worker = threading.Thread(target=first)
+    worker.start()
+    time.sleep(1.0)
+    ok(server, "POST", "/api/preview?plan=quick&live=page-1", {"profile_id": profile_id(server), "lines": TWO_SIZES})
+    worker.join(60)
+    groups = answers["first"]["output"]["plan_search"]["groups"]
+    assert groups and all(g["stopped"] and not g["improved"] for g in groups)
+    assert not [w for w in answers["first"]["output"]["warnings"] if "ply-height search" in w]

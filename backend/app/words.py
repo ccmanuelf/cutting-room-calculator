@@ -276,6 +276,8 @@ PATTERNS = [(re.compile(p), es) for p, es in [
      r"may not use the fewest spreads; splitting the order can help$",
      "{g}: la búsqueda del plan de tendido llegó a su límite de trabajo en este grupo grande, así que el plan corta "
      "la orden pero puede no usar los menos tendidos; dividir la orden puede ayudar"),
+    (r"^(?P<g>.+): the ply-height search could not finish, so the quick plan stands$",
+     "{g}: la búsqueda de alturas de capas no pudo terminar, así que se queda el plan rápido"),
     (r"^(?P<g>.+): the ply-height search stopped at its time limit, so the plan may not use the fewest spreads$",
      "{g}: la búsqueda de alturas de capas llegó a su límite de tiempo, así que el plan puede no usar los menos "
      "tendidos"),
@@ -387,6 +389,8 @@ NOTE_TEXT = {
                      "order but may not use the fewest spreads; splitting the order can help",
                      "{group}: la búsqueda del plan de tendido llegó a su límite de trabajo en este grupo grande, así "
                      "que el plan corta la orden pero puede no usar los menos tendidos; dividir la orden puede ayudar"),
+    "joint_failed": ("{group}: the ply-height search could not finish, so the quick plan stands",
+                     "{group}: la búsqueda de alturas de capas no pudo terminar, así que se queda el plan rápido"),
     "joint_time": ("{group}: the ply-height search stopped at its time limit, so the plan may not use the fewest "
                    "spreads",
                    "{group}: la búsqueda de alturas de capas llegó a su límite de tiempo, así que el plan puede no usar "
@@ -439,6 +443,7 @@ _NOTE_PATTERNS = [(re.compile(p), code) for p, code in [
      r"may not use the fewest spreads; splitting the order can help$", "search_limit"),
     (r"^(?P<group>.+): the ply-height search stopped at its time limit, so the plan may not use the fewest spreads$",
      "joint_time"),
+    (r"^(?P<group>.+): the ply-height search could not finish, so the quick plan stands$", "joint_failed"),
     (rf"^Hours per week \((?P<hours>{_N})\) is above the legal maximum for (?P<year>\d+) \((?P<legal>{_N})\)$",
      "week_above_legal"),
     (rf"^Row (?P<row>\d+): no exact plan fits; (?P<n>{_N}) pieces over$", "over"),

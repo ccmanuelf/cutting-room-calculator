@@ -217,6 +217,6 @@ owner's settled list, updated Dec 19, 2026.
     the only cap, the preferred lowest ply height a preference; keep a style family together a preference, on by
     default; up to 30 s, the quick plan shown at once and replaced when the search is done. Its plan replaces the
     quick plan only when it has fewer spreads, fewer pieces over or fewer spreads under the floor, in that order, so
-    no figure moves otherwise. It runs HiGHS (MIT licence) on the machine, bounded by a node count, so the same order
-    gives the same plan every time. The public demo shows the quick plan only, with a line that the search runs on
-    your own computer (the owner, Dec 25: "Quick plan on demo").
+    no figure moves otherwise. It runs HiGHS (MIT licence) on the machine, bounded by node counts, so on the same machine
+    the same order gives the same plan whenever it finishes inside the order's one 30 s cap. The public demo shows the quick plan only, with a line that the search can give a
+    better plan on your own computer (the owner, Dec 25: "Quick plan on demo").

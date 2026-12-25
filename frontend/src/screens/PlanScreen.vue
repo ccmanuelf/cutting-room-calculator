@@ -30,6 +30,7 @@ import { shippedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { keptOneRun } from '@/lib/oneRunKept'
 import { convertLengths, convertOneRun, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
+import { createLive } from '@/lib/liveAnswer'
 import { searchNote, wantsSearch } from '@/lib/planSearch'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
@@ -322,7 +323,26 @@ function body(only: Line[]): RunBody {
 
 // ------------------------------------------------------------------ the live answer
 let timer: ReturnType<typeof setTimeout> | undefined
-let asked = 0
+// The open page's own name, so the server stops a search an edit on this page has replaced (api.preview).
+const liveId = Math.random().toString(36).slice(2, 12)
+const searchFailed = ref(false)
+const live = createLive<Result>({
+  show: (answer) => {
+    view.value = answer
+    problem.value = ''
+    searchFailed.value = false
+  },
+  fail: (message) => {
+    view.value = null
+    problem.value = message
+  },
+  searching: (on) => {
+    searching.value = on
+  },
+  searchFailed: () => {
+    searchFailed.value = true
+  },
+})
 // A saved result stays saved while only the language or the units change; any change to what is planned starts a
 // new, unsaved answer, and Save works again. A units switch rewrites the lengths in the fields (the watch on units,
 // above), which is not a change to what is planned (the separate review of pull request 20, Dec 24).
@@ -336,9 +356,9 @@ watch([lines, mode, choices, oneRunSite, keptFabric, profileId, product, descrip
 }, { deep: true })
 watch([lines, mode, choices, oneRunSite, keptFabric, locale, units, profileId, product, description], () => {
   clearTimeout(timer)
+  live.edit()
+  searchFailed.value = false
   if (!canRun.value || !profileId.value || !counted.value.length) {
-    asked++
-    searching.value = false
     view.value = null
     problem.value = ''
     return
@@ -357,36 +377,18 @@ const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
 // The quick plan shows at once; when an estimate group could still do better, the page asks again for the joint
 // ply-height search and shows its plan in place of the quick one (owner's decision, Dec 19: up to 30 s, quick first).
 async function refresh() {
-  const mine = ++asked
-  searching.value = false
-  try {
-    const sent = body(counted.value)
-    const answer = await api.preview(sent, locale.value as Lang, apiUnits(), 'quick')
-    if (mine !== asked)
-      return
-    view.value = answer
-    problem.value = ''
-    if (!wantsSearch(answer.output.plan_search))
-      return
-    searching.value = true
-    const searched = await api.preview(sent, locale.value as Lang, apiUnits())
-    if (mine !== asked)
-      return
-    view.value = searched
-  }
-  catch (error) {
-    if (mine !== asked)
-      return
-    view.value = null
-    problem.value = error instanceof Error ? error.message : String(error)
-  }
-  finally {
-    if (mine === asked)
-      searching.value = false
-  }
+  const sent = body(counted.value)
+  const lang = locale.value as Lang
+  await live.run(
+    () => api.preview(sent, lang, apiUnits(), 'quick', liveId),
+    () => api.preview(sent, lang, apiUnits(), 'full', liveId),
+    answer => wantsSearch(answer.output.plan_search),
+  )
 }
 const searchLine = computed(() => {
-  const note = view.value && !partialLines.value.length ? searchNote(view.value.output.plan_search, searching.value) : null
+  const note = view.value && !partialLines.value.length
+    ? searchNote(view.value.output.plan_search, searching.value, searchFailed.value)
+    : null
   if (!note)
     return ''
   return note.key === 'cut.search.fewer' ? t(note.key, { n: note.n }, note.n) : t(note.key)
@@ -398,8 +400,7 @@ async function save() {
   saving.value = true
   try {
     const result = await api.run(body(counted.value), locale.value as Lang, apiUnits())
-    asked++
-    searching.value = false
+    live.edit()
     view.value = result
     savedId.value = result.id
     savedVersion.value = result.settings_version

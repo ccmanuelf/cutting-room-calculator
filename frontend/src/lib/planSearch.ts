@@ -25,14 +25,21 @@ export function wantsSearch(search: PlanSearch | undefined): boolean {
 
 export type SearchNote =
   | { key: 'cut.search.running' }
+  | { key: 'cut.search.failed' }
   | { key: 'cut.search.fewer', n: number }
+  | { key: 'cut.search.better' }
   | { key: 'cut.search.demo' }
   | null
 
-/** The one line the answer shows about the search, or none. A saved run from before the search carries none. */
-export function searchNote(search: PlanSearch | undefined, running: boolean): SearchNote {
+/**
+ * The one line the answer shows about the search, or none. A saved run from before the search carries none. `failed`:
+ * the search failed after the quick plan was shown, which stands.
+ */
+export function searchNote(search: PlanSearch | undefined, running: boolean, failed = false): SearchNote {
   if (running)
     return { key: 'cut.search.running' }
+  if (failed)
+    return { key: 'cut.search.failed' }
   if (!search)
     return null
   if (search.state === 'demo')
@@ -40,5 +47,8 @@ export function searchNote(search: PlanSearch | undefined, running: boolean): Se
   if (search.state !== 'done')
     return null
   const fewer = search.groups.reduce((n, g) => n + (g.improved ? g.quick_spreads - g.spreads : 0), 0)
-  return fewer > 0 ? { key: 'cut.search.fewer', n: fewer } : null
+  if (fewer > 0)
+    return { key: 'cut.search.fewer', n: fewer }
+  // Fewer pieces over, or fewer spreads under the preferred lowest ply height, with as many spreads.
+  return search.groups.some(g => g.improved) ? { key: 'cut.search.better' } : null
 }

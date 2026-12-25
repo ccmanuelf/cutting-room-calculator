@@ -4,34 +4,39 @@ The quick plan (layplan.plan_estimate_group) plans each line on its own and then
 a spread. This search looks at the whole group at once. For every ply height it decides how many spreads are laid at
 that height and how many pieces of each line those spreads carry, so lines whose quantities never land on the same ply
 count can still share a marker. That choice is a small integer program solved by HiGHS (MIT licence, runs on this
-machine); the pieces are then packed into the spreads, longest first.
+machine); the pieces are then packed into the spreads.
 
 The quick plan is its starting point and its fallback: the program starts from the quick plan with the quick plan's
 spread count as its ceiling, and its plan replaces the quick plan only when it ranks better on the group's first three
 keys (fewer spreads, then fewer pieces over, then fewer spreads under the preferred ply floor). Otherwise the quick
-plan stands, so no figure moves unless the ply heights do (owner's decisions, Dec 19, 2026).
+plan stands, so no figure moves unless the ply heights do (owner's decisions, Dec 19, 2026). Among plans those keys
+cannot tell apart, it follows the run's own tie-break, as the quick plan does: more plies per spread (the highest
+lowest ply height, then the fewest marker yards) or shorter lays (the reverse order); then the spreads at one height
+are packed so that their longest lay is as short as the search finds.
 
 The program counts a height's spreads by their yards. When the pieces it gives one height do not pack into the spreads
 it counted, the program runs again with one longest piece to spare in each spread at that height, which first-fit
 packing always meets (a new spread opens only when every open one has less room than the piece in hand).
 
-The search is single-threaded with a fixed seed and stops at a node count, not at the clock, so the same order gives
-the same plan on any run; a time cap only guards a very slow machine, and the result then says it stopped.
+The search is single-threaded with a fixed seed and stops at node counts, not at the clock, so on one machine the same
+order gives the same plan whenever it finishes inside the order's time cap; when the cap cuts it short the result says
+so, and a search a newer edit has replaced stops at once.
 """
 
 from __future__ import annotations
 
 import math
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .layplan import EPS, Segment
 
-# Branch-and-bound nodes for each stage of the program (fewest spreads, fewest pieces over, fewest spreads under the
-# floor, least fabric); deterministic.
-NODE_LIMITS = (1000, 1000, 300, 100)
-NODE_LIMIT = NODE_LIMITS[0]
-TIME_CAP_S = 30.0  # the owner's longest wait for the search (Dec 19); only a slow machine reaches it
+# Branch-and-bound nodes for each stage of the program: fewest spreads, fewest pieces over, fewest spreads under the
+# floor, then the run's two tie-break keys; deterministic.
+NODE_LIMITS = (1000, 1000, 300, 300, 100)
+PACK_NODES = 300  # for the exact packing of one height's spreads
+TIME_CAP_S = 30.0  # the owner's longest wait for the search (Dec 19), for a whole order
 REPACK_ROUNDS = 3
 
 Packed = list[tuple[int, list[Segment]]]
@@ -39,9 +44,9 @@ Packed = list[tuple[int, list[Segment]]]
 
 @dataclass
 class JointResult:
-    packed: Packed  # spreads as (plies, segments), as the quick plan gives them
+    packed: Packed | None  # spreads as (plies, segments), as the quick plan gives them; None when no plan was found
     over: int
-    stopped: str | None  # None, or "time" when the time cap cut the search short
+    stopped: str | None  # None; "time" when the order's time cap cut the search short; "superseded" by a newer edit
 
 
 def rank_of(packed: Packed, over: float, floor: int) -> tuple[int, int, int]:
@@ -61,7 +66,20 @@ def lower_bound_spreads(lines: list[dict], indexes: list[int], capacity: float, 
     return max(1, math.ceil(need / (capacity * p_max) - EPS))
 
 
-def _new(highspy, nodes: int, time_left: float):
+class _Stop(Exception):
+    """The search was cut short: by the order's time cap, or because a newer edit replaced this search."""
+
+    def __init__(self, why: str):
+        super().__init__(why)
+        self.why = why
+
+
+def _new(highspy, nodes: int, deadline: float, should_stop: Callable[[], bool] | None):
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise _Stop("time")
+    if should_stop is not None and should_stop():
+        raise _Stop("superseded")
     h = highspy.Highs()
     h.setOptionValue("output_flag", False)
     h.setOptionValue("threads", 1)
@@ -69,8 +87,19 @@ def _new(highspy, nodes: int, time_left: float):
     h.setOptionValue("mip_rel_gap", 0.0)
     h.setOptionValue("mip_abs_gap", 1e-6)
     h.setOptionValue("mip_max_nodes", int(nodes))
-    h.setOptionValue("time_limit", max(0.01, float(time_left)))
+    h.setOptionValue("time_limit", float(left))
+    if should_stop is not None:
+        def interrupt(event) -> None:
+            if should_stop():
+                event.interrupt()
+        h.cbMipInterrupt += interrupt
     return h
+
+
+def _check(h, highspy, should_stop) -> None:
+    status = h.getModelStatus()
+    if status == highspy.HighsModelStatus.kInterrupt or (should_stop is not None and should_stop()):
+        raise _Stop("superseded")
 
 
 def _first_fit(counts: dict[int, int], y: dict[int, float], bins: int, capacity: float) -> list[dict[int, int]] | None:
@@ -90,18 +119,32 @@ def _first_fit(counts: dict[int, int], y: dict[int, float], bins: int, capacity:
     return [held for held, _ in out]
 
 
-def _pack_exact(counts: dict[int, int], y: dict[int, float], bins: int, capacity: float, highspy,
-                time_left: float) -> list[dict[int, int]] | None:
-    """The same packing as a tiny program, for when first fit misses one that exists."""
-    h = _new(highspy, NODE_LIMIT, time_left)
+def _pack_exact(counts: dict[int, int], y: dict[int, float], bins: int, capacity: float, highspy, deadline: float,
+                should_stop, start: list[dict[int, int]] | None) -> list[dict[int, int]] | None:
+    """The pieces of one height into `bins` spreads with the longest lay as short as the search finds, starting from
+    first fit's packing when it has one."""
+    h = _new(highspy, PACK_NODES, deadline, should_stop)
     a = {(b, i): h.addIntegral(lb=0, ub=counts[i]) for b in range(bins) for i in counts}
+    longest = h.addVariable(lb=0, ub=capacity)
     for i in counts:
         h.addConstr(sum(a[b, i] for b in range(bins)) == counts[i])
     for b in range(bins):
-        h.addConstr(sum(y[i] * a[b, i] for i in counts) <= capacity + EPS)
-    h.run()
+        h.addConstr(sum(y[i] * a[b, i] for i in counts) - longest <= 0)
+    h.addConstr(longest <= capacity + EPS)
+    if start is not None:
+        col = [0.0] * h.getNumCol()
+        for b, held in enumerate(start):
+            for i, n in held.items():
+                col[a[b, i].index] = n
+        col[longest.index] = max(sum(y[i] * n for i, n in held.items()) for held in start)
+        sol = highspy.HighsSolution()
+        sol.col_value = col
+        sol.value_valid = True
+        h.setSolution(sol)
+    h.minimize(longest)
+    _check(h, highspy, should_stop)
     if h.getInfo().primal_solution_status != 2:
-        return None
+        return start
     col = h.getSolution().col_value
     out = [{i: _whole(col[a[b, i].index]) for i in counts if _whole(col[a[b, i].index]) > 0} for b in range(bins)]
     return [held for held in out if held]
@@ -118,47 +161,54 @@ def joint_search(
     floor: int,
     keep_styles: bool,
     quick: Packed,
-    node_limits: tuple[int, int, int, int] = NODE_LIMITS,
-    time_cap_s: float = TIME_CAP_S,
-) -> JointResult | None:
-    """The best plan the search finds with at most the quick plan's spreads, or None when it finds none to pack.
+    optimize: str = "fewest_spreads",
+    deadline: float | None = None,
+    should_stop: Callable[[], bool] | None = None,
+    node_limits: tuple[int, ...] = NODE_LIMITS,
+) -> JointResult:
+    """The best plan the search finds with at most the quick plan's spreads (`packed` None when it finds none).
 
-    Ranked as the quick plan is: fewest spreads, then fewest pieces over, then fewest spreads under the floor, and then
-    the least fabric (the tie-break among plans the first three keys cannot tell apart)."""
+    `deadline` is the order's (time.monotonic()), shared by all its groups; `should_stop` says a newer edit replaced
+    this search."""
     import highspy  # imported here, so the rest of the engine loads without it
 
-    deadline = time.monotonic() + time_cap_s
+    deadline = time.monotonic() + TIME_CAP_S if deadline is None else deadline
     capacity = table_yd - end_allowance_yd
     family = {i: (lines[i]["item"] if keep_styles else "") for i in indexes}
     y = {i: float(lines[i]["yd_per_piece"]) for i in indexes}
     spare: set[tuple[int, str]] = set()
-    for _ in range(REPACK_ROUNDS):
-        found = _solve(lines, indexes, capacity, end_allowance_yd, p_max, allow_over, tolerance_pieces, floor, family,
-                       quick, node_limits, deadline, spare, highspy)
-        if found is None:
-            return None
-        plan, stopped = found
-        packed: Packed = []
-        missed = []
-        for (p, f), (n, counts) in sorted(plan.items(), key=lambda kv: (-kv[0][0], kv[0][1])):
-            bins = _first_fit(counts, y, n, capacity) or _pack_exact(counts, y, n, capacity, highspy,
-                                                                     deadline - time.monotonic())
-            if bins is None:
-                missed.append((p, f))
-                continue
-            packed.extend((p, [Segment(i, b, b * y[i]) for i, b in sorted(held.items())]) for held in bins)
-        if not missed:
-            over = sum(p * s.pieces_per_ply for p, segs in packed for s in segs) - sum(
-                int(lines[i]["quantity"]) for i in indexes)
-            return JointResult(packed, over, stopped)
-        spare.update(missed)
-    return None
+    try:
+        for _ in range(REPACK_ROUNDS):
+            found = _solve(lines, indexes, capacity, end_allowance_yd, p_max, allow_over, tolerance_pieces, floor,
+                           family, quick, optimize, node_limits, deadline, should_stop, spare, highspy)
+            if found is None:
+                return JointResult(None, 0, None)
+            plan, stopped = found
+            packed: Packed = []
+            missed = []
+            for (p, f), (n, counts) in sorted(plan.items(), key=lambda kv: (-kv[0][0], kv[0][1])):
+                bins = _first_fit(counts, y, n, capacity)
+                if n > 1 or bins is None:
+                    bins = _pack_exact(counts, y, n, capacity, highspy, deadline, should_stop, bins)
+                if bins is None:
+                    missed.append((p, f))
+                    continue
+                packed.extend((p, [Segment(i, b, b * y[i]) for i, b in sorted(held.items())]) for held in bins)
+            if not missed:
+                over = sum(p * s.pieces_per_ply for p, segs in packed for s in segs) - sum(
+                    int(lines[i]["quantity"]) for i in indexes)
+                return JointResult(packed, over, stopped)
+            spare.update(missed)
+    except _Stop as stop:
+        return JointResult(None, 0, stop.why)
+    return JointResult(None, 0, None)
 
 
-def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces, floor, family, quick, node_limits,
-           deadline, spare, highspy):
+def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces, floor, family, quick, optimize,
+           node_limits, deadline, should_stop, spare, highspy):
     """The program: spreads per height and family, and pieces per height and line. Returns ({(height, family):
-    (spreads, {line: pieces per ply in all those spreads})}, why it stopped early), or None."""
+    (spreads, {line: pieces per ply in all those spreads})}, "time" when the cap cut a stage short, else None), or
+    None when no plan fits; raises _Stop when there is no time left or a newer edit replaced the search."""
     tol = math.floor(tolerance_pieces + EPS) if allow_over else 0
     q = {i: int(lines[i]["quantity"]) for i in indexes}
     y = {i: float(lines[i]["yd_per_piece"]) for i in indexes}
@@ -167,16 +217,19 @@ def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces
     ceiling = len(quick)
     heights = range(1, p_max + 1)
 
-    h = _new(highspy, node_limits[0], deadline - time.monotonic())
+    h = _new(highspy, node_limits[0], deadline, should_stop)
     k = {}  # spreads laid at height p, of one family
+    u = {}  # whether height p is used by family f (for the run's tie-break on the lowest ply height)
     x = {}  # pieces of line i at height p, per ply, in all the spreads at that height together
     for p in heights:
         for f in families:
             k[p, f] = h.addIntegral(lb=0, ub=ceiling)
+            u[p, f] = h.addBinary()
         for i in indexes:
             ub = (q[i] + tol) // p
             if ub >= 1:
                 x[p, i] = h.addIntegral(lb=0, ub=ub)
+    lowest = h.addVariable(lb=0, ub=p_max)  # the lowest ply height in use
     for (p, f), spreads_here in k.items():
         room = capacity - (longest[f] if (p, f) in spare else 0.0)
         on = [i for i in indexes if family[i] == f and (p, i) in x]
@@ -184,6 +237,9 @@ def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces
             h.addConstr(sum(y[i] * x[p, i] for i in on) - room * spreads_here <= 0)
         else:
             h.addConstr(spreads_here <= 0)
+        h.addConstr(spreads_here - ceiling * u[p, f] <= 0)
+        h.addConstr(u[p, f] - spreads_here <= 0)
+        h.addConstr(lowest + p_max * u[p, f] <= p + p_max)
     cut = {i: sum(p * x[p, i] for p in heights if (p, i) in x) for i in indexes}
     for i in indexes:
         h.addConstr(cut[i] >= q[i])
@@ -194,28 +250,42 @@ def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces
     h.addConstr(used <= ceiling)
     under = sum(v for (p, _), v in k.items() if p < floor) if floor > 1 else 0
     pieces_cut = sum(cut.values())  # (pieces over) + (pieces ordered), which is fixed
-    fabric = sum(p * y[i] * v for (p, i), v in x.items()) + sum(p * end_yd * v for (p, _), v in k.items())
+    marker_yd = sum(y[i] * v for (p, i), v in x.items())  # marker yards in all; stands in for the longest lay
+    if time.monotonic() >= deadline:
+        raise _Stop("time")
 
     # The quick plan is the starting plan (with a spare piece's room it may not fit; the program then finds its own).
     start = [0.0] * h.getNumCol()
+    low = p_max
     for plies, segs in quick:
-        start[k[plies, family[segs[0].line]].index] += 1
+        f = family[segs[0].line]
+        start[k[plies, f].index] += 1
+        start[u[plies, f].index] = 1
+        low = min(low, plies)
         for s in segs:
             start[x[plies, s.line].index] += s.pieces_per_ply
+    start[lowest.index] = low
 
-    def value_of(key: str, col) -> int:
+    def value_of(key: str, col) -> float:
         if key == "used":
             return _whole(sum(col[v.index] for v in k.values()))
         if key == "cut":
             return _whole(sum(p * col[v.index] for (p, _), v in x.items()))
-        return _whole(sum(col[v.index] for (p, _), v in k.items() if p < floor))
+        if key == "under":
+            return _whole(sum(col[v.index] for (p, _), v in k.items() if p < floor))
+        if key == "lowest":
+            return _whole(col[lowest.index])
+        return sum(y[i] * col[v.index] for (p, i), v in x.items()) + 1e-6
 
     # The ranking's keys one at a time: each stage keeps the best the one before it found and looks for the next key's
-    # best within it. The first three decide whether this plan replaces the quick plan; the fourth only picks among
-    # plans they cannot tell apart.
+    # best within it. The first three decide whether this plan replaces the quick plan; the last two follow the run's
+    # tie-break, as the quick plan's ranking does.
+    tail = [("lowest", -lowest), ("marker", marker_yd)]
+    if optimize == "shortest_lay":
+        tail.reverse()
+    stages = [("used", used), ("cut", pieces_cut if tol else 0), ("under", under), *tail]
     stopped = None
     found = False
-    stages = (("used", used), ("cut", pieces_cut if tol else 0), ("under", under), ("fabric", fabric))
     for (key, objective), nodes in zip(stages, node_limits, strict=True):
         if isinstance(objective, (int, float)):  # a key no plan can change (exact quantities, say)
             continue
@@ -230,6 +300,7 @@ def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces
         sol.value_valid = True
         h.setSolution(sol)
         h.minimize(objective)
+        _check(h, highspy, should_stop)
         if h.getModelStatus() == highspy.HighsModelStatus.kTimeLimit:
             stopped = "time"
         if h.getInfo().primal_solution_status != 2:
@@ -238,7 +309,9 @@ def _solve(lines, indexes, capacity, end_yd, p_max, allow_over, tolerance_pieces
             break
         found = True
         start = list(h.getSolution().col_value)
-        if key != "fabric":
+        if key == "lowest":
+            h.addConstr(lowest >= value_of(key, start))
+        else:
             h.addConstr(objective <= value_of(key, start))
         if stopped:
             break

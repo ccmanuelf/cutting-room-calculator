@@ -22,6 +22,9 @@ describe('the joint ply-height search on the page', () => {
     expect(searchNote({ state: 'done', can_improve: true, groups: [group(3, 2), group(5, 3)] }, false))
       .toEqual({ key: 'cut.search.fewer', n: 3 })
     expect(searchNote({ state: 'done', can_improve: true, groups: [group(3, 3)] }, false)).toBeNull()
+    // As many spreads, but fewer pieces over or fewer spreads under the floor: the plan still changed, and says so.
+    expect(searchNote({ state: 'done', can_improve: true, groups: [group(3, 3, true)] }, false)).toEqual({ key: 'cut.search.better' })
+    expect(searchNote({ state: 'done', can_improve: true, groups: [] }, false, true)).toEqual({ key: 'cut.search.failed' })
     expect(searchNote({ state: 'done', can_improve: false, groups: [] }, false)).toBeNull()
     expect(searchNote(undefined, false)).toBeNull()
   })
@@ -35,7 +38,8 @@ describe('the joint ply-height search on the page', () => {
     for (const lang of ['en', 'es'] as const) {
       const t = (key: string, n?: number) => (n === undefined ? i18n.global.t(key, {}, { locale: lang }) : i18n.global.t(key, { n }, { locale: lang, plural: n }))
       expect(t('cut.search.running')).not.toBe('cut.search.running')
-      expect(t('cut.search.demo')).not.toBe('cut.search.demo')
+      for (const key of ['cut.search.demo', 'cut.search.better', 'cut.search.failed'])
+        expect(t(key)).not.toBe(key)
       expect(t('cut.search.fewer', 1)).toContain('1')
       expect(t('cut.search.fewer', 1)).not.toBe(t('cut.search.fewer', 2))
     }
