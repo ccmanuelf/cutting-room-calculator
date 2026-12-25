@@ -208,7 +208,8 @@ the rule working.
 - Icons: Tabler Icons, MIT License. The page draws them from `@tabler/icons-vue`; the PDF report draws them from
   `backend/app/icons/tabler.json`, beside `Tabler-LICENSE.txt`.
 - Solver: HiGHS, MIT License, through `highspy` (`backend/requirements.in`), for the joint ply-height search in
-  estimate mode. It runs on this computer and sends nothing anywhere.
+  estimate mode. It runs on this computer, inside the backend process; the search code (`backend/app/engine/joint.py`)
+  opens no network connection.
 
 ## Licence and author
 

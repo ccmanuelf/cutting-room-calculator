@@ -625,4 +625,4 @@ Ratio markers step 2 (see the top of this file) carries out the owner's Dec 19 d
 whose second step was this search; he started the build on 2026-12-25 and that day picked the quick plan for the
 public demo ("Quick plan on demo"). It adds scenario S6d and criterion AC37; the figures of an estimate move only
 where the search finds a better plan, and with the shipped values no known answer, golden case or guide example that
-already passed moved.
+already passed moved (the backend test suite on this branch, Dec 25).

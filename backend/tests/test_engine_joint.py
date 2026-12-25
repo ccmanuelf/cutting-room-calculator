@@ -97,8 +97,7 @@ def test_never_more_spreads_than_the_quick_plan_and_every_rule_holds(seed, choic
 
 
 def test_the_search_finds_fewer_spreads_on_most_made_up_orders():
-    # The analysis found about a fifth fewer spreads in all; on these six the search must save at least one spread
-    # on half of them, with the same order cut.
+    # On these six made-up orders the search must save at least one spread on half of them, with the same order cut.
     fewer = 0
     for seed in range(6):
         lines = made_up(seed)
