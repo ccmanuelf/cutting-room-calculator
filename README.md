@@ -1,32 +1,71 @@
 # Cutting room calculator
 
-Turns a cutting order into a lay plan and then into the time, materials and capacity of a cutting room: cutting hours
-and shifts as you type, spreads and plies per lay, a marker request list (several sizes can share one marker), fabric
-and marker yards, rolls, minutes by activity, pieces and plies per week and per hour, and, for the people allowed to
-see them, cost per order and per piece. Every number has its math one click away: a named formula with this order's
-numbers in it. It is for BOM usage and capacity planning,
-with good default values that the people who set them can change.
+[English](#cutting-room-calculator) · [Español](#español)
+
+**How long will this order take to cut?** A cutting room supervisor or line leader asks it when an order lands, and
+this calculator answers from what the floor reads on the order (the marker, the pieces per color, the due date): cutting
+hours and shifts, spreads and plies, the fabric to pull and its rolls, and whether it fits before it is due. Behind it
+sits a full planner for the planners, engineers and costing staff who set it up. It is generic, for any shop that cuts
+fabric, and lists no products, styles or fabrics: you type what you are cutting.
+
+## Try it online
+
+The public demo's address is https://cutting-room-calculator.onrender.com. It opens on a sample order, so you see an
+answer before you type anything; the first open after a quiet spell takes about a minute while the free host wakes up.
+Your runs are not kept for long: each browser sees only its own, cleared when the free host sleeps, restarts or
+redeploys, and settings change for your own run only.
+
+## What you get
+
+- **The quick answer.** The first screen asks one question and answers it: cutting hours first, then shifts, spreads ×
+  plies, fabric yards and rolls, and the pieces to cut against the order.
+- **The full planner, one tap away.** *Open the full planner* takes the same order to *Plan an order*: lay plan by fabric
+  and color, a marker request list (several sizes can share one marker), crews, plotters and tables, minutes by
+  activity, capacity per week and per hour, and an estimate mode for orders with no marker yet.
+- **Exports.** A PDF report, an Excel workbook whose figures are live formulas, CSV tables, and a JSON hand-off file
+  another app can read.
+- **English and Spanish**, on the page and in the exports, with yards and inches or meters and centimeters.
+- **Solo or team.** Used alone there is no sign-in; a team signs in with roles (Reader, Creator, PowerUser, Admin), and
+  of those roles only PowerUser and Admin see or change rates and costs.
+
+## How it works
+
+- **Results show their math**: *See the math* gives every number as a named formula, every group in parentheses, then
+  with this order's numbers. **Every value shows its source** (default, estimated, legal maximum or entered).
+- **Built on published methods**, checked against published studies and long floor experience. The in-app User Guide
+  explains each method, and every worked example in it is also a test.
+- **Defaults are a starting point**, not "the right" values: each shop tunes them to its own tables, crews and times.
+  The figures are fair, directionally correct estimates for planning and quoting, not a costing system of record.
+
+## For developers
+
+### Project files
 
 - **The spec** is `SPEC.md`, with the known answers the tests check; the decisions behind it are in `docs/SETTLED.md`.
-- **The User Guide** is inside the app, written for the PowerUser and the Admin. Each worked example has a Try it
-  button, and every one of them is a test.
-- **Who sees what.** Run alone, there is no sign-in and the one person is Admin. In team mode the roles are Reader,
-  Creator, PowerUser and Admin; only PowerUser and Admin see or change rates and costs, and everyday roles run plans with
-  them as hidden defaults. Each settings change is a new version with who and when, and every run is kept.
+- **The User Guide** is inside the app (`frontend/src/guide/`), in English and Spanish. Each worked example in the full
+  planner's sections has a Try it button, and every worked example in the guide is a test.
 - **Defaults** ship as placeholders in `backend/seed/settings.json`. Weekly hours default to the Mexico legal maximum
   for the plan year (46 in 2027, 44 in 2028, 42 in 2029, 40 from 2030), and a PowerUser can lower them.
-- **Exports**: a PDF report (a cover of one-line answers that link to stand-alone sections, then an appendix of full
-  tables), an XLSX workbook with the same structure in which every figure is a formula on its Inputs sheet (change an
-  input and every sheet follows; only the flags and warnings stay as the run found them), CSV tables, and the JSON
-  hand-off file another
-  app can read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json`
-  is one, made by running the guide's worked example; it never carries a rate or a cost.
-- **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The
-  backend listens on 127.0.0.1 only (the public demo's start command binds 0.0.0.0 behind the host's proxy: README ›
-  *Public demo*), and the data stays in one SQLite file, `backend/data/` by default or the path in
-  `CRC_DB_PATH`.
 
-## Install
+### Who sees what, and where data is kept
+
+Run alone, there is no sign-in and the one person is Admin. In team mode the roles are Reader, Creator, PowerUser and
+Admin; only PowerUser and Admin see or change rates and costs, and everyday roles run plans with them as hidden
+defaults. Each settings change is a new version with who and when, and every run is kept.
+
+Nothing leaves your machine, as far as the backend's routes, the page's calls and the dependencies show. The backend
+listens on 127.0.0.1 only (the public demo's start command binds 0.0.0.0 behind the host's proxy: *Public demo*,
+below), and the data stays in one SQLite file, `backend/data/` by default or the path in `CRC_DB_PATH`.
+
+### Exports and the hand-off file
+
+A PDF report (a cover of one-line answers that link to stand-alone sections, then an appendix of full tables), an XLSX
+workbook with the same structure in which every figure is a formula on its Inputs sheet (change an input and every sheet
+follows; only the flags and warnings stay as the run found them), CSV tables, and the JSON hand-off file another app can
+read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json` is one, made by running the
+guide's worked example; it never carries a rate or a cost.
+
+### Install
 
 You need Node.js, at a version `frontend/package.json` allows, and uv 0.13.5.
 
@@ -43,7 +82,7 @@ npm run test:browser-install
 `uv venv` uses the Python version in `backend/.python-version`, and downloads it if needed. The browser for the tests
 goes inside `frontend/node_modules`. To run the app without its tests, `backend/requirements.txt` is enough.
 
-## Run
+### Run
 
 The built page and the API together, on 127.0.0.1 at the backend's port (see *Ports*):
 
@@ -63,17 +102,42 @@ cd frontend
 npm run dev
 ```
 
-## Ports
+### Ports
 
-The backend listens on 8713 and the page on 5713. The backend and the page each use a port, `BACKEND_PORT` and `FRONTEND_PORT`, with their defaults in `.env.example`.
-To change them on your machine, copy `.env.example` to `.env` here, at the repository's root (not in `frontend/` or
-`backend/`), and edit it. `.env` is not committed. A variable set in your shell wins over `.env`, for one run:
-`BACKEND_PORT=8811 npm run test:e2e`.
+The backend listens on 8713 and the page on 5713. The backend and the page each use a port, `BACKEND_PORT` and
+`FRONTEND_PORT`, with their defaults in `.env.example`. To change them on your machine, copy `.env.example` to `.env`
+here, at the repository's root (not in `frontend/` or `backend/`), and edit it. `.env` is not committed. A variable set
+in your shell wins over `.env`, for one run: `BACKEND_PORT=8811 npm run test:e2e`.
 
 `frontend/ports.js` reads them, and the backend (`npm run backend`), the page (`npm run dev`) and the browser tests take
 them from there. `npm run dev` stops if its port is taken, instead of moving to another one.
 
-## Public demo
+### Test
+
+```sh
+cd backend
+.venv/bin/python -m pytest
+
+cd ../frontend
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+`npm run typecheck` checks the types of the page, its tests and its configs, `.vue` files included; the build and the
+tests don't.
+
+The backend tests include the spec's known answers (`backend/tests/known_answers.py`) and the guide's worked examples
+(`backend/tests/test_guide.py`), which read each example's inputs and numbers from the guide's own text, in English and
+Spanish, and run them through the app.
+
+`npm run test:e2e` first installs the test browser into `frontend/node_modules` if it is not there yet (the same step as
+`npm run test:browser-install`), then builds the page, starts the real backend with `npm run backend` and drives the
+page in a browser. It needs `backend/.venv` from the install step, and the backend's port free: if anything is
+listening there, the run stops instead of testing an old build. Stop your own backend first. The browser tests use a
+database file in the system's temporary folder, so they never touch your saved results.
+
+### Public demo
 
 One environment switch turns the app into a public demo for a hosted web service, where no shared setting or site
 profile is saved, a visitor's own runs last only as long as the host's disk, and nobody can lock the app (SPEC AC36). It
@@ -99,39 +163,14 @@ Environment: `CRC_DEMO=1`, `CRC_ALLOWED_HOSTS` set to the service's address, `PY
 `NODE_VERSION=22.22.2`. A free web service sleeps when idle and loses its disk when it sleeps, restarts or redeploys,
 so what visitors type is gone then.
 
-## Test
-
-```sh
-cd backend
-.venv/bin/python -m pytest
-
-cd ../frontend
-npm run typecheck
-npm test
-npm run test:e2e
-```
-
-`npm run typecheck` checks the types of the page, its tests and its configs, `.vue` files included; the build and the
-tests don't.
-
-The backend tests include the spec's known answers (`backend/tests/known_answers.py`) and the guide's worked examples
-(`backend/tests/test_guide.py`), which read each example's inputs and numbers from the guide's own text, in English and
-Spanish, and run them through the app.
-
-`npm run test:e2e` first installs the test browser into `frontend/node_modules` if it is not there yet (the same step as
-`npm run test:browser-install`), then builds the page, starts the real backend with `npm run backend` and drives the page in a browser. It
-needs `backend/.venv` from the install step, and the backend's port free: if anything is listening there, the run stops
-instead of testing an old build. Stop your own backend first. The browser tests use a database file in the system's temporary folder, so they never
-touch your saved results.
-
-## Adding or changing a dependency
+### Adding or changing a dependency
 
 `DOCS-SOURCES.md` lists every direct dependency with the version it was checked at and its official docs, and says how
 to check an API against what is installed. A change that adds a dependency, removes one or moves one to a new major
 version (a new minor one, for 0.x) updates its row in the same change: `npm test` fails until it does
 (`frontend/tests/unit/docs-sources.test.ts`).
 
-## Updating the Python pins
+### Updating the Python pins
 
 `backend/requirements.txt` and `backend/requirements-dev.txt` are generated from the two `.in` files, and pin every
 package in the tree. They were generated with uv 0.13.5. The cutoff makes the tool enforce the two-week rule: it can't
@@ -149,13 +188,67 @@ A rerun keeps the current pins and updates the cutoff in the file's header. Add 
 the newest allowed releases. If a version named in an `.in` file is too new, the command stops with an error: that is
 the rule working.
 
-## Credits
+### Credits
 
 - Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1. The page loads them from `@fontsource`; the PDF report
   embeds them from `backend/app/fonts/`, beside their licence files (`Archivo-OFL.txt`, `SourceSans3-OFL.txt`).
 - Icons: Tabler Icons, MIT License. The page draws them from `@tabler/icons-vue`; the PDF report draws them from
   `backend/app/icons/tabler.json`, beside `Tabler-LICENSE.txt`.
 
-## Licence
+## Licence and author
 
-MIT, copyright Manuel Campos. See `LICENSE`.
+MIT licence, copyright Manuel Campos: see [LICENSE](LICENSE). Author: Manuel Campos.
+
+## Español
+
+**¿Cuánto se tarda en cortar esta orden?** La pregunta la hace un supervisor o líder de línea de la sala de corte cuando
+llega una orden, y esta calculadora la responde con lo que el piso lee en la orden (el trazo, las piezas por color, la
+fecha de entrega): horas de corte y turnos, tendidos y capas, la tela que hay que surtir con sus rollos, y si cabe antes
+de su fecha. Detrás hay un planeador completo para quienes la preparan (planeación, ingeniería y costos). Es genérica,
+para cualquier taller que corte tela, y no trae listas de productos, estilos ni telas: usted escribe lo que va a cortar.
+
+### Pruébela en línea
+
+La dirección de la demostración pública es https://cutting-room-calculator.onrender.com. Abre con una orden de muestra,
+así que ve una respuesta antes de escribir nada; la primera vez que se abre después de un rato sin uso tarda cerca de un
+minuto, mientras el servidor gratuito despierta. Sus cálculos no se guardan por mucho tiempo: cada navegador ve solo los
+suyos, que se borran cuando el servidor gratuito se duerme, se reinicia o se vuelve a desplegar, y la configuración
+cambia solo para su propio cálculo.
+
+### Qué incluye
+
+- **La respuesta rápida.** La primera pantalla hace una pregunta y la responde: primero las horas de corte, luego los
+  turnos, tendidos × capas, las yardas de tela y los rollos, y las piezas a cortar contra la orden.
+- **El planeador completo, a un toque.** *Abrir el planeador completo* lleva la misma orden a *Planear una orden*: el
+  plan de tendidos por tela y color, una lista de trazos para pedir (varias tallas pueden compartir un trazo),
+  cuadrillas, plotters y mesas, minutos por actividad, capacidad por semana y por hora, y un modo de estimación para
+  órdenes que aún no tienen trazo.
+- **Exportaciones.** Un reporte PDF, un libro de Excel cuyas cifras son fórmulas vivas, tablas CSV y un archivo de
+  entrega JSON que otra aplicación puede leer.
+- **Inglés y español**, en la página y en las exportaciones, con yardas y pulgadas o metros y centímetros.
+- **Una persona o un equipo.** Usada por una persona no pide inicio de sesión; un equipo entra con roles (Lector,
+  Creador, Usuario avanzado, Administrador), y de esos roles solo el Usuario avanzado y el Administrador ven o cambian
+  tarifas y costos.
+
+### Cómo funciona
+
+- **Los resultados muestran su cálculo**: *Ver el cálculo* da cada número como una fórmula con nombre, cada grupo entre
+  paréntesis, y luego con los números de esta orden. **Cada valor muestra su origen** (predeterminado, estimado, máximo
+  legal o capturado).
+- **Basada en métodos publicados**, comparados con estudios publicados y con una larga experiencia en piso. La Guía de
+  usuario dentro de la aplicación explica cada método, y cada ejemplo resuelto en ella también es una prueba.
+- **Los valores predeterminados son un punto de partida**, no "los valores correctos": cada taller los ajusta a sus
+  mesas, sus cuadrillas y sus tiempos. Las cifras son estimaciones razonables y en la dirección correcta, para planear
+  y cotizar, no un sistema oficial de costos.
+
+### Para desarrolladores
+
+Los pasos para instalar, ejecutar y probar están en inglés, con sus comandos exactos: [Install](#install),
+[Run](#run), [Ports](#ports) y [Test](#test). Necesita Node.js y uv 0.13.5; el backend escucha en el puerto 8713 y la
+página en el 5713. Los datos quedan en un archivo SQLite (`backend/data/`, o la ruta en `CRC_DB_PATH`), y fuera de la
+demostración pública el backend escucha solo en 127.0.0.1. Para montar la demostración pública en Render, vea
+[Public demo](#public-demo). La especificación está en `SPEC.md` y las decisiones detrás de ella en `docs/SETTLED.md`.
+
+### Licencia y autor
+
+MIT, copyright Manuel Campos. Vea [LICENSE](LICENSE). Autor: Manuel Campos.
