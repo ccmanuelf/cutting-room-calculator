@@ -225,13 +225,14 @@ def plan_estimate_group(
     optimize: str,
     floor: int = 0,
     keep_styles: bool = False,
+    work_limit: int | None = None,
 ) -> tuple[list[tuple[int, list[Segment]]], int, bool]:
     """Plan one shareable group (same fabric type and color, grouping allowed).
 
     Ranked over the whole group: fewest spreads, then least overproduction (within the group's tolerance), then the
     chosen tie-break, with the preferred ply floor ranked just before the tie-break. A local search swaps one line's plan
     at a time while the group's rank improves, from more than one starting plan. With `keep_styles`, a spread carries
-    one style (item) only.
+    one style (item) only. `work_limit` replaces SEARCH_WORK_LIMIT for this search (the public demo's smaller one).
     Returns the packed spreads, the group's overproduction in pieces, and whether the search stopped at its work limit
     before it ran out of improvements.
     """
@@ -267,6 +268,7 @@ def plan_estimate_group(
         starts[other][i] = next(plan for plan in plans if _plan_key(plan) == _plan_key(alt[0]))
 
     work = {"done": 0}
+    limit = SEARCH_WORK_LIMIT if work_limit is None else work_limit
     style_of = (lambda seg: lines[seg.line]["item"]) if keep_styles else None
 
     def score(choice: dict[int, LinePlan], rank_by: str):
@@ -301,7 +303,7 @@ def plan_estimate_group(
                 for alt in cands[i]:
                     if alt is choice[i]:
                         continue
-                    if work["done"] > SEARCH_WORK_LIMIT:
+                    if work["done"] > limit:
                         return choice, best, packed, over, True
                     trial = {**choice, i: alt}
                     rank, tpacked, tover = score(trial, rank_by)

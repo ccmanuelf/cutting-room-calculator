@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from contextlib import nullcontext
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from .sample import sample_order
 from .auth import (ROLES, Who, check_password, clear_failed_sign_ins, demo_on, find_user, hash_password,
                    no_accounts_in_demo, note_failed_sign_in, require, sign_in_blocked, start_session, token_hash, who)
 from .engine.settings import legal_hours_per_week
+from .limits import DEMO_LIMITS
 from .store import LastInputs, Profile, Result, SettingsVersion, SignIn, User, current_version, get_mode, set_mode
 
 USERNAME = re.compile(r"^[A-Za-z0-9._-]{2,40}$")
@@ -222,11 +224,16 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         shown = words.localize(view, lang, profiles)
         return {**shown, "math": [] if view["older"] else mathview.steps(shown, lang, units)}
 
+    def heavy(request: Request):
+        """On the public demo, a plan search or a PDF or XLSX export waits for one of its few turns (limits.Heavy)."""
+        return request.app.state.heavy.turn(demo_on(request))
+
     @router.post("/preview")
-    def preview(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+    def preview(body: dict, request: Request, lang: str = "en", units: str = "us", me: Who = Depends(person),
                 session: Session = Depends(db)) -> dict:
         """The live answer: worked out on every change, never saved."""
-        return with_math(service.preview_view(session, me, body), lang, units, profile_names(session))
+        with heavy(request):
+            return with_math(service.preview_view(session, me, body), lang, units, profile_names(session))
 
     @router.get("/sample")
     def sample(me: Who = Depends(person)) -> dict:
@@ -235,10 +242,11 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return sample_order()
 
     @router.post("/runs", status_code=201)
-    def run(body: dict, lang: str = "en", units: str = "us", me: Who = Depends(person),
+    def run(body: dict, request: Request, lang: str = "en", units: str = "us", me: Who = Depends(person),
             session: Session = Depends(db)) -> dict:
-        return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units,
-                         profile_names(session))
+        with heavy(request):
+            return with_math(service.view_result(session, me, service.run_plan(session, me, body)), lang, units,
+                             profile_names(session))
 
     @router.get("/runs")
     def runs(request: Request, me: Who = Depends(person), session: Session = Depends(db)) -> list[dict]:
@@ -252,7 +260,7 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return with_math(service.view_result(session, me, row), lang, units, profile_names(session))
 
     @router.get("/runs/{run_id}/export/{kind}")
-    def export(run_id: int, kind: str, lang: str = "en", units: str = "us", tz: str | None = None,
+    def export(run_id: int, kind: str, request: Request, lang: str = "en", units: str = "us", tz: str | None = None,
                me: Who = Depends(person), session: Session = Depends(db)) -> Response:
         if kind not in exports.EXPORTS:
             raise HTTPException(404, "Export is csv, xlsx, pdf or json")
@@ -266,13 +274,20 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         if view["older"]:
             raise HTTPException(409, "This result was saved by an earlier version of the calculator: run it again to "
                                      "export it")
+        big = kind in ("pdf", "xlsx")
+        if big and demo_on(request) and len(view["output"]["spreads"]) > DEMO_LIMITS.spreads:
+            raise HTTPException(422, f"This run has more than {DEMO_LIMITS.spreads:,} spreads, past the public demo's "
+                                     "limit for a PDF or XLSX; export it as CSV or JSON, or run the calculator on your "
+                                     "own computer")
         # The hand-off file is read by another app, so it stays in English whatever the page's language.
         shown = view if kind == "json" else words.localize(view, lang, profile_names(session))
         # The file is named for the order as the export names it (the hand-off file's English name, by design).
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", shown["name"]).strip("-") or ("orden" if kind != "json" and lang == "es"
                                                                              else "order")
         suffix = "handoff.json" if kind == "json" else kind
-        return Response(make(shown, lang, units, tz), media_type=media,
+        with heavy(request) if big else nullcontext():
+            content = make(shown, lang, units, tz)
+        return Response(content, media_type=media,
                         headers={"Content-Disposition": f'attachment; filename="{safe}-{row.id}.{suffix}"'})
 
     @router.get("/last-inputs")

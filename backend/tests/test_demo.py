@@ -12,9 +12,13 @@ from pathlib import Path
 
 import openpyxl
 import pytest
+from fastapi import HTTPException
+from sqlalchemy import func, select
 
+from app import limits, service
+from app.auth import Who
 from app.main import VISITOR_COOKIE, create_app
-from app.store import make_sessionmaker, set_mode
+from app.store import DemoRun, LastInputs, Profile, Result, make_sessionmaker, set_mode
 
 from .http_client import WORKED_LINE, call, ok, profile_id
 from .live_server import serving
@@ -45,12 +49,16 @@ def demo(site: Path) -> Iterator[tuple[str, int]]:
 class Browser:
     """One browser: it keeps the visitor cookie the server gives it, as a browser does."""
 
-    def __init__(self, server: tuple[str, int], host: str | None = None, https: bool = False) -> None:
+    def __init__(self, server: tuple[str, int], host: str | None = None, https: bool = False,
+                 forwarded_for: str | None = None) -> None:
         self.server, self.host, self.https, self.cookie, self.set_cookie = server, host, https, "", ""
+        self.forwarded_for, self.headers = forwarded_for, {}
 
     def call(self, method: str, path: str, body=None, language: str | None = None):
         connection = http.client.HTTPConnection(*self.server, timeout=30)
         headers = {"Accept-Language": language} if language else {}
+        if self.forwarded_for:  # what the host's proxy sends: the client's own address last
+            headers["X-Forwarded-For"] = self.forwarded_for
         if self.https:  # what Render's proxy sends; uvicorn trusts it from 127.0.0.1 by default
             headers["X-Forwarded-Proto"] = "https"
         if self.host:
@@ -65,6 +73,7 @@ class Browser:
             connection.request(method, path, body=payload, headers=headers)
             response = connection.getresponse()
             raw = response.read()
+            self.headers = {k.lower(): v for k, v in response.getheaders()}
             given = response.getheader("set-cookie")
             if given:
                 self.set_cookie = given
@@ -90,9 +99,10 @@ def test_each_browser_is_its_own_visitor(demo) -> None:
     b.ok("GET", "/api/session")
     assert a.cookie.startswith(f"{VISITOR_COOKIE}=") and b.cookie.startswith(f"{VISITOR_COOKIE}=")
     assert a.cookie != b.cookie
-    # HttpOnly and SameSite=Lax; Secure only behind https (the plain-http test server sends none).
+    # HttpOnly, SameSite=Lax and Secure, even on the plain-http test server: the demo is served on https only, so
+    # the cookie never rests on a proxy's X-Forwarded-Proto.
     flags = a.set_cookie.lower()
-    assert "httponly" in flags and "samesite=lax" in flags and "secure" not in flags
+    assert "httponly" in flags and "samesite=lax" in flags and "secure" in flags
     # A new visitor opens on the sample: no last inputs, no saved results.
     assert b.ok("GET", "/api/last-inputs") == {}
     assert b.ok("GET", "/api/runs") == []
@@ -268,3 +278,179 @@ def test_the_shared_server_is_never_the_demo(server) -> None:
     """conftest.server pins the demo off, and the shell's CRC_DEMO is cleared for the run (conftest)."""
     assert "CRC_DEMO" not in os.environ
     assert ok(server, "GET", "/api/session")["demo"] is False
+
+
+# ----- the demo's limits (the security audit before the deploy, Dec 25: "Audit first") ------------------------------
+
+def test_every_demo_answer_carries_hsts_and_the_app_without_the_demo_none(demo, server) -> None:
+    browser = Browser(demo)
+    for path in ("/", "/api/health", "/api/runs"):
+        browser.call("GET", path)
+        assert browser.headers.get("strict-transport-security") == "max-age=31536000", path
+    assert Browser(demo, "rebound.example").call("GET", "/api/health")[0] == 400  # a refused host name too
+    refused = Browser(demo, "rebound.example")
+    refused.call("GET", "/api/health")
+    assert refused.headers.get("strict-transport-security") == "max-age=31536000"
+    _, headers, _ = call(server, "GET", "/api/health")
+    assert "strict-transport-security" not in {k.lower() for k in headers}
+
+
+def test_a_client_past_sixty_runs_a_minute_hears_why_in_its_language(demo) -> None:
+    # The client is the last X-Forwarded-For address, the one the host's proxy adds; an earlier one is the client's
+    # own word and changes nothing.
+    first = Browser(demo, forwarded_for="198.51.100.7")
+    for _ in range(limits.RATE_LIMIT):
+        assert first.call("GET", "/api/runs")[0] == 200
+    code, data = first.call("GET", "/api/runs", language="es")
+    assert code == 429, data
+    assert data["detail"] == "Demasiadas solicitudes desde esta dirección; espere un minuto y vuelva a intentarlo"
+    assert first.headers.get("retry-after") == "60"
+    spoofed = Browser(demo, forwarded_for="203.0.113.1, 198.51.100.7")
+    code, data = spoofed.call("POST", "/api/preview", {"profile_id": 1, "lines": [WORKED_LINE]})
+    assert (code, data["detail"]) == (429, "Too many requests from this address; wait a minute and try again")
+    assert spoofed.call("GET", "/api/runs/1/export/csv")[0] == 429
+    # Routes that work nothing out stay open, and another client is counted on its own.
+    assert first.call("GET", "/api/session")[0] == 200
+    assert Browser(demo, forwarded_for="198.51.100.8").call("GET", "/api/runs")[0] == 200
+
+
+def test_without_the_demo_nothing_is_rate_limited(server) -> None:
+    for _ in range(limits.RATE_LIMIT + 5):
+        assert call(server, "GET", "/api/runs")[0] == 200
+
+
+def test_the_rate_table_forgets_idle_clients_and_stays_bounded() -> None:
+    table = limits.RateLimit(limit=2, window=60, keys=3)
+    assert table.allow("a", 0) and table.allow("a", 1) and not table.allow("a", 2)
+    assert table.allow("a", 61)  # a new minute
+    for n, key in enumerate("bcdefg"):
+        table.allow(key, 70 + n)
+    assert len(table.seen) <= 3 and "g" in table.seen
+
+
+def _spread_order(pid: int) -> dict:
+    """Known markers of one piece on 32 plies: 80,000 pieces are 2,500 spreads, past the demo's 2,000."""
+    line = {"item": "P1", "color": "Black", "fabric_type": "Body", "quantity": 80_000, "pieces_per_marker": 1,
+            "marker_length_yd": 1.0, "perimeter_in": 40}
+    return {"profile_id": pid, "name": "Many spreads", "lines": [line]}
+
+
+def test_the_demo_refuses_an_order_past_its_plan_limits_and_the_app_plans_it(demo, server) -> None:
+    browser = Browser(demo, forwarded_for="198.51.100.20")
+    code, data = browser.call("POST", "/api/preview?lang=es", _spread_order(_pid(browser)), language="es")
+    assert code == 422, data
+    assert data["detail"] == ("Esta orden necesita más de 2,000 tendidos, más de lo que admite la demostración pública; "
+                              "divídala o use la calculadora en su propia computadora")
+    assert ok(server, "POST", "/api/preview", _spread_order(profile_id(server)))["output"]["counts"]["spreads"] == 2500
+    # A lay plan search past the demo's work limit is refused, never kept as a plan that may differ from the app's.
+    lines = [{"item": f"P{i}", "size": "", "color": "Black", "fabric_type": "Body", "quantity": 37 + i * 7,
+              "yd_per_piece": 0.5, "perimeter_in": 40} for i in range(30)]
+    body = {"profile_id": _pid(browser), "lines": lines, "choices": {"overproduction_allowed": True},
+            "one_run": {"site": {"table_length_yd": 12}}}
+    code, data = browser.call("POST", "/api/preview", body)
+    assert code == 422, data
+    assert data["detail"] == ("Body · Black: the lay plan search is larger than the public demo allows; split the "
+                              "order, or run the calculator on your own computer")
+    assert "work limit" not in str(ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server))))
+    # Pieces short enough to give more lay shapes than the demo searches, on one line or in the whole order.
+    short = dict(lines[0], quantity=99_000, yd_per_piece=0.01)
+    code, data = browser.call("POST", "/api/preview", {"profile_id": _pid(browser), "lines": [short]}, language="es")
+    assert code == 422, data
+    assert data["detail"].startswith("Fila 1: piezas así de cortas (0.01 yd) dan más formas de tendido de las que "
+                                     "busca la demostración pública")
+    many = [dict(lines[0], item=f"S{i}", quantity=99_000 + i, yd_per_piece=0.0255) for i in range(4)]
+    code, data = browser.call("POST", "/api/preview", {"profile_id": _pid(browser), "lines": many})
+    assert (code, data["detail"]) == (422, "This order has more lay shapes than the public demo searches in one run; "
+                                           "split it, or run the calculator on your own computer")
+
+
+def test_the_sample_and_the_worked_example_give_the_same_figures_under_the_demo_limits(demo, server) -> None:
+    browser = Browser(demo, forwarded_for="198.51.100.21")
+    sample = browser.ok("GET", "/api/sample")
+    for body in ({**sample, "profile_id": _pid(browser)}, {"profile_id": _pid(browser), "lines": [WORKED_LINE]}):
+        on = browser.ok("POST", "/api/preview", body)
+        off = ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server)))
+        assert on["output"] == off["output"] and on["math"] == off["math"]
+
+
+def test_the_demo_exports_no_pdf_or_xlsx_past_its_spread_limit(site: Path) -> None:
+    path = site.parent / "big-export.sqlite"
+    with serving(create_app(site, db_path=path, demo=False)) as address:
+        run_id = ok(address, "POST", "/api/runs", _spread_order(profile_id(address)), status=201)["id"]
+    visitor = "v" * 32
+    factory = make_sessionmaker(path)
+    with factory() as db:  # a run saved before the demo's limits, now this visitor's
+        db.add(DemoRun(result_id=run_id, visitor=visitor))
+        db.commit()
+    with serving(create_app(site, db_path=path, demo=True)) as address:
+        browser = Browser(address)
+        browser.cookie = f"{VISITOR_COOKIE}={visitor}"
+        for kind in ("pdf", "xlsx"):
+            code, data = browser.call("GET", f"/api/runs/{run_id}/export/{kind}", language="es")
+            assert code == 422, (kind, data)
+            assert data["detail"].startswith("Este cálculo tiene más de 2,000 tendidos")
+        assert browser.call("GET", f"/api/runs/{run_id}/export/csv")[0] == 200
+
+
+def test_on_the_demo_a_heavy_job_waits_its_turn_and_hears_when_the_demo_is_busy(site: Path) -> None:
+    app = create_app(site, db_path=site.parent / "busy.sqlite", demo=True)
+    app.state.heavy = limits.Heavy(jobs=1, wait=0.2)
+    with serving(app) as address:
+        browser = Browser(address)
+        body = {"profile_id": _pid(browser), "lines": [WORKED_LINE]}
+        run_id = browser.ok("POST", "/api/runs", body, status=201)["id"]
+        assert app.state.heavy.slots.acquire(timeout=1)  # another visitor's job holds the one turn
+        try:
+            for method, path, sent in (("POST", "/api/preview", body), ("POST", "/api/runs", body),
+                                       ("GET", f"/api/runs/{run_id}/export/pdf", None),
+                                       ("GET", f"/api/runs/{run_id}/export/xlsx", None)):
+                code, data = browser.call(method, path, sent, language="es")
+                assert code == 429, (path, data)
+                assert data["detail"] == ("La demostración pública está ocupada con otros cálculos; vuelva a "
+                                          "intentarlo en un momento")
+            assert browser.call("GET", f"/api/runs/{run_id}/export/csv")[0] == 200  # light work does not wait
+        finally:
+            app.state.heavy.slots.release()
+        assert browser.call("POST", "/api/preview", body)[0] == 200
+
+
+def test_the_heavy_turns_let_two_jobs_run_at_once() -> None:
+    heavy = limits.Heavy(jobs=2, wait=0.05)
+    with heavy.turn(), heavy.turn():
+        with pytest.raises(HTTPException) as busy, heavy.turn():
+            pass
+    assert busy.value.status_code == 429
+    with heavy.turn(False), heavy.turn(False), heavy.turn(False):  # without the demo there is no wait
+        pass
+
+
+DEMO_WHO = "app:demo"
+
+
+def test_the_demo_keeps_each_visitors_newest_fifty_runs_and_five_thousand_in_all(site: Path, monkeypatch) -> None:
+    factory = make_sessionmaker(site.parent / "caps.sqlite")
+    with factory() as db:
+        pid = db.scalars(select(Profile.id).where(Profile.name == "Site A")).one()
+        body = {"profile_id": pid, "lines": [WORKED_LINE]}
+        a, b = Who(DEMO_WHO, "PowerUser", "solo", "a" * 32), Who(DEMO_WHO, "PowerUser", "solo", "b" * 32)
+        ids = [service.run_plan(db, a, body).id for _ in range(limits.DEMO_RUNS_PER_VISITOR + 2)]
+        kept = db.scalars(select(DemoRun.result_id).where(DemoRun.visitor == a.visitor)).all()
+        assert sorted(kept) == ids[2:]
+        assert db.get(Result, ids[0]) is None and db.get(Result, ids[1]) is None
+        assert [r["id"] for r in service.list_results(db, visitor=a.visitor)] == ids[:1:-1]
+        # At most DEMO_RUNS_TOTAL runs in all, oldest out; a visitor left with no run keeps no last inputs either.
+        monkeypatch.setattr(limits, "DEMO_RUNS_TOTAL", 3)
+        newest = [service.run_plan(db, b, body).id for _ in range(3)]
+        assert sorted(db.scalars(select(DemoRun.result_id)).all()) == newest
+        assert db.scalar(select(func.count()).select_from(Result)) == 3
+        assert db.get(LastInputs, a.inputs_key) is None and db.get(LastInputs, b.inputs_key) is not None
+
+
+def test_without_the_demo_every_run_is_kept(site: Path) -> None:
+    factory = make_sessionmaker(site.parent / "keep-all.sqlite")
+    with factory() as db:
+        pid = db.scalars(select(Profile.id).where(Profile.name == "Site A")).one()
+        solo = Who("solo", "Admin", "solo")
+        for _ in range(limits.DEMO_RUNS_PER_VISITOR + 2):
+            service.run_plan(db, solo, {"profile_id": pid, "lines": [WORKED_LINE]})
+        assert db.scalar(select(func.count()).select_from(Result)) == limits.DEMO_RUNS_PER_VISITOR + 2

@@ -453,3 +453,9 @@ One entry per guardian: what goes wrong, why, the correct pattern, and the guard
   number through `backend/app/engine/rounding.py` (`half_up`, `places`, `significant`, `plain`); a format spec on the
   result of `half_up` or `significant` is fine, since that number is already rounded. Guardian:
   `backend/tests/guardians/test_shown_numbers_round_half_up.py` (fixture `backend/tests/fixtures/display_rounding.py`).
+- **Text written into a workbook cell with `ws.cell(row, col, text)` and no guard.** Why: openpyxl writes a string that
+  starts with "=" as a formula, so a typed fabric type "=..." became a live formula in the XLSX tile "{fabric type} ·
+  {color}" (the audit before the public demo, Dec 25). Correct: wrap the value in `exports._cell(...)`, or write it with
+  `put()`, which guards it; a formula the report writes itself is an allowed exception, named with its reason. Guardian:
+  `backend/tests/guardians/test_workbook_text_goes_through_the_formula_guard.py` (fixture
+  `backend/tests/fixtures/workbook_text.py`).

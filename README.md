@@ -17,7 +17,8 @@ and settings change for your own run only. Two lines at the top of every screen 
 Run and export as many times as you like." and "What you type goes to this demo's server; other visitors don't see
 it." What is kept, and where: your runs and last inputs stay on the demo's server, unseen by other visitors, until the
 free host's disk is wiped, which happens when it sleeps, restarts or redeploys; the last order on the first screen also
-stays in your own browser's storage on your computer, so a return visit opens on it.
+stays in your own browser's storage on your computer, so a return visit opens on it. The demo keeps your last 50 runs,
+and plans orders up to its own limits (*Public demo*, below).
 
 ## What you get
 
@@ -152,6 +153,9 @@ is off unless set:
   results and last inputs; sign-in, accounts, the solo/team switch and every shared save (settings, site profiles)
   answer 403, and a value changes for one run only. Every screen says it is the public demo, and that what you type
   goes to the demo's server.
+- Limits with `CRC_DEMO=1`: 60 runs, previews, lists and exports a minute per client; two plan searches or PDF or XLSX
+  exports at once; orders up to 2,000 spreads (and a bounded lay-plan search); the demo keeps your last 50 runs, 5,000
+  in all. Past a limit the demo says so. In every mode a request body is at most 512 KB.
 - `CRC_ALLOWED_HOSTS`: the host names the demo answers besides 127.0.0.1, localhost and [::1], comma separated (the
   service's own address, for example `cutting-room-calculator.onrender.com`). It is read only with `CRC_DEMO=1`.
 - `CRC_DB_PATH`: where the store goes, as always (by default `backend/data/`).
@@ -224,7 +228,9 @@ pública: no se guarda nada. Calcule y exporte cuantas veces quiera." y "Lo que 
 demostración; otros visitantes no lo ven." Qué se guarda, y dónde: sus cálculos y sus últimos datos quedan en el
 servidor de la demostración, sin que otros visitantes los vean, hasta que se borra el disco del servidor gratuito, lo
 que ocurre cuando se duerme, se reinicia o se vuelve a desplegar; la última orden de la primera pantalla también queda
-en el almacenamiento de su propio navegador, en su computadora, para que al volver se abra con ella.
+en el almacenamiento de su propio navegador, en su computadora, para que al volver se abra con ella. La demostración
+guarda sus últimos 50 cálculos y admite hasta 60 cálculos, vistas previas y exportaciones por minuto y órdenes de hasta
+2,000 tendidos; al pasar un límite, se lo dice.
 
 ### Qué incluye
 

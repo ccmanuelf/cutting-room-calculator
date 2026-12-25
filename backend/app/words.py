@@ -167,6 +167,10 @@ FIXED = {
     "A Reader views results; ask a Creator to run the plan":
         "Un Lector ve resultados; pida a un Creador que calcule el plan",
     "Add at least one order line": "Agregue al menos una línea a la orden",
+    "This order has more lay shapes than the public demo searches in one run; split it, or run the calculator on your "
+    "own computer":
+        "Esta orden tiene más formas de tendido de las que la demostración pública busca en un cálculo; divídala o use "
+        "la calculadora en su propia computadora",
     "Planning horizon must be a whole number of shifts, 1 to 5":
         "El horizonte de planeación es un número entero de turnos, de 1 a 5",
     "This order has too many lay shapes to search in one run; split it into more than one order":
@@ -191,6 +195,12 @@ FIXED = {
     "Settings hold one set of cutting values: there are no fabric types to change":
         "La configuración tiene un solo juego de valores de corte: no hay tipos de tela que cambiar",
     "Loaded from the seed file": "Cargado del archivo inicial",
+    "New marker and grouping on an order line are on or off (true or false)":
+        "Trazo nuevo y agrupar, en una línea de la orden, son encendido o apagado (true o false)",
+    "Too many requests from this address; wait a minute and try again":
+        "Demasiadas solicitudes desde esta dirección; espere un minuto y vuelva a intentarlo",
+    "The public demo is busy with other runs; try again in a moment":
+        "La demostración pública está ocupada con otros cálculos; vuelva a intentarlo en un momento",
     "Copied from another profile": "Copiado de otro perfil",
 }
 
@@ -223,6 +233,10 @@ PATTERNS = [(re.compile(p), es) for p, es in [
      r"per piece, or give a known marker$",
      "Fila {row}: piezas así de cortas ({n} yd) dan demasiadas formas de tendido para buscar; revise las yardas por "
      "pieza o dé un trazo conocido"),
+    (rf"^Row (?P<row>\d+): pieces this short \((?P<n>{_N}) yd\) give more lay shapes than the public demo searches; "
+     r"give a known marker, or run the calculator on your own computer$",
+     "Fila {row}: piezas así de cortas ({n} yd) dan más formas de tendido de las que busca la demostración pública; "
+     "dé un trazo conocido o use la calculadora en su propia computadora"),
     (r"^Rows (?P<rows>[\d, ]+): no plan fits within the tolerance$",
      "Filas {rows}: ningún plan cabe en la tolerancia"),
     (r"^Rows (?P<rows>[\d, ]+) share marker (?P<v>.*) but give different marker lengths$",
@@ -239,6 +253,20 @@ PATTERNS = [(re.compile(p), es) for p, es in [
      "Una orden tiene como máximo {n} líneas; divídala en más de una orden"),
     (rf"^This order needs more than (?P<n>{_N}) spreads; split it into more than one order$",
      "Esta orden necesita más de {n} tendidos; divídala en más de una orden"),
+    (rf"^This order needs more than (?P<n>{_N}) spreads, past the public demo's limit; split it, or run the calculator "
+     r"on your own computer$",
+     "Esta orden necesita más de {n} tendidos, más de lo que admite la demostración pública; divídala o use la "
+     "calculadora en su propia computadora"),
+    (rf"^This run has more than (?P<n>{_N}) spreads, past the public demo's limit for a PDF or XLSX; export it as CSV "
+     r"or JSON, or run the calculator on your own computer$",
+     "Este cálculo tiene más de {n} tendidos, más de lo que la demostración pública exporta en PDF o XLSX; expórtelo "
+     "en CSV o JSON, o use la calculadora en su propia computadora"),
+    (rf"^The request is larger than the calculator takes \((?P<n>{_N}) KB\); send a smaller order$",
+     "La solicitud es más grande de lo que acepta la calculadora ({n} KB); envíe una orden más pequeña"),
+    (r"^(?P<g>.+): the lay plan search is larger than the public demo allows; split the order, or run the calculator "
+     r"on your own computer$",
+     "{g}: la búsqueda del plan de tendido es más grande de lo que admite la demostración pública; divida la orden o "
+     "use la calculadora en su propia computadora"),
     (rf"^Hours per week \((?P<a>{_N})\) is above the legal maximum for (?P<y>\d+) \((?P<b>{_N})\)$",
      "Las horas por semana ({a}) pasan del máximo legal de {y} ({b})"),
     (rf"^Hours per week must be above 0 and no more than the legal maximum for (?P<y>\d+) \((?P<b>{_N}) h\)$",
