@@ -10,7 +10,7 @@ fabric, and lists no products, styles or fabrics: you type what you are cutting.
 
 ## Try it online
 
-The public demo will be at https://cutting-room-calculator.onrender.com once it is online. It will open on a sample
+The public demo is live at https://cutting-room-calculator.onrender.com. It opens on a sample
 order, so you see an answer before you type anything; the first open after a quiet spell can take about a minute while
 the free host wakes up ([Render's free-tier docs](https://render.com/docs/free)). Each browser sees only its own runs,
 and settings change for your own run only. Two lines at the top of every screen read "Public demo: nothing is kept.
@@ -19,6 +19,8 @@ it." What is kept, and where: your runs and last inputs stay on the demo's serve
 free host's disk is wiped, which happens when it sleeps, restarts or redeploys; the last order on the first screen also
 stays in your own browser's storage on your computer, so a return visit opens on it. The demo keeps up to your last 50
 runs, and plans orders up to its own limits (*Public demo*, below).
+
+![The "Quick answer" screen of the public demo, with its sample order](docs/screenshots/demo-quick-answer-en.png)
 
 ## What you get
 
@@ -225,7 +227,7 @@ para cualquier taller que corte tela, y no trae listas de productos, estilos ni 
 
 ### Pruébela en línea
 
-La demostración pública estará en https://cutting-room-calculator.onrender.com cuando esté en línea. Abrirá con una
+La demostración pública está en línea en https://cutting-room-calculator.onrender.com. Abre con una
 orden de muestra, así que verá una respuesta antes de escribir nada; la primera vez que se abra después de un rato sin
 uso puede tardar cerca de un minuto, mientras el servidor gratuito despierta
 ([documentación del plan gratuito de Render](https://render.com/docs/free)). Cada navegador ve solo sus propios
@@ -239,6 +241,8 @@ demostración: por cliente, 60 cálculos, listas y exportaciones por minuto, y 3
 límite; dos búsquedas de plan o exportaciones a PDF o XLSX a la vez; órdenes de hasta 2,000 tendidos (y una búsqueda de
 plan de tendidos acotada); la demostración guarda hasta sus últimos 50 cálculos, 5,000 en total. Al pasar un límite, se
 lo dice. En cualquier modo, una solicitud es de 512 KB como máximo.
+
+![La pantalla "Respuesta rápida" de la demostración pública, con su orden de muestra](docs/screenshots/demo-quick-answer-es.png)
 
 ### Qué incluye
 
