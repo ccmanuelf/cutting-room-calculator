@@ -345,7 +345,7 @@ def _flags(data: dict, choices: dict) -> list[str]:
     return flags
 
 
-def plan(db: Session, person: Who, body: dict) -> dict:
+def plan(db: Session, person: Who, body: dict, search: bool = True) -> dict:
     """Checks a run request and works it out, without saving: what both the live answer and a saved run use."""
     if not person.can_run:
         raise HTTPException(403, "A Reader views results; ask a Creator to run the plan")
@@ -394,7 +394,7 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     # and selects no value, so every fabric the order names is cut with the site's one set of cutting values.
     fabrics = {line["fabric_type"]: cutting_values(site) for line in lines if isinstance(line.get("fabric_type"), str)}
     try:
-        output = calculate(site, fabrics, lines, choices, limits.DEMO_LIMITS if person.visitor else Limits())
+        output = calculate(site, fabrics, lines, choices, limits.DEMO_LIMITS if person.visitor else Limits(), search)
     except InputError as err:
         raise HTTPException(422, str(err)) from None
     # Kept as codes with their values, written in the reader's language when read (words.note_text).
@@ -487,9 +487,10 @@ def _about(body: dict, key: str, label: str, limit: int) -> str:
     return value
 
 
-def preview_view(db: Session, person: Who, body: dict) -> dict:
-    """The live answer: the same view a saved run gives, worked out on the settings as they are, not saved."""
-    p = plan(db, person, body)
+def preview_view(db: Session, person: Who, body: dict, search: bool = True) -> dict:
+    """The live answer: the same view a saved run gives, worked out on the settings as they are, not saved. With
+    `search` off it is the quick plan, which the page shows at once while it asks again for the searched plan."""
+    p = plan(db, person, body, search)
     row = Result(name=p["name"][:120], profile_id=p["profile"].id, settings_version_id=p["version"].id,
                  inputs=p["inputs"], one_run_changes=p["changes"],
                  differs_from_default=differs_from_default(p["base"], p["profile"].name), output=p["output"],

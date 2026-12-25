@@ -230,8 +230,9 @@ export const api = {
   settings: (profileId: number) => send<SettingsView>('GET', `/api/profiles/${profileId}/settings`),
   saveSettings: (profileId: number, body: object) => send<SettingsView>('PUT', `/api/profiles/${profileId}/settings`, body),
   versions: (profileId: number) => send<Version[]>('GET', `/api/profiles/${profileId}/versions`),
-  preview: (body: RunBody, lang: Lang, units: ApiUnits) =>
-    send<Result>('POST', `/api/preview?lang=${lang}&units=${units}`, body),
+  /** The live answer. `quick` skips the joint ply-height search, for the answer the page shows while it runs. */
+  preview: (body: RunBody, lang: Lang, units: ApiUnits, plan: 'quick' | 'full' = 'full') =>
+    send<Result>('POST', `/api/preview?lang=${lang}&units=${units}${plan === 'quick' ? '&plan=quick' : ''}`, body),
   sample: () => send<SampleOrder>('GET', '/api/sample'),
   run: (body: RunBody, lang: Lang, units: ApiUnits) => send<Result>('POST', `/api/runs?lang=${lang}&units=${units}`, body),
   runs: () => send<SavedRow[]>('GET', '/api/runs'),

@@ -26,7 +26,8 @@ runs, and plans orders up to its own limits (*Public demo*, below).
   plies, fabric yards and rolls, and the pieces to cut against the order.
 - **The full planner, one tap away.** *Open the full planner* takes the same order to *Plan an order*: lay plan by fabric
   and color, a marker request list (several sizes can share one marker), crews, plotters and tables, minutes by
-  activity, capacity per week and per hour, and an estimate mode for orders with no marker yet.
+  activity, capacity per week and per hour, and an estimate mode for orders with no marker yet, which plans the ply
+  heights of every size together so an order can need fewer spreads.
 - **Exports.** A PDF report, an Excel workbook whose figures are live formulas, CSV tables, and a JSON hand-off file
   another app can read.
 - **English and Spanish**, on the page and in the exports, with yards and inches or meters and centimeters.
@@ -155,7 +156,8 @@ is off unless set:
   goes to the demo's server.
 - Limits with `CRC_DEMO=1`: 60 runs, lists and exports a minute per client, and 300 live previews a minute on a budget
   of their own; two plan searches or PDF or XLSX exports at once; orders up to 2,000 spreads (and a bounded lay-plan
-  search); the demo keeps up to your last 50 runs, 5,000 in all. Past a limit the demo says so. In every mode a request
+  search); estimate mode shows the quick plan only, without the joint ply-height search, and says that the search runs
+  on your own computer (the owner's pick, Dec 25); the demo keeps up to your last 50 runs, 5,000 in all. Past a limit the demo says so. In every mode a request
   body is at most 512 KB.
 - `CRC_ALLOWED_HOSTS`: the host names the demo answers besides 127.0.0.1, localhost and [::1], comma separated (the
   service's own address, for example `cutting-room-calculator.onrender.com`). It is read only with `CRC_DEMO=1`.
@@ -205,6 +207,8 @@ the rule working.
   embeds them from `backend/app/fonts/`, beside their licence files (`Archivo-OFL.txt`, `SourceSans3-OFL.txt`).
 - Icons: Tabler Icons, MIT License. The page draws them from `@tabler/icons-vue`; the PDF report draws them from
   `backend/app/icons/tabler.json`, beside `Tabler-LICENSE.txt`.
+- Solver: HiGHS, MIT License, through `highspy` (`backend/requirements.in`), for the joint ply-height search in
+  estimate mode. It runs on this computer and sends nothing anywhere.
 
 ## Licence and author
 
@@ -242,7 +246,8 @@ lo dice. En cualquier modo, una solicitud es de 512 KB como máximo.
 - **El planeador completo, a un toque.** *Abrir el planeador completo* lleva la misma orden a *Planear una orden*: el
   plan de tendidos por tela y color, una lista de trazos para pedir (varias tallas pueden compartir un trazo),
   cuadrillas, plotters y mesas, minutos por actividad, capacidad por semana y por hora, y un modo de estimación para
-  órdenes que aún no tienen trazo.
+  órdenes que aún no tienen trazo, que planea juntas las alturas de capas de todas las tallas para que una orden pueda
+  necesitar menos tendidos.
 - **Exportaciones.** Un reporte PDF, un libro de Excel cuyas cifras son fórmulas vivas, tablas CSV y un archivo de
   entrega JSON que otra aplicación puede leer.
 - **Inglés y español**, en la página y en las exportaciones, con yardas y pulgadas o metros y centímetros.

@@ -75,7 +75,7 @@ owner's settled list, updated Dec 19, 2026.
 32. A splice allowance (per fabric until Dec 23, one site value since, 57) is optional and off by default; when on, each roll joint on a known marker costs one
     marker's pieces, with the rolls counted on the lay length, as the fabric rolls are (Dec 19 review).
 33. The published sample keeps its own 40 plies while it is unchanged; any edit makes the order the person's own.
-34. Step 2, a joint solver that picks the size ratios itself, is not part of this step.
+34. Step 2, a joint solver that picks the size ratios itself, was not part of this step; it came on Dec 25 (62).
 
 ## The page
 
@@ -209,3 +209,14 @@ owner's settled list, updated Dec 19, 2026.
     shared settings never saved ("Own run only, otherwise it would be very confusing for each user"), no sign-in,
     accounts or team mode, and the line "Public demo: nothing is kept. Run and export as many times as you like." on
     every screen. With the switch off the app is unchanged; no figure changes either way.
+
+## Settled Dec 25 (ratio markers, step 2)
+
+62. In estimate mode a joint ply-height search plans the ply heights of every line of a fabric and color group
+    together (SPEC AC37), on the owner's Dec 19 decisions: ply heights come from the calculation, the maximum plies
+    the only cap, the preferred lowest ply height a preference; keep a style family together a preference, on by
+    default; up to 30 s, the quick plan shown at once and replaced when the search is done. Its plan replaces the
+    quick plan only when it has fewer spreads, fewer pieces over or fewer spreads under the floor, in that order, so
+    no figure moves otherwise. It runs HiGHS (MIT licence) on the machine, bounded by a node count, so the same order
+    gives the same plan every time. The public demo shows the quick plan only, with a line that the search runs on
+    your own computer (the owner, Dec 25: "Quick plan on demo").

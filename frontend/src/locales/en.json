@@ -473,6 +473,11 @@
       "rolls": "Rolls",
       "roll": "Roll, {u}",
       "total": "Total"
+    },
+    "search": {
+      "running": "Looking for fewer spreads: planning ply heights across every size together. The plan below is the quick plan until then.",
+      "fewer": "Planning ply heights across every size together saved {n} spread over the quick plan. | Planning ply heights across every size together saved {n} spreads over the quick plan.",
+      "demo": "The public demo shows the quick plan. On your own computer the calculator also plans ply heights across every size together, which can need fewer spreads."
     }
   },
   "calc": {

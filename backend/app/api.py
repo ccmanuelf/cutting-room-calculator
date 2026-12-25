@@ -229,11 +229,15 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return request.app.state.heavy.turn(demo_on(request))
 
     @router.post("/preview")
-    def preview(body: dict, request: Request, lang: str = "en", units: str = "us", me: Who = Depends(person),
-                session: Session = Depends(db)) -> dict:
-        """The live answer: worked out on every change, never saved."""
+    def preview(body: dict, request: Request, lang: str = "en", units: str = "us", plan: str = "full",
+                me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        """The live answer: worked out on every change, never saved. `plan=quick` skips the joint ply-height search, so
+        the page shows the quick plan at once and asks again for the searched one (owner's decision, Dec 19)."""
+        if plan not in ("quick", "full"):
+            raise HTTPException(422, "plan is quick or full")
         with heavy(request):
-            return with_math(service.preview_view(session, me, body), lang, units, profile_names(session))
+            return with_math(service.preview_view(session, me, body, plan == "full"), lang, units,
+                             profile_names(session))
 
     @router.get("/sample")
     def sample(me: Who = Depends(person)) -> dict:

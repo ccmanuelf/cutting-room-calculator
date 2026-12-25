@@ -30,6 +30,7 @@ import { shippedName } from '@/lib/names'
 import { blankLine, checkLine, copyLine, countedLines, DEFAULT_CHOICES, fieldsFor, formFromFill, isBlank, planBody, readNumber } from '@/lib/order'
 import { keptOneRun } from '@/lib/oneRunKept'
 import { convertLengths, convertOneRun, keepPlan, keptPlan, planOwner } from '@/lib/planKept'
+import { searchNote, wantsSearch } from '@/lib/planSearch'
 import { guideSettingsDiffer } from '@/lib/result'
 import { session } from '@/lib/session'
 import { sampleLine, sampleWord } from '@/lib/sample'
@@ -92,6 +93,8 @@ const covered = ref<KeptOneRun['covered']>([])
 
 const view = ref<Result | null>(null)
 const problem = ref('')
+// The joint ply-height search is running for the answer shown (refresh, below).
+const searching = ref(false)
 const saving = ref(false)
 const savedId = ref<number | null>(null)
 // The settings version the saved result was figured on, so a saved order brought back to the tab reads Saved only
@@ -335,6 +338,7 @@ watch([lines, mode, choices, oneRunSite, keptFabric, locale, units, profileId, p
   clearTimeout(timer)
   if (!canRun.value || !profileId.value || !counted.value.length) {
     asked++
+    searching.value = false
     view.value = null
     problem.value = ''
     return
@@ -350,14 +354,25 @@ onBeforeUnmount(() => {
 })
 
 const apiUnits = () => (units.value === 'metric' ? 'metric' : 'us')
+// The quick plan shows at once; when an estimate group could still do better, the page asks again for the joint
+// ply-height search and shows its plan in place of the quick one (owner's decision, Dec 19: up to 30 s, quick first).
 async function refresh() {
   const mine = ++asked
+  searching.value = false
   try {
-    const answer = await api.preview(body(counted.value), locale.value as Lang, apiUnits())
+    const sent = body(counted.value)
+    const answer = await api.preview(sent, locale.value as Lang, apiUnits(), 'quick')
     if (mine !== asked)
       return
     view.value = answer
     problem.value = ''
+    if (!wantsSearch(answer.output.plan_search))
+      return
+    searching.value = true
+    const searched = await api.preview(sent, locale.value as Lang, apiUnits())
+    if (mine !== asked)
+      return
+    view.value = searched
   }
   catch (error) {
     if (mine !== asked)
@@ -365,7 +380,17 @@ async function refresh() {
     view.value = null
     problem.value = error instanceof Error ? error.message : String(error)
   }
+  finally {
+    if (mine === asked)
+      searching.value = false
+  }
 }
+const searchLine = computed(() => {
+  const note = view.value && !partialLines.value.length ? searchNote(view.value.output.plan_search, searching.value) : null
+  if (!note)
+    return ''
+  return note.key === 'cut.search.fewer' ? t(note.key, { n: note.n }, note.n) : t(note.key)
+})
 
 async function save() {
   if (partialLines.value.length || !counted.value.length || saving.value || savedId.value !== null)
@@ -374,6 +399,7 @@ async function save() {
   try {
     const result = await api.run(body(counted.value), locale.value as Lang, apiUnits())
     asked++
+    searching.value = false
     view.value = result
     savedId.value = result.id
     savedVersion.value = result.settings_version
@@ -683,6 +709,7 @@ const oneRunUnit = (key: string) => {
             </template>
           </PlanAnswer>
           <p v-if="guideNote" class="problem" data-testid="guide-differs">{{ guideNote }}</p>
+          <p v-if="searchLine" role="status" class="search-note" data-testid="plan-search">{{ searchLine }}</p>
           <p v-if="problem" role="alert" class="problem" data-testid="problem">{{ problem }}</p>
         </div>
         <OrderPanel
@@ -781,6 +808,7 @@ const oneRunUnit = (key: string) => {
 .pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); margin-left: auto; }
 .pick select { height: 40px; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 0 8px; font-size: 15px; color: var(--foreground); }
 .reader { padding-top: 20px; color: var(--muted-foreground); }
+.search-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-size: 15px; }
 .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .one { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-top: 14px; }
 .one legend { padding: 0 6px; font-size: 15px; font-weight: 700; }

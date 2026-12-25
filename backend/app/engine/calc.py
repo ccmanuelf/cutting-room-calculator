@@ -10,6 +10,7 @@ import math
 from collections import OrderedDict
 from dataclasses import dataclass
 
+from .joint import joint_search, lower_bound_spreads, rank_of
 from .layplan import PlanError, Segment, Spread, mixed_marker_spreads, plan_estimate_group
 from .rounding import places, plain
 from .settings import legal_hours_per_week
@@ -198,8 +199,12 @@ def _fabric_value(fabric: dict, site: dict, key: str, site_key: str):
 
 
 def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], choices: dict,
-                  limits: Limits = Limits()):
-    """All spreads for the order, plus warnings and errors by row."""
+                  limits: Limits = Limits(), search: bool = True, report: dict | None = None):
+    """All spreads for the order, plus warnings and errors by row.
+
+    With `search` on (and not on the public demo, the owner's pick of Dec 25), each estimate group's quick plan is then
+    handed to the joint ply-height search (joint.py), whose plan replaces it only when it ranks better. `report`, when
+    given, gets what the search did: see `plan_search` in calculate's result."""
     groups: OrderedDict[tuple[str, str], list[int]] = OrderedDict()
     for i, line in enumerate(lines):
         groups.setdefault((line["fabric_type"], line["color"]), []).append(i)
@@ -288,7 +293,7 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
                 raise InputError("This order has too many lay shapes to search in one run; split it into more than one "
                                  "order")
             try:
-                packed, _, stopped = plan_estimate_group(lines, rows, table, e_yd, p_max, allow_over,
+                packed, over, stopped = plan_estimate_group(lines, rows, table, e_yd, p_max, allow_over,
                                                          tolerance_for(rows), optimize, floor, keep_styles,
                                                          limits.search_work)
             except PlanError as err:
@@ -299,6 +304,26 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
             if stopped:
                 warnings.append(f"{group}: the lay plan search stopped at its work limit on this large group, so the "
                                 "plan cuts the order but may not use the fewest spreads; splitting the order can help")
+            # A quick plan with the fewest spreads the fabric allows, nothing over and no spread under the floor is
+            # already the best the search could find, so the search is skipped.
+            quick_rank = rank_of(packed, over, floor)
+            searchable = quick_rank > (lower_bound_spreads(lines, rows, table - e_yd, p_max), 0, 0)
+            if report is not None and searchable:
+                report["can_improve"] = True
+            if search and searchable and not limits.demo:
+                found = joint_search(lines, rows, table, e_yd, p_max, allow_over, tolerance_for(rows), floor,
+                                     keep_styles, packed)
+                better = found is not None and rank_of(found.packed, found.over, floor) < quick_rank
+                if report is not None:
+                    report["groups"].append({"group": group, "quick_spreads": len(packed),
+                                             "spreads": len(found.packed) if better else len(packed),
+                                             "quick_over": int(over), "over": found.over if better else int(over),
+                                             "improved": better, "stopped": bool(found and found.stopped)})
+                if found is not None and found.stopped:
+                    warnings.append(f"{group}: the ply-height search stopped at its time limit, so the plan may not use "
+                                    "the fewest spreads")
+                if better:
+                    packed = found.packed
             if len(spreads) + len(packed) > limits.spreads:
                 raise _too_many_spreads(limits)
             for plies, segs in packed:
@@ -382,11 +407,17 @@ def planning_horizon(choices: dict) -> int:
 
 
 def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], choices: dict,
-              limits: Limits = Limits()) -> dict:
+              limits: Limits = Limits(), search: bool = True) -> dict:
+    """`search` off gives the quick plan only (the page's first answer while the joint search runs)."""
     lines = normalize_lines(raw_lines, fabric_types)
     horizon = planning_horizon(choices)
     ticketing = choices.get("ticketing", "stack")
-    spreads, warnings = build_spreads(lines, site, fabric_types, choices, limits)
+    report = {"can_improve": False, "groups": []}
+    spreads, warnings = build_spreads(lines, site, fabric_types, choices, limits, search, report)
+    if limits.demo:
+        state = "demo"
+    else:
+        state = "done" if search else "quick"
 
     a = float(site["spread_fixed_min"])
     b = float(site["spread_per_yd_min"])
@@ -598,4 +629,8 @@ def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], 
         "cost": {"labor_by_activity": cost, "labor": labor, "marker": marker_cost, "total": labor + marker_cost,
                  "per_piece": (labor + marker_cost) / n if n else 0.0},
         "warnings": warnings,
+        # What the joint ply-height search did: "done" (it ran on every estimate group it could improve), "quick" (the
+        # quick plan only, while the page waits for the search), or "demo" (the public demo plans quick only, Dec 25).
+        # can_improve says an estimate group's quick plan is not already the fewest spreads with nothing over.
+        "plan_search": {"state": state, "can_improve": report["can_improve"], "groups": report["groups"]},
     }

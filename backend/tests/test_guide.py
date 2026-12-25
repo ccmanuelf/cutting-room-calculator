@@ -80,7 +80,7 @@ def shown(server, example: dict, lang: str) -> dict[str, str]:
 
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_the_guide_has_its_worked_examples(lang) -> None:
-    assert len(guide(lang)) == 3
+    assert len(guide(lang)) == 4
     assert [len(e["expects"]) for e in guide(lang)] == [len(e["expects"]) for e in guide("en")]
 
 
