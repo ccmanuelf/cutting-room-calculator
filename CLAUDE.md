@@ -6,9 +6,11 @@ This repository is public. Everything committed here is published.
 
 The cutting room calculator turns an order into a lay plan (spreads, plies and lay lengths) and then into minutes by
 activity, fabric and marker yards, rolls, days of cutting, capacity in pieces and plies per week and per hour, and, for
-PowerUser and Admin only, cost per piece. It serves BOM usage and capacity planning, runs solo (no sign-in, Admin) or in
-team mode (Reader, Creator, PowerUser, Admin), keeps every settings change as a new version and every run as a saved
-result, and exports CSV, XLSX, PDF and the JSON hand-off file of Calculator conventions note v1.1 (`docs/CONVENTIONS.md`).
+PowerUser and Admin only, cost per piece. It serves BOM usage and capacity planning, runs locally by default, solo (no
+sign-in, Admin) or in team mode (Reader, Creator, PowerUser, Admin), or, with the demo switch on (off by default; README ›
+*Public demo*), as a public demo build on a free hosted web service that keeps nothing past a sleep or restart. It keeps
+every settings change as a new version and every run as a saved result, and exports CSV, XLSX, PDF and the JSON
+hand-off file of Calculator conventions note v1.1 (`docs/CONVENTIONS.md`).
 `SPEC.md` is the approved spec; its known answers are the pass bar.
 
 ## Definition of done
