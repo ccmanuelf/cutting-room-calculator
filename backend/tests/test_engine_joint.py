@@ -299,3 +299,17 @@ def test_a_newer_live_answer_stops_the_older_ones_search(server):
     groups = answers["first"]["output"]["plan_search"]["groups"]
     assert groups and all(g["stopped"] and not g["improved"] for g in groups)
     assert not [w for w in answers["first"]["output"]["warnings"] if "ply-height search" in w]
+
+
+def test_a_single_long_line_plans_in_seconds_not_at_the_cap():
+    # One line of 2,984 pieces at 2.178 yd on the shipped settings: its quick plan already has the fewest spreads a
+    # ply of whole pieces allows, so there is nothing to search. Before that bound the search ran about 15 s to find
+    # no better plan.
+    s, fabrics = site_and_fabrics()
+    one = [{"item": "X", "size": "", "color": "Black", "fabric_type": next(iter(fabrics)), "quantity": 2984,
+            "yd_per_piece": 2.178, "perimeter_in": 60}]
+    for choices in (EXACT, OVER):
+        start = time.monotonic()
+        result = calculate(s, fabrics, one, choices)
+        assert time.monotonic() - start < 5
+        assert result["plan_search"] == {"state": "done", "can_improve": False, "groups": []}

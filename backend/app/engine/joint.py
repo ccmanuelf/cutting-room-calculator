@@ -61,9 +61,15 @@ def _whole(value: float) -> int:
 
 def lower_bound_spreads(lines: list[dict], indexes: list[int], capacity: float, p_max: int) -> int:
     """No plan has fewer spreads than ((yards of pieces ordered) ÷ ((usable table length) × (maximum plies))), rounded
-    up."""
+    up; nor, for any one line, than ((pieces ordered) ÷ ((pieces that fit one table length) × (maximum plies))),
+    rounded up, since a spread's ply holds only whole pieces."""
     need = sum(int(lines[i]["quantity"]) * float(lines[i]["yd_per_piece"]) for i in indexes)
-    return max(1, math.ceil(need / (capacity * p_max) - EPS))
+    bound = math.ceil(need / (capacity * p_max) - EPS)
+    for i in indexes:
+        fit = math.floor(capacity / float(lines[i]["yd_per_piece"]) + EPS)
+        if fit >= 1:
+            bound = max(bound, math.ceil(int(lines[i]["quantity"]) / (fit * p_max) - EPS))
+    return max(1, bound)
 
 
 class _Stop(Exception):
