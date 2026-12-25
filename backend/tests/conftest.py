@@ -1,15 +1,14 @@
 """The real app, on a real server and port, serving a small made-up frontend."""
 
-import socket
-import threading
-import time
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-import uvicorn
 
 from app.main import create_app
+
+from .live_server import serving
 
 
 @pytest.fixture(scope="module")
@@ -24,24 +23,17 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return dist
 
 
+@pytest.fixture(autouse=True, scope="session")
+def no_demo_from_the_shell() -> Iterator[None]:
+    """A shell with CRC_DEMO or CRC_ALLOWED_HOSTS exported can't turn the suite into the public demo: both are cleared
+    for the run and put back after it. The demo's own tests turn it on through create_app(demo=True)."""
+    saved = {name: os.environ.pop(name) for name in ("CRC_DEMO", "CRC_ALLOWED_HOSTS") if name in os.environ}
+    yield
+    os.environ.update(saved)
+
+
 @pytest.fixture(scope="module")
 def server(site: Path) -> Iterator[tuple[str, int]]:
-    # The port is bound here and the socket handed to uvicorn, so no other process can take it in between.
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    port = listener.getsockname()[1]
-    app = create_app(site, db_path=site.parent / "calculator.sqlite")
-    running = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    thread = threading.Thread(target=running.run, kwargs={"sockets": [listener]}, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 10
-    while not running.started:
-        if not thread.is_alive():
-            raise RuntimeError("The server stopped before it started: see its log above")
-        if time.monotonic() > deadline:
-            raise RuntimeError("The server did not start within 10 seconds")
-        time.sleep(0.01)
-    yield "127.0.0.1", port
-    running.should_exit = True
-    thread.join(timeout=10)
-    listener.close()
+    # The demo pinned off, whatever the environment says (test_demo.py starts its own).
+    with serving(create_app(site, db_path=site.parent / "calculator.sqlite", demo=False)) as address:
+        yield address

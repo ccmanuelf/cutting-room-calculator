@@ -18,7 +18,8 @@ from .api import build_router
 from .store import make_sessionmaker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-# The app listens on 127.0.0.1 only. Answering only these host names keeps a web page that points its own domain at
+# The app listens on 127.0.0.1 only (the public demo's start command binds 0.0.0.0 behind the host's proxy: README ›
+# Public demo). Answering only these host names keeps a web page that points its own domain at
 # 127.0.0.1 (DNS rebinding) from reading or changing the data through the browser.
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 # The public demo (CRC_DEMO=1): every browser is its own anonymous visitor, named by this cookie, and the host names in

@@ -26,7 +26,8 @@ FAILED_LIMIT = 5
 FAILED_WINDOW_S = 15 * 60
 _failed: dict[str, list[float]] = {}
 _failed_lock = threading.Lock()
-# The stored name of a public demo visitor's runs (no user name holds a colon). The visitor's own id is never shown.
+# The stored name of a public demo visitor's runs (no user name holds a colon). The visitor's own id is never shown on
+# screen or in an export (test_demo.py checks the session, the run, the list and the CSV, XLSX, PDF and JSON exports).
 DEMO_NAME = "app:demo"
 
 
@@ -123,7 +124,7 @@ def no_accounts_in_demo(request: Request) -> None:
 
 
 def no_shared_change(person: Who) -> None:
-    """On the public demo nothing shared is saved; a value changes for one run only."""
+    """On the public demo no shared setting or site profile is saved; a value changes for one run only."""
     if person.visitor:
         raise HTTPException(403, "The public demo keeps no shared changes: change values for your own run only")
 

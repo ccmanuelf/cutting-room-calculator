@@ -1,5 +1,5 @@
-"""The public demo (CRC_DEMO=1), through the real server: every browser its own anonymous visitor, nothing shared
-written, nobody able to lock the app, and the same figures as the app without the demo."""
+"""The public demo (CRC_DEMO=1), through the real server: every browser its own anonymous visitor, no shared setting
+or site profile written, nobody able to lock the app, and the same figures as the app without the demo."""
 
 from __future__ import annotations
 
@@ -7,45 +7,20 @@ import http.client
 import io
 import json
 import os
-import socket
-import threading
-import time
 from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import openpyxl
 import pytest
-import uvicorn
 
 from app.main import VISITOR_COOKIE, create_app
 from app.store import make_sessionmaker, set_mode
 
 from .http_client import WORKED_LINE, call, ok, profile_id
+from .live_server import serving
 from .pdftext import pdf_text
 
 DEMO_HOST = "crc-demo.example"
-
-
-@contextmanager
-def serving(app) -> Iterator[tuple[str, int]]:
-    """The app on a real server and port, as conftest.server starts it."""
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    port = listener.getsockname()[1]
-    running = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    thread = threading.Thread(target=running.run, kwargs={"sockets": [listener]}, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 10
-    while not running.started:
-        assert thread.is_alive() and time.monotonic() < deadline, "the server did not start"
-        time.sleep(0.01)
-    try:
-        yield "127.0.0.1", port
-    finally:
-        running.should_exit = True
-        thread.join(timeout=10)
-        listener.close()
 
 
 def app_with_hosts(site: Path, name: str, demo: bool, hosts: str):
@@ -287,3 +262,9 @@ def test_a_one_run_change_gives_the_figures_the_app_gives_without_the_demo(demo,
         assert solo_words in off_pdf and demo_words not in off_pdf
         on_xlsx = _cells(browser.call("GET", f"/api/runs/{on['id']}/export/xlsx?lang={lang}")[1])
         assert demo_words in on_xlsx and solo_words not in on_xlsx
+
+
+def test_the_shared_server_is_never_the_demo(server) -> None:
+    """conftest.server pins the demo off, and the shell's CRC_DEMO is cleared for the run (conftest)."""
+    assert "CRC_DEMO" not in os.environ
+    assert ok(server, "GET", "/api/session")["demo"] is False

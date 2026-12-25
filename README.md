@@ -22,7 +22,8 @@ with good default values that the people who set them can change.
   app can read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json`
   is one, made by running the guide's worked example; it never carries a rate or a cost.
 - **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The
-  backend listens on 127.0.0.1 only, and the data stays in one SQLite file, `backend/data/` by default or the path in
+  backend listens on 127.0.0.1 only (the public demo's start command binds 0.0.0.0 behind the host's proxy: README ›
+  *Public demo*), and the data stays in one SQLite file, `backend/data/` by default or the path in
   `CRC_DB_PATH`.
 
 ## Install
@@ -74,8 +75,9 @@ them from there. `npm run dev` stops if its port is taken, instead of moving to 
 
 ## Public demo
 
-One environment switch turns the app into a public demo for a hosted web service, where nothing is kept for long and
-nobody can lock the app (SPEC AC36). It is off unless set:
+One environment switch turns the app into a public demo for a hosted web service, where no shared setting or site
+profile is saved, a visitor's own runs last only as long as the host's disk, and nobody can lock the app (SPEC AC36). It
+is off unless set:
 
 - `CRC_DEMO=1`: each browser is its own anonymous visitor, a PowerUser with no sign-in, who sees only its own saved
   results and last inputs; sign-in, accounts, the solo/team switch and every shared save (settings, site profiles)

@@ -203,8 +203,9 @@ owner's settled list, updated Dec 19, 2026.
 
 ## Settled Dec 23 (the public demo)
 
-61. One switch, `CRC_DEMO=1`, makes the hosted public demo (SPEC AC36): nothing kept ("It doesn't matter if these do
-    not save data"), each browser its own anonymous visitor with its own runs and exports, every visitor a PowerUser,
+61. One switch, `CRC_DEMO=1`, makes the hosted public demo (SPEC AC36): no shared setting or site profile saved
+    and a visitor's runs kept only as long as the host's disk ("It doesn't matter if these do not save data"), each
+    browser its own anonymous visitor with its own runs and exports, every visitor a PowerUser,
     shared settings never saved ("Own run only, otherwise it would be very confusing for each user"), no sign-in,
     accounts or team mode, and the line "Public demo: nothing is kept. Run and export as many times as you like." on
     every screen. With the switch off the app is unchanged; no figure changes either way.
