@@ -10,11 +10,14 @@ fabric, and lists no products, styles or fabrics: you type what you are cutting.
 
 ## Try it online
 
-The public demo's address is https://cutting-room-calculator.onrender.com. It opens on a sample order, so you see an
-answer before you type anything; the first open after a quiet spell takes about a minute while the free host wakes up.
-Your runs are not kept for long: each browser sees only its own, cleared when the free host sleeps, restarts or
-redeploys, and settings change for your own run only. Two lines at the top of every screen say so: nothing is kept,
-and what you type goes to the demo's server, where other visitors don't see it.
+The public demo will be at https://cutting-room-calculator.onrender.com once it is online. It will open on a sample
+order, so you see an answer before you type anything; the first open after a quiet spell can take about a minute while
+the free host wakes up ([Render's free-tier docs](https://render.com/docs/free)). Each browser sees only its own runs,
+and settings change for your own run only. Two lines at the top of every screen read "Public demo: nothing is kept.
+Run and export as many times as you like." and "What you type goes to this demo's server; other visitors don't see
+it." What is kept, and where: your runs and last inputs stay on the demo's server, unseen by other visitors, until the
+free host's disk is wiped, which happens when it sleeps, restarts or redeploys; the last order on the first screen also
+stays in your own browser's storage on your computer, so a return visit opens on it.
 
 ## What you get
 
@@ -32,7 +35,8 @@ and what you type goes to the demo's server, where other visitors don't see it.
 ## How it works
 
 - **Results show their math**: *See the math* gives every number as a named formula, every group in parentheses, then
-  with this order's numbers. **Every value shows its source** (default, estimated, legal maximum or entered).
+  with this order's numbers. **Every value shows its source** (default, estimated, legal maximum, entered or before this
+  setting).
 - **Built on published methods**, checked against published studies and long floor experience. The in-app User Guide
   explains each method, and every worked example in it is also a test.
 - **Defaults are a starting point**, not "the right" values: each shop tunes them to its own tables, crews and times.
@@ -211,12 +215,16 @@ para cualquier taller que corte tela, y no trae listas de productos, estilos ni 
 
 ### Pruébela en línea
 
-La dirección de la demostración pública es https://cutting-room-calculator.onrender.com. Abre con una orden de muestra,
-así que ve una respuesta antes de escribir nada; la primera vez que se abre después de un rato sin uso tarda cerca de un
-minuto, mientras el servidor gratuito despierta. Sus cálculos no se guardan por mucho tiempo: cada navegador ve solo los
-suyos, que se borran cuando el servidor gratuito se duerme, se reinicia o se vuelve a desplegar, y la configuración
-cambia solo para su propio cálculo. Dos líneas arriba de cada pantalla lo dicen: no se guarda nada, y lo que usted
-escribe se envía al servidor de la demostración, donde otros visitantes no lo ven.
+La demostración pública estará en https://cutting-room-calculator.onrender.com cuando esté en línea. Abrirá con una
+orden de muestra, así que verá una respuesta antes de escribir nada; la primera vez que se abra después de un rato sin
+uso puede tardar cerca de un minuto, mientras el servidor gratuito despierta
+([documentación del plan gratuito de Render](https://render.com/docs/free)). Cada navegador ve solo sus propios
+cálculos, y la configuración cambia solo para su propio cálculo. Dos líneas arriba de cada pantalla dicen "Demostración
+pública: no se guarda nada. Calcule y exporte cuantas veces quiera." y "Lo que escriba se envía al servidor de esta
+demostración; otros visitantes no lo ven." Qué se guarda, y dónde: sus cálculos y sus últimos datos quedan en el
+servidor de la demostración, sin que otros visitantes los vean, hasta que se borra el disco del servidor gratuito, lo
+que ocurre cuando se duerme, se reinicia o se vuelve a desplegar; la última orden de la primera pantalla también queda
+en el almacenamiento de su propio navegador, en su computadora, para que al volver se abra con ella.
 
 ### Qué incluye
 
@@ -237,7 +245,7 @@ escribe se envía al servidor de la demostración, donde otros visitantes no lo 
 
 - **Los resultados muestran su cálculo**: *Ver el cálculo* da cada número como una fórmula con nombre, cada grupo entre
   paréntesis, y luego con los números de esta orden. **Cada valor muestra su origen** (predeterminado, estimado, máximo
-  legal o capturado).
+  legal, capturado o antes de este ajuste).
 - **Basada en métodos publicados**, comparados con estudios publicados y con una larga experiencia en piso. La Guía de
   usuario dentro de la aplicación explica cada método, y cada ejemplo resuelto en ella también es una prueba.
 - **Los valores predeterminados son un punto de partida**, no "los valores correctos": cada taller los ajusta a sus
