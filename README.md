@@ -22,7 +22,8 @@ with good default values that the people who set them can change.
   app can read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json`
   is one, made by running the guide's worked example; it never carries a rate or a cost.
 - **Nothing leaves your machine**, as far as the backend's routes, the page's calls and the dependencies show. The
-  backend listens on 127.0.0.1 only, and the data stays in one SQLite file, `backend/data/` by default or the path in
+  backend listens on 127.0.0.1 only (the public demo's start command binds 0.0.0.0 behind the host's proxy: README ›
+  *Public demo*), and the data stays in one SQLite file, `backend/data/` by default or the path in
   `CRC_DB_PATH`.
 
 ## Install
@@ -71,6 +72,32 @@ To change them on your machine, copy `.env.example` to `.env` here, at the repos
 
 `frontend/ports.js` reads them, and the backend (`npm run backend`), the page (`npm run dev`) and the browser tests take
 them from there. `npm run dev` stops if its port is taken, instead of moving to another one.
+
+## Public demo
+
+One environment switch turns the app into a public demo for a hosted web service, where no shared setting or site
+profile is saved, a visitor's own runs last only as long as the host's disk, and nobody can lock the app (SPEC AC36). It
+is off unless set:
+
+- `CRC_DEMO=1`: each browser is its own anonymous visitor, a PowerUser with no sign-in, who sees only its own saved
+  results and last inputs; sign-in, accounts, the solo/team switch and every shared save (settings, site profiles)
+  answer 403, and a value changes for one run only. Every screen says it is the public demo.
+- `CRC_ALLOWED_HOSTS`: the host names the demo answers besides 127.0.0.1, localhost and [::1], comma separated (the
+  service's own address, for example `cutting-room-calculator.onrender.com`). It is read only with `CRC_DEMO=1`.
+- `CRC_DB_PATH`: where the store goes, as always (by default `backend/data/`).
+
+On Render, as a web service with the native Python runtime:
+
+```sh
+# Build command
+cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt
+# Start command
+cd backend && python -m uvicorn --factory app.main:create_app --host 0.0.0.0 --port $PORT --forwarded-allow-ips '*'
+```
+
+Environment: `CRC_DEMO=1`, `CRC_ALLOWED_HOSTS` set to the service's address, `PYTHON_VERSION=3.13.17` and
+`NODE_VERSION=22.22.2`. A free web service sleeps when idle and loses its disk when it sleeps, restarts or redeploys,
+so what visitors type is gone then.
 
 ## Test
 

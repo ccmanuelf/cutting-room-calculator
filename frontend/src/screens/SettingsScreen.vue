@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { exactNumber, savedBy, when } from '@/lib/format'
 import { shippedName } from '@/lib/names'
 import { parseNumber } from '@/lib/order'
+import { session } from '@/lib/session'
 import { siteLabel, siteNote, unitWord } from '@/lib/settingWords'
 import { fromShown, shownUnit, toShown, units } from '@/lib/units'
 import Sideways from '@/components/shared/Sideways.vue'
@@ -139,7 +140,7 @@ const selectClass = 'h-8 rounded-md border border-input bg-card px-2 text-body'
           {{ t('settings.version', { version: view.version, by: savedBy(view.created_by), at: when(view.created_at) }) }}
         </p>
         <p v-if="view && !editable" class="text-body text-muted-foreground" data-testid="read-only">
-          {{ t('settings.readOnly') }}
+          {{ session?.demo ? t('settings.demoOneRun') : t('settings.readOnly') }}
         </p>
       </CardContent>
     </Card>

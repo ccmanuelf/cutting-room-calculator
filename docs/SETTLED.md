@@ -200,3 +200,12 @@ owner's settled list, updated Dec 19, 2026.
     is a label and never changes a figure (57). While the sample is untouched the field shows Body (Cuerpo) and the
     request carries Body; editing it makes the order one's own and Bring the sample back restores it; a blank name gets
     the planner's own check and word. An order kept before this reads with the sample's fabric word.
+
+## Settled Dec 23 (the public demo)
+
+61. One switch, `CRC_DEMO=1`, makes the hosted public demo (SPEC AC36): no shared setting or site profile saved
+    and a visitor's runs kept only as long as the host's disk ("It doesn't matter if these do not save data"), each
+    browser its own anonymous visitor with its own runs and exports, every visitor a PowerUser,
+    shared settings never saved ("Own run only, otherwise it would be very confusing for each user"), no sign-in,
+    accounts or team mode, and the line "Public demo: nothing is kept. Run and export as many times as you like." on
+    every screen. With the switch off the app is unchanged; no figure changes either way.

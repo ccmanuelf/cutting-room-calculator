@@ -73,6 +73,8 @@ export interface SessionInfo {
   role?: Role
   configurator?: boolean
   can_run?: boolean
+  // The public demo (CRC_DEMO=1): every browser its own visitor, no shared setting or site profile saved.
+  demo?: boolean
 }
 
 export interface SettingEntry {

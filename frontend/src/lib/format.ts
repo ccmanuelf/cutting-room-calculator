@@ -116,12 +116,14 @@ export function exactNumber(value: number, unit?: string): string {
   return number(clean, Math.min(digits, 10))
 }
 
-/** Who saved something, in words: a person's name, or this computer in solo mode, or the starting settings. The
- * stored names "solo" and "seed" are the app's own, never shown as they are. */
+/** Who saved something, in words: a person's name, or this computer in solo mode, or the public demo, or the starting
+ * settings. The stored names "solo", "app:demo" and "seed" are the app's own, never shown as they are. */
 export function savedBy(name: string): string {
   const t = i18n.global.t
   if (name === 'solo')
     return t('who.solo')
+  if (name === 'app:demo')
+    return t('who.demo')
   if (name === 'seed')
     return t('who.seed')
   // The one version that folded fabric types into one set of cutting values (Dec 23); no user name holds a colon.
@@ -133,5 +135,5 @@ export function savedBy(name: string): string {
 /** The same, as a name alone: a table's "Run by" column. */
 export function savedByName(name: string): string {
   const t = i18n.global.t
-  return name === 'solo' ? t('who.soloName') : name === 'seed' ? t('who.seedName') : name === 'app:fold' ? t('who.appName') : name
+  return name === 'solo' ? t('who.soloName') : name === 'app:demo' ? t('who.demoName') : name === 'seed' ? t('who.seedName') : name === 'app:fold' ? t('who.appName') : name
 }
