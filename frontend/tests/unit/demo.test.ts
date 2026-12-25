@@ -16,12 +16,18 @@ vi.mock('@/screens/SettingsScreen.vue', async () => ({ default: (await import('v
 vi.mock('@/screens/SimpleScreen.vue', async () => ({ default: (await import('vue')).defineComponent({ render: () => null }) }))
 vi.mock('@/screens/SignInScreen.vue', async () => ({ default: (await import('vue')).defineComponent({ render: () => null }) }))
 
-// The public demo (CRC_DEMO=1): its line at the top of every screen, in the page's language, only when the session
+// The public demo (CRC_DEMO=1): its two lines at the top of every screen, in the page's language, only when the session
 // says demo; no Accounts tab (where the solo/team switch lives); settings read-only with the one-run line.
 
 const DEMO_LINE = {
   en: 'Public demo: nothing is kept. Run and export as many times as you like.',
   es: 'Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.',
+}
+
+// Its second line, under the first: where what the visitor types goes.
+const DEMO_SERVER_LINE = {
+  en: "What you type goes to this demo's server; other visitors don't see it.",
+  es: 'Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven.',
 }
 
 let mounted: VueApp | null = null
@@ -53,9 +59,10 @@ afterEach(() => {
 })
 
 describe('the public demo on the page', () => {
-  it.each(['en', 'es'] as const)('shows the demo line in %s when the session says demo, and no Accounts tab', async (lang) => {
+  it.each(['en', 'es'] as const)('shows both demo lines in %s when the session says demo, and no Accounts tab', async (lang) => {
     const host = await shell({ demo: true, role: 'PowerUser', configurator: true, can_run: true }, lang)
     expect(host.querySelector('[data-testid="demo-line"]')?.textContent?.trim()).toBe(DEMO_LINE[lang])
+    expect(host.querySelector('[data-testid="demo-server-line"]')?.textContent?.trim()).toBe(DEMO_SERVER_LINE[lang])
     const tabs = [...host.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim())
     expect(tabs).not.toContain(i18n.global.t('tabs.accounts'))
     expect(tabs).toContain(i18n.global.t('tabs.settings'))
@@ -71,7 +78,9 @@ describe('the public demo on the page', () => {
   it.each(['en', 'es'] as const)('shows no demo line in %s without the demo, and Accounts for the solo Admin', async (lang) => {
     const host = await shell({ demo: false, role: 'Admin', configurator: true, can_run: true }, lang)
     expect(host.querySelector('[data-testid="demo-line"]')).toBeNull()
+    expect(host.querySelector('[data-testid="demo-server-line"]')).toBeNull()
     expect(host.textContent).not.toContain(DEMO_LINE[lang])
+    expect(host.textContent).not.toContain(DEMO_SERVER_LINE[lang])
     expect([...host.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim())).toContain(i18n.global.t('tabs.accounts'))
   })
 

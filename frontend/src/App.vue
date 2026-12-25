@@ -60,6 +60,9 @@ function openPlan(inputs: Fill) {
     <p v-if="demo" class="shell-wrap demo-line" data-testid="demo-line">
       {{ t('app.demo') }}
     </p>
+    <p v-if="demo" class="shell-wrap demo-server-line" data-testid="demo-server-line">
+      {{ t('app.demoServer') }}
+    </p>
     <p v-if="loadError" role="alert" class="shell-wrap pt-5 text-destructive">
       {{ loadError }}
     </p>
@@ -108,5 +111,6 @@ function openPlan(inputs: Fill) {
 <style scoped>
 .tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 14px; }
 .demo-line { padding-top: 14px; font-size: 14px; font-weight: 600; color: var(--foreground); }
+.demo-server-line { padding-top: 2px; font-size: 14px; color: var(--muted-foreground); }
 .who { margin-left: auto; font-size: 14px; color: var(--muted-foreground); }
 </style>

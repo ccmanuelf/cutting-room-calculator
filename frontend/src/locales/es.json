@@ -4,7 +4,8 @@
     "loadError": "La página no pudo llegar al servidor de la calculadora. Inícielo con npm run backend y vuelva a cargar.",
     "subtitle": "Plan de corte, materiales y horas de corte",
     "footer": "Hecho por Manuel Campos para la industria manufacturera",
-    "demo": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera."
+    "demo": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.",
+    "demoServer": "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
   },
   "shell": {
     "language": "Idioma de la interfaz",
