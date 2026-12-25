@@ -246,8 +246,14 @@ def _cells(data: bytes) -> str:
     return "\n".join(str(c.value) for sheet in book for row in sheet.iter_rows() for c in row if c.value is not None)
 
 
+def _plan(output: dict) -> dict:
+    """A run's figures without the note on the joint ply-height search, which the demo leaves out (the owner's pick,
+    Dec 25: the demo plans quick only); the demo's own state is checked where these are used."""
+    return {k: v for k, v in output.items() if k != "plan_search"}
+
+
 def _figures(view: dict) -> dict:
-    return {k: v for k, v in view.items() if k not in ("id", "created_at", "created_by")}
+    return {k: (_plan(v) if k == "output" else v) for k, v in view.items() if k not in ("id", "created_at", "created_by")}
 
 
 def test_a_one_run_change_gives_the_figures_the_app_gives_without_the_demo(demo, server) -> None:
@@ -258,8 +264,10 @@ def test_a_one_run_change_gives_the_figures_the_app_gives_without_the_demo(demo,
     off = ok(server, "POST", "/api/runs?lang=es&units=metric", dict(body, profile_id=profile_id(server)), status=201)
     assert {(c["scope"], c["name"]) for c in on["one_run_changes"]} == {("site", "hours_per_week"), ("site", "max_plies")}
     assert _figures(on) == _figures(off)
-    assert browser.ok("POST", "/api/preview", body)["output"] == ok(server, "POST", "/api/preview",
-                                                                    dict(body, profile_id=profile_id(server)))["output"]
+    on_preview = browser.ok("POST", "/api/preview", body)["output"]
+    off_preview = ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server)))["output"]
+    assert _plan(on_preview) == _plan(off_preview)
+    assert (on_preview["plan_search"]["state"], off_preview["plan_search"]["state"]) == ("demo", "done")
     # The CSV export carries the same figures, and the report says where the run was made: the public demo, not
     # this computer, in both languages.
     on_csv = browser.call("GET", f"/api/runs/{on['id']}/export/csv?lang=en")[1]
@@ -378,7 +386,9 @@ def test_the_demo_refuses_an_order_past_its_plan_limits_and_the_app_plans_it(dem
     assert code == 422, data
     assert data["detail"] == ("Body · Black: the lay plan search is larger than the public demo allows; split the "
                               "order, or run the calculator on your own computer")
-    assert "work limit" not in str(ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server))))
+    # The quick plan is enough here: the app's own search of this group would run to its 30 s cap (AC37).
+    app_answer = ok(server, "POST", "/api/preview?plan=quick", dict(body, profile_id=profile_id(server)))
+    assert "work limit" not in str(app_answer)
     # Pieces short enough to give more lay shapes than the demo searches, on one line or in the whole order.
     short = dict(lines[0], quantity=99_000, yd_per_piece=0.01)
     code, data = browser.call("POST", "/api/preview", {"profile_id": _pid(browser), "lines": [short]}, language="es")
@@ -397,7 +407,8 @@ def test_the_sample_and_the_worked_example_give_the_same_figures_under_the_demo_
     for body in ({**sample, "profile_id": _pid(browser)}, {"profile_id": _pid(browser), "lines": [WORKED_LINE]}):
         on = browser.ok("POST", "/api/preview", body)
         off = ok(server, "POST", "/api/preview", dict(body, profile_id=profile_id(server)))
-        assert on["output"] == off["output"] and on["math"] == off["math"]
+        assert _plan(on["output"]) == _plan(off["output"]) and on["math"] == off["math"]
+        assert (on["output"]["plan_search"]["state"], off["output"]["plan_search"]["state"]) == ("demo", "done")
 
 
 def test_the_demo_exports_no_pdf_or_xlsx_past_its_spread_limit(site: Path) -> None:

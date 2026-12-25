@@ -473,6 +473,13 @@
       "rolls": "Rollos",
       "roll": "Rollo, {u}",
       "total": "Total"
+    },
+    "search": {
+      "running": "Buscando menos tendidos: planeando las alturas de capas de todas las tallas juntas. Mientras tanto, el plan que ve es el plan rápido.",
+      "fewer": "Planear las alturas de capas de todas las tallas juntas ahorró {n} tendido frente al plan rápido. | Planear las alturas de capas de todas las tallas juntas ahorró {n} tendidos frente al plan rápido.",
+      "demo": "La demostración pública muestra el plan rápido. En su propia computadora, la calculadora también planea las alturas de capas de todas las tallas juntas, lo que puede dar un plan mejor.",
+      "failed": "La búsqueda de menos tendidos no pudo terminar, así que se queda el plan rápido que ve.",
+      "better": "Planear las alturas de capas de todas las tallas juntas encontró un plan mejor que el plan rápido, con los mismos tendidos."
     }
   },
   "calc": {

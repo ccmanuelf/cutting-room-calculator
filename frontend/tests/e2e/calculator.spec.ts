@@ -227,6 +227,19 @@ test('two sizes on one shared marker need the length only once and make one mark
   await expect(page.getByTestId('marker-list').locator('tbody tr')).toHaveCount(2)
 })
 
+test('an estimate shows its quick plan, then the plan with ply heights planned across sizes', async ({ page }) => {
+  // The guide's example (Plan ply heights across sizes): S 100 and M 240 at 0.5 yd take two spreads in the quick
+  // plan and one of 20 plies when planned together (ratio markers step 2, the owner's decisions of Dec 19).
+  await firstVisit(page)
+  await page.getByRole('tab', { name: 'Guide' }).click()
+  await page.getByTestId('guide-example').filter({ hasText: '240' }).getByRole('button', { name: 'Try it' }).click()
+  await expect(page.getByRole('tab', { name: 'Plan an order' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('plan-search')).toHaveText(
+    'Planning ply heights across every size together saved 1 spread over the quick plan.')
+  await expect(page.getByTestId('marker-list')).toContainText('1 marker to make or print')
+  await expect(page.getByTestId('marker-list').locator('tbody tr')).toHaveCount(2)
+})
+
 test('each screen has at most one primary button', async ({ page }) => {
   await firstVisit(page)
   for (const name of ['Quick answer', 'Plan an order', 'Saved results', 'Settings', 'Guide', 'Accounts']) {

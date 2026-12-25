@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from collections.abc import Iterator
 from contextlib import nullcontext
 
@@ -22,7 +23,28 @@ USERNAME = re.compile(r"^[A-Za-z0-9._-]{2,40}$")
 MIN_PASSWORD = 10
 
 
+class LiveTurns:
+    """The newest live answer each person asked for, so an older one's search can stop."""
+
+    def __init__(self, keep: int = 10_000) -> None:
+        self.turns: dict[str, int] = {}
+        self.keep = keep
+        self.lock = threading.Lock()
+
+    def next(self, who: str) -> int:
+        with self.lock:
+            if len(self.turns) >= self.keep and who not in self.turns:
+                self.turns.pop(next(iter(self.turns)))
+            self.turns[who] = self.turns.get(who, 0) + 1
+            return self.turns[who]
+
+    def current(self, who: str, turn: int) -> bool:
+        with self.lock:
+            return self.turns.get(who) == turn
+
+
 def build_router(factory: sessionmaker[Session]) -> APIRouter:
+    live_turns = LiveTurns()
     router = APIRouter(prefix="/api")
 
     def db() -> Iterator[Session]:
@@ -229,11 +251,21 @@ def build_router(factory: sessionmaker[Session]) -> APIRouter:
         return request.app.state.heavy.turn(demo_on(request))
 
     @router.post("/preview")
-    def preview(body: dict, request: Request, lang: str = "en", units: str = "us", me: Who = Depends(person),
-                session: Session = Depends(db)) -> dict:
-        """The live answer: worked out on every change, never saved."""
+    def preview(body: dict, request: Request, lang: str = "en", units: str = "us", plan: str = "full",
+                live: str = "", me: Who = Depends(person), session: Session = Depends(db)) -> dict:
+        """The live answer: worked out on every change, never saved. `plan=quick` skips the joint ply-height search, so
+        the page shows the quick plan at once and asks again for the searched one (owner's decision, Dec 19)."""
+        if plan not in ("quick", "full"):
+            raise HTTPException(422, "plan is quick or full")
+        # Each live answer replaces the one before it from the same open page (`live`, a name the page picks when it
+        # opens): a search still running for an older edit stops (the separate review, Dec 25), so typing never piles
+        # searches up. Another page, tab or person keeps its own. A saved run is never stopped.
+        key = f"{me.inputs_key}\n{live[:40]}"
+        turn = live_turns.next(key)
         with heavy(request):
-            return with_math(service.preview_view(session, me, body), lang, units, profile_names(session))
+            return with_math(service.preview_view(session, me, body, plan == "full",
+                                                  lambda: not live_turns.current(key, turn)),
+                             lang, units, profile_names(session))
 
     @router.get("/sample")
     def sample(me: Who = Depends(person)) -> dict:

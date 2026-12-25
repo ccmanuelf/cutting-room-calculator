@@ -166,6 +166,31 @@ Line 1, Perimeter per piece: 60
 => Fabric, yd, marker 1: 100.22
 ```
 
+## Plan ply heights across sizes
+
+The quick plan plans each line on its own, and lines that land on the same ply height share a spread. The calculator then plans the ply heights of every line in a fabric and color together, so that pieces cut for a line = sum over its spreads of ((pieces per ply) × (plies)). This plan replaces the quick plan only when it needs fewer spreads, cuts fewer pieces over the order, or has fewer spreads under the **Preferred lowest ply height**, in that order; otherwise the quick plan stands. The page shows the quick plan at once and the new plan within 30 seconds, with a line saying how many spreads it saved. The public demo shows the quick plan only. Below, the quick plan needs two spreads (25 plies of 4 small, 30 plies of 8 medium); planned together, one spread of 20 plies with 5 small and 12 medium cuts both lines exactly.
+
+```example
+Line 1, Item: Shirt
+Line 1, Size: S
+Line 1, Color: Navy
+Line 1, Fabric type: Body
+Line 1, Quantity: 100
+Line 1, Fabric per piece: 0.5
+Line 1, Perimeter per piece: 60
+Line 2, Item: Shirt
+Line 2, Size: M
+Line 2, Color: Navy
+Line 2, Fabric type: Body
+Line 2, Quantity: 240
+Line 2, Fabric per piece: 0.5
+Line 2, Perimeter per piece: 60
+=> Marker length, yd, marker 1: 8.5
+=> Plies in all, marker 1: 20
+=> Pieces cut, line 1, marker 1: 100
+=> Pieces cut, line 2, marker 1: 240
+```
+
 ## People and minutes
 
 Spreading = (plies in all) × ((fixed minutes per ply) + ((minutes per yard) × (lay length))). Cutting = (spreads) × (pieces per marker) × (((perimeter) × (minutes per inch)) + ((drill holes) × (minutes per hole))). Bundling and ticketing counts each stack once; with tickets per piece it adds a time per piece. The cutting crew spreads, loads rolls and cuts: cutting crew minutes = (spreading) + (roll loading) + (cutting). The support crew does the rest: support crew minutes = (bundling and ticketing) + (plotter handling), plus marker making when it is on. With a support crew of 0, the cutting crew carries all of it. The people section and its tile give the crews' hours of work on the order: crew work hours = ((cutting crew minutes) + (support crew minutes)) ÷ (60); in the worked example above, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.

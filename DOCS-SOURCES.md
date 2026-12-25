@@ -65,6 +65,7 @@ registry and PyPI (`vite` and `vue-i18n` on 2026-12-21, from the same metadata i
 | `sqlalchemy` | `backend/requirements.in` | 2.1.9 | https://docs.sqlalchemy.org/en/21/ |
 | `openpyxl` | `backend/requirements.in` | 3.1.5 | https://openpyxl.readthedocs.io/en/stable/ |
 | `fpdf2` | `backend/requirements.in` | 2.9.0 | https://py-pdf.github.io/fpdf2/ |
+| `highspy` | `backend/requirements.in` | 1.16.0 | https://ergo-code.github.io/HiGHS/ |
 | `pytest` | `backend/requirements-dev.in` | 9.1.1 | https://docs.pytest.org/en/latest/ |
 | `httpx` | `backend/requirements-dev.in` | 0.29.0 | https://www.python-httpx.org/ |
 

@@ -166,6 +166,31 @@ Línea 1, Perímetro por pieza: 60
 => Tela, yd, trazo 1: 100.22
 ```
 
+## Planee las alturas de capas de todas las tallas
+
+El plan rápido planea cada línea por su cuenta, y las líneas que caen en la misma altura de capas comparten un tendido. Después la calculadora planea juntas las alturas de capas de todas las líneas de una tela y un color, de modo que piezas cortadas de una línea = suma en sus tendidos de ((piezas por capa) × (capas)). Este plan reemplaza al plan rápido solo si necesita menos tendidos, corta menos piezas de más sobre la orden o tiene menos tendidos bajo la **Altura de capas mínima preferida**, en ese orden; si no, se queda el plan rápido. La página muestra el plan rápido de inmediato y el nuevo plan en menos de 30 segundos, con una línea que dice cuántos tendidos ahorró. La demostración pública muestra solo el plan rápido. Abajo, el plan rápido necesita dos tendidos (25 capas de 4 chicas, 30 capas de 8 medianas); planeadas juntas, un tendido de 20 capas con 5 chicas y 12 medianas corta exactamente las dos líneas.
+
+```example
+Línea 1, Artículo: Camisa
+Línea 1, Talla: S
+Línea 1, Color: Marino
+Línea 1, Tipo de tela: Cuerpo
+Línea 1, Cantidad: 100
+Línea 1, Tela por pieza: 0.5
+Línea 1, Perímetro por pieza: 60
+Línea 2, Artículo: Camisa
+Línea 2, Talla: M
+Línea 2, Color: Marino
+Línea 2, Tipo de tela: Cuerpo
+Línea 2, Cantidad: 240
+Línea 2, Tela por pieza: 0.5
+Línea 2, Perímetro por pieza: 60
+=> Largo del trazo, yd, trazo 1: 8.5
+=> Capas en total, trazo 1: 20
+=> Piezas cortadas, línea 1, trazo 1: 100
+=> Piezas cortadas, línea 2, trazo 1: 240
+```
+
 ## Personas y minutos
 
 Tendido = (capas en total) × ((minutos fijos por capa) + ((minutos por yarda) × (largo del tendido))). Corte = (tendidos) × (piezas por trazo) × (((perímetro) × (minutos por pulgada)) + ((perforaciones) × (minutos por perforación))). Bultos y etiquetado cuenta cada bulto una vez; con etiqueta por pieza suma un tiempo por pieza. La cuadrilla de corte tiende, carga los rollos y corta: minutos de la cuadrilla de corte = (tendido) + (carga de rollos) + (corte). La cuadrilla de apoyo hace lo demás: minutos de la cuadrilla de apoyo = (bultos y etiquetado) + (manejo del plotter), más la hechura de trazos cuando está encendida. Con una cuadrilla de apoyo de 0, la cuadrilla de corte lo carga todo. La sección de personas y su ficha dan las horas de trabajo de las cuadrillas en la orden: horas de trabajo de las cuadrillas = ((minutos de la cuadrilla de corte) + (minutos de la cuadrilla de apoyo)) ÷ (60); en el ejemplo de arriba, ((433.9493) + (49.992)) ÷ (60) = 8.0657 h.
