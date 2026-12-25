@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
+from dataclasses import dataclass
 
 from .layplan import PlanError, Segment, Spread, mixed_marker_spreads, plan_estimate_group
 from .rounding import places, plain
@@ -30,6 +31,26 @@ MAX_ORDER_LAY_SHAPES = 1_000_000
 TEXT_LIMIT = 120
 MARKER_LIMIT = 40
 MAX_HORIZON_SHIFTS = 5
+
+
+@dataclass(frozen=True)
+class Limits:
+    """How large an order one run plans: the limits above by default. The public demo (CRC_DEMO=1) passes smaller ones
+    with `demo` on, and an order past them is refused with a message that names the demo, never planned another way:
+    a search that reaches the demo's work limit stops the run instead of keeping the plan it had (no figure differs
+    from the app's; an order is answered the same or refused)."""
+    spreads: int = MAX_SPREADS
+    search_work: int | None = None  # None: layplan.SEARCH_WORK_LIMIT
+    lay_shapes: int = MAX_LAY_SHAPES
+    order_lay_shapes: int = MAX_ORDER_LAY_SHAPES
+    demo: bool = False
+
+
+def _too_many_spreads(limits: Limits) -> InputError:
+    if limits.demo:
+        return InputError(f"This order needs more than {limits.spreads:,} spreads, past the public demo's limit; split "
+                          "it, or run the calculator on your own computer")
+    return InputError(f"This order needs more than {limits.spreads:,} spreads; split it into more than one order")
 
 
 def _number(line: dict, row: int, name: str, label: str) -> float:
@@ -176,7 +197,8 @@ def _fabric_value(fabric: dict, site: dict, key: str, site_key: str):
     return site[site_key] if value is None else value
 
 
-def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], choices: dict):
+def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], choices: dict,
+                  limits: Limits = Limits()):
     """All spreads for the order, plus warnings and errors by row."""
     groups: OrderedDict[tuple[str, str], list[int]] = OrderedDict()
     for i, line in enumerate(lines):
@@ -223,8 +245,8 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
                     lines[i]["splice_pieces"] = joins * s_
                 quantities = [q + joins * s_ for q, s_ in zip(quantities, sets, strict=True)]
             each, repeats, n, plies = mixed_marker_spreads(quantities, sets, p_max)
-            if len(spreads) + n > MAX_SPREADS:
-                raise InputError(f"This order needs more than {MAX_SPREADS:,} spreads; split it into more than one order")
+            if len(spreads) + n > limits.spreads:
+                raise _too_many_spreads(limits)
             if m + e_yd > table + 1e-9:
                 who = f"Row {lines[rows[0]]['no']}" if len(rows) == 1 else \
                     "Rows " + ", ".join(str(lines[i]["no"]) for i in rows)
@@ -251,23 +273,34 @@ def build_spreads(lines: list[dict], site: dict, fabric_types: dict[str, dict], 
         for rows in ([shared] if shared else []) + alone:
             for r in rows:
                 shapes = min(math.floor((table - e_yd) / lines[r]["yd_per_piece"]), lines[r]["quantity"]) * p_max
-                if shapes > MAX_LAY_SHAPES:
+                if shapes > limits.lay_shapes and limits.demo:
+                    raise InputError(f"Row {lines[r]['no']}: pieces this short ({plain(lines[r]['yd_per_piece'])} yd) "
+                                     "give more lay shapes than the public demo searches; give a known marker, or run "
+                                     "the calculator on your own computer")
+                if shapes > limits.lay_shapes:
                     raise InputError(f"Row {lines[r]['no']}: pieces this short ({plain(lines[r]['yd_per_piece'])} yd) give too many "
                                      "lay shapes to search; check the yards per piece, or give a known marker")
                 shapes_total += max(shapes, 0)
-            if shapes_total > MAX_ORDER_LAY_SHAPES:
+            if shapes_total > limits.order_lay_shapes and limits.demo:
+                raise InputError("This order has more lay shapes than the public demo searches in one run; split it, "
+                                 "or run the calculator on your own computer")
+            if shapes_total > limits.order_lay_shapes:
                 raise InputError("This order has too many lay shapes to search in one run; split it into more than one "
                                  "order")
             try:
                 packed, _, stopped = plan_estimate_group(lines, rows, table, e_yd, p_max, allow_over,
-                                                         tolerance_for(rows), optimize, floor, keep_styles)
+                                                         tolerance_for(rows), optimize, floor, keep_styles,
+                                                         limits.search_work)
             except PlanError as err:
                 raise InputError(str(err)) from err
+            if stopped and limits.demo:
+                raise InputError(f"{group}: the lay plan search is larger than the public demo allows; split the "
+                                 "order, or run the calculator on your own computer")
             if stopped:
                 warnings.append(f"{group}: the lay plan search stopped at its work limit on this large group, so the "
                                 "plan cuts the order but may not use the fewest spreads; splitting the order can help")
-            if len(spreads) + len(packed) > MAX_SPREADS:
-                raise InputError(f"This order needs more than {MAX_SPREADS:,} spreads; split it into more than one order")
+            if len(spreads) + len(packed) > limits.spreads:
+                raise _too_many_spreads(limits)
             for plies, segs in packed:
                 new = sorted({s.line for s in segs if lines[s.line]["new_marker"]})
                 spreads.append(
@@ -348,11 +381,12 @@ def planning_horizon(choices: dict) -> int:
     return int(value)
 
 
-def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], choices: dict) -> dict:
+def calculate(site: dict, fabric_types: dict[str, dict], raw_lines: list[dict], choices: dict,
+              limits: Limits = Limits()) -> dict:
     lines = normalize_lines(raw_lines, fabric_types)
     horizon = planning_horizon(choices)
     ticketing = choices.get("ticketing", "stack")
-    spreads, warnings = build_spreads(lines, site, fabric_types, choices)
+    spreads, warnings = build_spreads(lines, site, fabric_types, choices, limits)
 
     a = float(site["spread_fixed_min"])
     b = float(site["spread_per_yd_min"])

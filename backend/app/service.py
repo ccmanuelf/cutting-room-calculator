@@ -6,18 +6,18 @@ import copy
 import math
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, literal, select
 from sqlalchemy.orm import Session
 
-from .auth import Who, no_shared_change
-from .engine.calc import InputError, calculate, planning_horizon
+from .auth import DEMO_NAME, Who, no_shared_change
+from .engine.calc import InputError, Limits, calculate, planning_horizon
 from .engine.rounding import plain
 from .sample import apply_sample as _apply_sample
 from .engine.settings import (CUTTING_KEYS, OLD_FABRIC, cutting_values, fold_fabric_types, legal_hours_per_week, load_seed,
                               values)
 from .mathview import show_number
 from .store import DemoRun, LastInputs, Profile, Result, SettingsVersion, current_version, fold_version
-from . import words
+from . import limits, words
 
 RUN_CHOICES = {"overproduction_allowed", "ticketing", "optimize", "horizon_shifts", "keep_styles_together", "sample"}
 CHOICE_DEFAULTS = {"overproduction_allowed": False, "ticketing": "stack", "optimize": "fewest_spreads",
@@ -374,18 +374,7 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     except InputError as err:
         raise HTTPException(422, str(err)) from None
 
-    lines = []
-    for raw in body.get("lines") or []:
-        if not isinstance(raw, dict):
-            raise HTTPException(422, "An order line is not readable")
-        unknown = set(raw) - LINE_FIELDS
-        if unknown:
-            raise HTTPException(422, f"Unknown order line field: {sorted(unknown)[0]}")
-        if raw.get("fabric_type") is not None and not isinstance(raw["fabric_type"], str):
-            raise HTTPException(422, "An order line is not readable")  # a fabric is a name, typed as text
-        if raw.get("overproduction_pct") not in (None, "") and not person.configurator:
-            raise HTTPException(403, "Only a PowerUser or Admin sets an item's overproduction tolerance")
-        lines.append(dict(raw))
+    lines = [_order_line(raw, person) for raw in body.get("lines") or []]
 
     one_run = body.get("one_run") or {}
     for key in ("site", "fabric_types"):
@@ -405,13 +394,15 @@ def plan(db: Session, person: Who, body: dict) -> dict:
     # and selects no value, so every fabric the order names is cut with the site's one set of cutting values.
     fabrics = {line["fabric_type"]: cutting_values(site) for line in lines if isinstance(line.get("fabric_type"), str)}
     try:
-        output = calculate(site, fabrics, lines, choices)
+        output = calculate(site, fabrics, lines, choices, limits.DEMO_LIMITS if person.visitor else Limits())
     except InputError as err:
         raise HTTPException(422, str(err)) from None
     # Kept as codes with their values, written in the reader's language when read (words.note_text).
     output["flags"] = _flags(data, choices)
     output["warnings"] = [words.to_code(w) for w in output["warnings"]]
-    name = str(body.get("name") or "").strip()  # blank is kept blank: the views name it in their language
+    # Blank is kept blank: the views name it in their language. Cut to the saved result's own column, as the page's
+    # field is, so the inputs a rerun sends hold the name the result shows.
+    name = str(body.get("name") or "").strip()[:MAX_NAME]
     product = _about(body, "product", "Product or style", MAX_PRODUCT)
     description = _about(body, "description", "Description", MAX_DESCRIPTION)
     # One-run changes are kept with the inputs, so a rerun repeats them (the Dec 17 review found they were dropped).
@@ -419,6 +410,39 @@ def plan(db: Session, person: Who, body: dict) -> dict:
               "description": description, "one_run": one_run}
     return {"profile": prof, "version": version, "data": data, "inputs": inputs, "name": name, "changes": changes,
             "output": output, "base": complete(copy.deepcopy(version.data), prof.name)}
+
+
+TEXT_FIELDS = {"item", "size", "color", "fabric_type", "marker"}
+FLAG_FIELDS = {"new_marker", "allow_grouping"}
+NUMBER_TEXT_LIMIT = 40  # a number sent as text; the page sends numbers
+
+
+def _order_line(raw, person: Who) -> dict:
+    """An order line as it is worked out and kept: the fields the page sends, each a plain value of its kind (text,
+    a number or a number as short text, on/off), never a list or an object kept as sent. A marker is kept trimmed, as
+    the engine reads it. Values are checked further, row by row, by the engine (calc.normalize_lines)."""
+    if not isinstance(raw, dict):
+        raise HTTPException(422, "An order line is not readable")
+    unknown = set(raw) - LINE_FIELDS
+    if unknown:
+        raise HTTPException(422, f"Unknown order line field: {sorted(unknown)[0]}")
+    line = {}
+    for key, value in raw.items():
+        if key in FLAG_FIELDS:
+            if not isinstance(value, bool):
+                raise HTTPException(422, "New marker and grouping on an order line are on or off (true or false)")
+        elif key in TEXT_FIELDS:
+            if value is not None and not isinstance(value, str):
+                raise HTTPException(422, "An order line is not readable")  # a fabric, an item, a marker: typed text
+            if key == "marker" and value is not None:
+                value = value.strip()
+        elif value is not None and (isinstance(value, (bool, dict, list))
+                                    or isinstance(value, str) and len(value) > NUMBER_TEXT_LIMIT):
+            raise HTTPException(422, "An order line is not readable")
+        line[key] = value
+    if line.get("overproduction_pct") not in (None, "") and not person.configurator:
+        raise HTTPException(403, "Only a PowerUser or Admin sets an item's overproduction tolerance")
+    return line
 
 
 def _one_run_site(one_run: dict) -> dict:
@@ -445,6 +469,7 @@ def _one_run_site(one_run: dict) -> dict:
 
 # What the numbers are for, as the order names it (the owner, Dec 22): optional text that no calculation reads (test_product.py checks no figure changes).
 MAX_PRODUCT = 120
+MAX_NAME = 120  # store.Result.name
 MAX_DESCRIPTION = 240
 
 
@@ -487,8 +512,27 @@ def run_plan(db: Session, person: Who, body: dict) -> Result:
         last.inputs = p["inputs"]
     else:
         db.add(LastInputs(username=person.inputs_key, inputs=p["inputs"]))
+    if person.visitor:
+        db.flush()
+        trim_demo_store(db, person.visitor)
     db.commit()
     return row
+
+
+def trim_demo_store(db: Session, visitor: str) -> None:
+    """The public demo's store stays bounded: this visitor keeps their newest DEMO_RUNS_PER_VISITOR runs, the demo at
+    most DEMO_RUNS_TOTAL runs in all, oldest out, and a visitor with no run left loses their last inputs too (so there
+    are never more last inputs than runs). Without the demo nothing is removed."""
+    newest_first = select(DemoRun.result_id).order_by(DemoRun.result_id.desc())
+    gone = set(db.scalars(newest_first.where(DemoRun.visitor == visitor).offset(limits.DEMO_RUNS_PER_VISITOR)))
+    gone |= set(db.scalars(newest_first.offset(limits.DEMO_RUNS_TOTAL)))
+    if not gone:
+        return
+    db.execute(delete(DemoRun).where(DemoRun.result_id.in_(gone)))
+    db.execute(delete(Result).where(Result.id.in_(gone)))
+    kept = select(literal(f"{DEMO_NAME}:") + DemoRun.visitor)
+    db.execute(delete(LastInputs).where(LastInputs.username.startswith(f"{DEMO_NAME}:"),
+                                        LastInputs.username.not_in(kept)))
 
 
 def view_result(db: Session, person: Who, row: Result) -> dict:
@@ -505,19 +549,27 @@ def owns(db: Session, person: Who, row: Result) -> bool:
     return owner is not None and owner.visitor == person.visitor
 
 
+LISTED_RUNS = 50
+
+
 def list_results(db: Session, lang: str = "en", visitor: str | None = None) -> list[dict]:
-    query = select(Result).order_by(Result.id.desc())
+    """The saved results, newest first, with only the columns the list shows: the saved output and inputs stay unread
+    (a run's own route reads them). On the public demo, the visitor's newest LISTED_RUNS; local and team list every
+    run, so each one can be opened and run again."""
+    query = select(Result.id, Result.name, Result.created_at, Result.created_by, Result.profile_id,
+                   Result.output[("order", "quantity")].label("quantity"),
+                   Result.output[("order", "pieces_cut")].label("pieces_cut"),
+                   Result.inputs[("choices", "sample")].label("sample")).order_by(Result.id.desc())
     if visitor:
         query = query.where(Result.id.in_(select(DemoRun.result_id).where(DemoRun.visitor == visitor)))
-    rows = db.scalars(query).all()
+        query = query.limit(LISTED_RUNS)
+    rows = db.execute(query).all()
     names = {p.id: p.name for p in db.scalars(select(Profile)).all()}
     # A run of the sample lists its own name in the language, as it opens (words.sample_word, Dec 23 sweep).
-    return [{"id": r.id, "name": words.sample_word(words.order_name(r.name, lang), lang,
-                                                   bool(((r.inputs or {}).get("choices") or {}).get("sample"))),
+    return [{"id": r.id, "name": words.sample_word(words.order_name(r.name, lang), lang, bool(r.sample)),
              "created_at": r.created_at,
              "created_by": r.created_by, "profile": words.name(names.get(r.profile_id, ""), lang, set(names.values())),
-             "quantity": r.output.get("order", {}).get("quantity"),
-             "pieces_cut": r.output.get("order", {}).get("pieces_cut")} for r in rows]
+             "quantity": r.quantity, "pieces_cut": r.pieces_cut} for r in rows]
 
 
 # ----- settings ------------------------------------------------------------------------------------------------------

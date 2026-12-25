@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import words
 from .api import build_router
+from .limits import PREVIEW_RATE_LIMIT, RATE_WINDOW_S, BodyCap, Heavy, RateLimit, client_key, rate_bucket, say_json
 from .store import make_sessionmaker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -46,26 +47,48 @@ def _inline_script_hashes(index: Path) -> list[str]:
     return [f"'sha256-{base64.b64encode(hashlib.sha256(b.encode()).digest()).decode()}'" for b in bodies if b.strip()]
 
 
-def security_headers(frontend_dist: Path) -> dict[str, str]:
+def security_headers(frontend_dist: Path, demo: bool = False) -> dict[str, str]:
     scripts = " ".join(["'self'", *_inline_script_hashes(frontend_dist / "index.html")])
     # Inline style attributes are allowed: the chart and the grid set sizes and colours through them.
     csp = (f"default-src 'self'; script-src {scripts}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
            "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
            "frame-ancestors 'none'")
-    return {"Content-Security-Policy": csp, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
-            "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin"}
+    headers = {"Content-Security-Policy": csp, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+               "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin"}
+    if demo:  # the public demo is served on https only; a computer's own app on http://127.0.0.1 never says this
+        headers["Strict-Transport-Security"] = "max-age=31536000"
+    return headers
 
 
 def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None, demo: bool | None = None) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing in the page calls them (no orphans).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.demo = demo_from_env() if demo is None else demo
-    headers = security_headers(frontend_dist)
+    app.state.heavy = Heavy()
+    headers = security_headers(frontend_dist, app.state.demo)
 
+    # Middleware added first runs innermost: the body cap next to the routes, the security headers outermost, so every
+    # answer carries them, a refusal of a host name or a body included.
+    app.add_middleware(BodyCap)
     if app.state.demo:
+        app.state.rate = {"runs": RateLimit(), "preview": RateLimit(limit=PREVIEW_RATE_LIMIT)}
+
+        @app.middleware("http")
+        async def demo_rate_limit(request: Request, call_next):
+            """Each client calculates, saves and exports at most RATE_LIMIT times a minute, and previews at most
+            PREVIEW_RATE_LIMIT times, on a budget of its own (limits.py)."""
+            key = client_key(request.headers, request.client.host if request.client else None)
+            bucket = rate_bucket(request.method, request.url.path)
+            if bucket and not app.state.rate[bucket].allow(key):
+                lang = words.request_language(request.query_params.get("lang"), request.headers.get("accept-language"))
+                return say_json(lang, 429, "Too many requests from this address; wait a minute and try again",
+                                {"Retry-After": str(int(RATE_WINDOW_S))})
+            return await call_next(request)
+
         @app.middleware("http")
         async def demo_visitor(request: Request, call_next):
-            """Each browser is its own visitor, with no sign-in: a random id in an HttpOnly cookie (auth.who)."""
+            """Each browser is its own visitor, with no sign-in: a random id in an HttpOnly cookie (auth.who), always
+            Secure, since the demo is served on https only."""
             visitor = request.cookies.get(VISITOR_COOKIE, "")
             fresh = not VISITOR_ID.fullmatch(visitor)
             if fresh:
@@ -73,9 +96,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None,
             request.state.visitor = visitor
             response = await call_next(request)
             if fresh:
-                response.set_cookie(VISITOR_COOKIE, visitor, httponly=True, samesite="lax",
-                                    secure=request.url.scheme == "https")
+                response.set_cookie(VISITOR_COOKIE, visitor, httponly=True, samesite="lax", secure=True)
             return response
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts(app.state.demo))
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
@@ -92,7 +116,6 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_path: Path | None = None,
             exc = StarletteHTTPException(exc.status_code, words.say(exc.detail, lang), exc.headers)
         return await http_exception_handler(request, exc)
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts(app.state.demo))
     app.include_router(build_router(make_sessionmaker(db_path)))
     # Mounted last, so it can't shadow a route. A missing folder stops the server at startup: build the frontend first.
     app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")

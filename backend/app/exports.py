@@ -1057,7 +1057,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
 
     def header_row(ws, row: int, values: list, start: int = 1):
         for j, v in enumerate(values, start=start):
-            cell = ws.cell(row, j, v)
+            cell = ws.cell(row, j, _cell(v))
             cell.font, cell.fill, cell.border = head, band, boxed
 
     names = {code: code for code in math.inputs}
@@ -1073,15 +1073,15 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         sheets[p.key] = wb.create_sheet(sheet_name(p.title, wb.sheetnames, lang))
     inputs = wb.create_sheet(sheet_name(w["inputs_sheet"], wb.sheetnames, lang))
 
-    inputs.cell(1, 1, w["inputs_sheet"]).font = title_font
-    inputs.cell(2, 1, w["inputs_lead"]).font = muted
+    inputs.cell(1, 1, _cell(w["inputs_sheet"])).font = title_font
+    inputs.cell(2, 1, _cell(w["inputs_lead"])).font = muted
     header_row(inputs, 4, [w["step"], w["name"], w["code"], w["value"], w["unit"], w["from"]])
     row = 5
     for code, q in math.inputs.items():
-        inputs.cell(row, 2, q.label).font = body
-        inputs.cell(row, 3, code).font = code_font
-        inputs.cell(row, 4, q.value).font = strong
-        inputs.cell(row, 6, _source(q, w)).font = muted
+        inputs.cell(row, 2, _cell(q.label)).font = body
+        inputs.cell(row, 3, _cell(code)).font = code_font
+        inputs.cell(row, 4, _cell(q.value)).font = strong
+        inputs.cell(row, 6, _cell(_source(q, w))).font = muted
         define(code, inputs, row)
         row += 1
     for col, width in widths.items():
@@ -1094,30 +1094,30 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
             ws.column_dimensions[col].width = width
         named = f'{view["name"]} · {about(view)[0]}' if about(view)[0] else view["name"]
         ws.cell(1, 1, _cell(f'{w["section_of"].format(n=n, total=total)} · {w["app"]} · {named}')).font = muted
-        ws.cell(2, 1, p.title).font = title_font
+        ws.cell(2, 1, _cell(p.title)).font = title_font
         q = put(ws, 3, 1, p.question, Font(name=sans, size=12, color=K.INK))
         q.alignment = wrap
         ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=6)
         ws.row_dimensions[3].height = 32
         row = 5
-        ws.cell(row, 1, w["conditions"]).font = heading
+        ws.cell(row, 1, _cell(w["conditions"])).font = heading
         row += 1
         header_row(ws, row, [w["condition"], w["value"], "", w["marks"]], start=2)
         for label, value, tags, warn in p.conditions:
             row += 1
-            ws.cell(row, 2, label).font = body
+            ws.cell(row, 2, _cell(label)).font = body
             put(ws, row, 3, value, strong).alignment = Alignment(horizontal="left")
-            tag = ws.cell(row, 5, ", ".join(tags))
+            tag = ws.cell(row, 5, _cell(", ".join(tags)))
             tag.font = Font(name=sans, size=10, color=K.WARN if warn else K.MUTED)
             if warn:
                 tag.fill = warn_fill
         row += 2
-        ws.cell(row, 1, w["answer"]).font = heading
+        ws.cell(row, 1, _cell(w["answer"])).font = heading
         row += 1
         for cc in range(2, 7):
             for rr in range(row, row + 2 + len(p.lines)):
                 ws.cell(rr, cc).fill = answer_fill
-        ws.cell(row, 2, p.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        ws.cell(row, 2, _cell(p.label)).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
         big = put(ws, row + 1, 2, p.value, Font(name=display, bold=True, size=24, color=K.INK))
         big.alignment = Alignment(horizontal="left", vertical="center")
         put(ws, row + 1, 3, p.unit, Font(name=display, bold=True, size=12, color=K.MUTED))
@@ -1126,7 +1126,7 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
             put(ws, row + 2 + j, 2, text, Font(name=sans, bold=j == 0, size=10.5, color=K.MUTED))
         row += 3 + len(p.lines)
         for title, rows, _, _ in p.tables:
-            ws.cell(row, 1, title).font = heading
+            ws.cell(row, 1, _cell(title)).font = heading
             row += 1
             header_row(ws, row, rows[0], start=2)
             for r_ in rows[1:]:
@@ -1135,36 +1135,36 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
                     put(ws, row, j, v, body)
             row += 2
         for _, label, value, detail in p.tiles:
-            ws.cell(row, 2, label).font = body
+            ws.cell(row, 2, _cell(label)).font = body
             put(ws, row, 3, value, strong).alignment = Alignment(horizontal="left")
             put(ws, row, 4, detail, muted)
             row += 1
         row += 1
 
-        ws.cell(row, 1, w["math"]).font = heading
+        ws.cell(row, 1, _cell(w["math"])).font = heading
         row += 1
-        ws.cell(row, 1, w["math_xlsx_lead"]).font = muted
+        ws.cell(row, 1, _cell(w["math_xlsx_lead"])).font = muted
         row += 1
         for i, step in enumerate(math.steps, start=1):
             mine = [f for f in step["formulas"] if section_of(step["key"], f.code, costs) == p.key]
             if not mine:
                 continue
             row += 1
-            ws.cell(row, 1, step["title"]).font = Font(name=display, bold=True, size=11.5, color=K.INK)
+            ws.cell(row, 1, _cell(step["title"])).font = Font(name=display, bold=True, size=11.5, color=K.INK)
             row += 1
             header_row(ws, row, [w["step"], w["name"], w["code"], w["value"], w["unit"], w["formula"], w["numbers"]])
             row += 1
             for f in mine:
                 parts_ = f.parts(lang)
                 ws.cell(row, 1, i).font = muted
-                ws.cell(row, 2, f.label).font = body
-                ws.cell(row, 3, f.code).font = code_font
+                ws.cell(row, 2, _cell(f.label)).font = body
+                ws.cell(row, 3, _cell(f.code)).font = code_font
                 value = ws.cell(row, 4, "=" + mathview.excel(f.term, names) if formulas else f.value)
                 value.font = strong
                 if f.decimals is not None:
                     value.number_format = "0" if f.decimals == 0 else "0." + "0" * f.decimals
-                ws.cell(row, 5, f.unit).font = muted
-                ws.cell(row, 6, mathview.as_text(parts_["formula"])).font = body
+                ws.cell(row, 5, _cell(f.unit)).font = muted
+                ws.cell(row, 6, _cell(mathview.as_text(parts_["formula"]))).font = body
                 numbers_f = mathview.excel_values(f, names, lang)
                 if formulas and len(numbers_f) <= live.EXCEL_LIMIT:
                     numbers = ws.cell(row, 7, "=" + numbers_f)
@@ -1178,11 +1178,11 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
                 row += 1
 
     ws = summary
-    ws.cell(1, 1, w["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
+    ws.cell(1, 1, _cell(w["app"])).font = Font(name=display, bold=True, size=20, color=K.INK)
     ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
     ws.cell(3, 1, _cell(_meta(view, lang, units, tz))).font = muted
     ws.cell(4, 1, _cell(subject_line(view, lang))).font = Font(name=sans, bold=True, size=12, color=K.INK)
-    ws.cell(5, 1, w["answers"]).font = heading
+    ws.cell(5, 1, _cell(w["answers"])).font = heading
     header_row(ws, 6, [w["answer_col"], w["value"], w["unit"], w["detail"], w["go_to_sheet"]])
     keys = [p.key for p in parts]
     row = 6
@@ -1190,17 +1190,17 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
         row += 1
         for cc in range(1, 6):
             ws.cell(row, cc).fill = answer_fill
-        ws.cell(row, 1, cv.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        ws.cell(row, 1, _cell(cv.label)).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
         put(ws, row, 2, cv.value, Font(name=display, bold=True, size=16, color=K.INK))
         put(ws, row, 3, cv.unit, muted)
         put(ws, row, 4, cv.detail, muted)
         target = sheets[cv.section]
-        link = ws.cell(row, 5, w["section_n"].format(n=keys.index(cv.section) + 1, sheet=target.title))
+        link = ws.cell(row, 5, _cell(w["section_n"].format(n=keys.index(cv.section) + 1, sheet=target.title)))
         link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
         link.font = Font(name=sans, bold=True, color=K.PRIMARY, underline="single")
         ws.row_dimensions[row].height = 26
     row += 2
-    ws.cell(row, 1, w["standalone"]).font = muted
+    ws.cell(row, 1, _cell(w["standalone"])).font = muted
     for col, width in zip("ABCDE", (34, 18, 18, 70, 34), strict=True):
         ws.column_dimensions[col].width = width
 

@@ -45,6 +45,12 @@ function headers(json: boolean): Record<string, string> {
   return out
 }
 
+/** The server's own message on a refusal (its JSON detail, in the page's language), else the status text. */
+async function refusal(response: Response): Promise<ApiError> {
+  const data = await response.json().catch(() => ({}))
+  return new ApiError(response.status, typeof data.detail === 'string' ? data.detail : response.statusText)
+}
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -53,11 +59,9 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   })
   if (response.status === 204)
     return undefined as T
+  if (!response.ok)
+    throw await refusal(response)
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const detail = typeof data.detail === 'string' ? data.detail : response.statusText
-    throw new ApiError(response.status, detail)
-  }
   return data as T
 }
 
@@ -243,7 +247,7 @@ export async function download(id: number, kind: ExportKind, lang: Lang = 'en', 
   const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
   const response = await fetch(`/api/runs/${id}/export/${kind}?lang=${lang}&units=${units}&tz=${tz}`, { headers: headers(false) })
   if (!response.ok)
-    throw new ApiError(response.status, response.statusText)
+    throw await refusal(response)
   const disposition = response.headers.get('content-disposition') ?? ''
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `result-${id}.${kind}`
   const url = URL.createObjectURL(await response.blob())
