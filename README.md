@@ -71,8 +71,29 @@ below), and the data stays in one SQLite file, `backend/data/` by default or the
 A PDF report (a cover of one-line answers that link to stand-alone sections, then an appendix of full tables), an XLSX
 workbook with the same structure in which every figure is a formula on its Inputs sheet (change an input and every sheet
 follows; only the flags and warnings stay as the run found them), CSV tables, and the JSON hand-off file another app can
-read (Calculator conventions note v1.3, `docs/CONVENTIONS.md`). `examples/handoff.json` is one, made by running the
+read (Calculator conventions note v1.4, `docs/CONVENTIONS.md`). `examples/handoff.json` is one, made by running the
 guide's worked example; it never carries a rate or a cost.
+
+Since format version 2 the file also carries the capacity answer the page shows, copied from the saved result with no
+new arithmetic, so a core app such as ALB-SAM can compare its own plan with it:
+
+```json
+"capacity": {
+  "pieces_per_week": 48846.25547682986,
+  "plies_per_week": 814.1042579471643,
+  "pieces_per_hour": 1061.8751190615187,
+  "hours_per_week": 46.0,
+  "limited_by": "crew",
+  "efficiency_percent": 80
+}
+```
+
+Pieces and plies a week are at the order's own mix; pieces an hour are per hour of the working week; `hours_per_week`
+is the hours a week the answer used; `limited_by` names the resource that sets the pace (`crew`, `support`, `plotters`
+or `tables`, the cutting crew, the support crew, the plotters or the tables); `efficiency_percent` is the planned
+efficiency setting the run used. Once a core app reads the file, the core app's answer takes precedence: with
+variables of its own it may give a different answer, and that does not make this calculator wrong. The calculator is
+an optional add-on; a core app runs without it.
 
 ### Install
 
@@ -278,6 +299,16 @@ Los pasos para instalar, ejecutar y probar están en inglés, con sus comandos e
 página en el 5713. Los datos quedan en un archivo SQLite (`backend/data/`, o la ruta en `CRC_DB_PATH`), y fuera de la
 demostración pública el backend escucha solo en 127.0.0.1. Para montar la demostración pública en Render, vea
 [Public demo](#public-demo). La especificación está en `SPEC.md` y las decisiones detrás de ella en `docs/SETTLED.md`.
+
+El archivo de entrega JSON (nota de convenciones de las calculadoras v1.4, `docs/CONVENTIONS.md`; un ejemplo en
+`examples/handoff.json`) lleva, desde su formato 2, la respuesta de capacidad que muestra la página, copiada del
+resultado guardado sin cálculo nuevo, para que una aplicación central como ALB-SAM compare su propio plan con ella:
+piezas y capas por semana con la mezcla de la orden (`pieces_per_week`, `plies_per_week`), piezas por hora de la
+semana de trabajo (`pieces_per_hour`), las horas por semana usadas (`hours_per_week`), el recurso que marca el paso
+(`limited_by`: `crew`, `support`, `plotters` o `tables`, la cuadrilla de corte, la de apoyo, los plotters o las mesas) y
+la eficiencia planeada que usó el cálculo (`efficiency_percent`). Nunca lleva tarifas ni costos. Cuando una aplicación
+central lee el archivo, su respuesta tiene prioridad: con variables propias puede dar otro resultado, y eso no hace
+que esta calculadora esté mal. La calculadora es un complemento opcional; la aplicación central funciona sin ella.
 
 ### Licencia y autor
 

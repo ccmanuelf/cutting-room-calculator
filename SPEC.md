@@ -8,7 +8,7 @@ repo (decided by Manuel, 2026-12-17); every value and formula is unchanged.
 Provenance: 【M】 the owner said it · 【C】 an agent's inference, removable while a draft. In the word-for-word sections,
 the owner's decisions are marked "decided by Manuel" or "Manuel, date" in place of 【M】.
 
-Follows Calculator conventions note v1.3 (`docs/CONVENTIONS.md`, the public copy). The settled decisions are in
+Follows Calculator conventions note v1.4 (`docs/CONVENTIONS.md`, the public copy). The settled decisions are in
 `docs/SETTLED.md`; where a line below and a settled decision differ, the settled decision is the later word.
 
 **Dec 19 update (approved by the owner that day, "Approved, start both"):** the approved page look with the math view,
@@ -242,7 +242,7 @@ $1.00 a yard) that a configurator replaces.
 | AC7 | A saved settings change makes a new version with who and when; old results keep theirs | `test_api.py::test_a_settings_change_makes_a_new_version_and_old_results_keep_theirs` |
 | AC8 | A one-run change is marked in its result and saves nothing | `test_api.py::test_a_one_run_change_is_marked_in_the_result_and_saves_nothing` |
 | AC9 | Every run is saved; a rerun adds a new result; no route changes or deletes one | `test_a_saved_result_is_kept_and_a_rerun_adds_a_new_one`, `test_a_saved_result_has_no_route_to_change_or_delete_it` |
-| AC10 | CSV, XLSX and PDF carry the screen's numbers; the hand-off file follows the conventions note and carries no rate or cost, whoever exports it | `test_api.py` export tests, `test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost` |
+| AC10 | CSV, XLSX and PDF carry the screen's numbers; the hand-off file follows the conventions note and carries no rate or cost, whoever exports it | `test_api.py` export tests, `test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost`, `test_the_hand_off_file_carries_the_capacity_answer_the_result_shows` |
 | AC11 | Hours per week defaults to the legal maximum for the plan year and cannot be set above it | `test_hours_per_week_cannot_pass_the_legal_maximum_for_the_plan_year` |
 | AC12 | Solo mode runs without sign-in as Admin; team mode signs everyone in with the four roles | `test_solo_mode_needs_no_sign_in_and_is_admin`, `test_team_mode_asks_everyone_to_sign_in`, `test_only_an_admin_manages_accounts` |
 | AC13 | The page calls exactly the routes the backend has, and the backend has no route the page does not call | `test_app.py::test_the_app_has_exactly_the_routes_the_page_calls`, `frontend/tests/unit/api.test.ts` |
@@ -316,7 +316,7 @@ live connection to a core app beyond the JSON hand-off file.
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.3.
+Follows Calculator conventions note v1.4.
 Delivery rung: 1 user space, no admin (a local backend and the page in a browser); the public demo (AC36) runs the same
 backend as a hosted web service (README › *Public demo*).
 Licence: MIT (decided by Manuel, 2026-12-16).
@@ -538,7 +538,7 @@ The calculator is one block among four. Each block takes order lines and returns
 | Sewing thread consumption | operations, seam lengths | thread per piece, cones |
 | Wire harness | circuits | harness minutes, materials |
 
-The shared contract is the conventions note’s JSON hand-off file, written from a saved result: work lines for capacity planning (area, step, resource, driver such as plies, spreads, rolls or stacks, count, minutes per unit, minutes, source tag) and material lines for the BOM (fabric yards per fabric and color, marker paper yards). It carries minutes and quantities only, never rates or cost per piece, whoever exports it; a later sequence view or core app applies its own rates. The cutting room writes one work line per activity, not one for the room, because that is the point of this calculator: cutting is not a single step.
+The shared contract is the conventions note’s JSON hand-off file, written from a saved result: work lines for capacity planning (area, step, resource, driver such as plies, spreads, rolls or stacks, count, minutes per unit, minutes, source tag) and material lines for the BOM (fabric yards per fabric and color, marker paper yards). It carries minutes and quantities only, never rates or cost per piece, whoever exports it; a later sequence view or core app applies its own rates. The cutting room writes one work line per activity, not one for the room, because that is the point of this calculator: cutting is not a single step. *(Dec 31 update, approved by the owner that day, "Yes, that is fine.": the file also carries the capacity answer the page shows, in one optional `capacity` block, copied from the saved result with no new arithmetic: pieces and plies a week at the order's mix, pieces an hour, the hours a week used, the resource that limits the order and the planned efficiency setting used, never a rate or a cost; a file with it is format version 2, conventions note v1.4. A core app that reads it takes precedence and may answer differently with its own variables, which does not make this calculator wrong.)*
 
 Optional: table load per week. With several orders, each spread can be placed on a table by day, to show the hours used against tables × hours available. This is a second phase, not part of the first build.
 ### Decisions and sources

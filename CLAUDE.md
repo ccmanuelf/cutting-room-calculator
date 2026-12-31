@@ -10,7 +10,7 @@ PowerUser and Admin only, cost per piece. It serves BOM usage and capacity plann
 sign-in, Admin) or in team mode (Reader, Creator, PowerUser, Admin), or, with the demo switch on (off by default; README ›
 *Public demo*), as a public demo build on a free hosted web service whose disk is wiped, so runs are lost at a sleep,
 restart or redeploy. It keeps every settings change as a new version and every run as a saved result, and exports CSV,
-XLSX, PDF and the JSON hand-off file of Calculator conventions note v1.3 (`docs/CONVENTIONS.md`).
+XLSX, PDF and the JSON hand-off file of Calculator conventions note v1.4 (`docs/CONVENTIONS.md`).
 `SPEC.md` is the approved spec; its known answers are the pass bar.
 
 ## Definition of done
