@@ -402,3 +402,11 @@ What reviews changed (CLAUDE.md, *Judgment log*).
     Spanish, and fails if it and the next token land on two lines; it failed on main's code in CI, on that one
     box, before the fix. `tests/unit/guide-keep-units.test.ts` checks the pieces join back to every label and value
     of both guides.
+
+- **2026-12-31 — The User Guide names the capacity answer in the hand-off file** (this pull request)
+  - Produced: the capacity block in the hand-off file, with the guide still saying the file carries "minutes and
+    quantities only".
+  - Wrong: the guide's sentence (English and Spanish) no longer described the file.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the sentence now says the file carries minutes, quantities and the capacity
+    answer, never rates or costs; nothing else in the guide changed.

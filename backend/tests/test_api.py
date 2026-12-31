@@ -5,6 +5,7 @@ import io
 import json
 import re
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -313,9 +314,9 @@ def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(serv
     code, _, data = call(server, "GET", f"/api/runs/{saved['id']}/export/json")
     assert code == 200
     assert set(data) == {"format_version", "conventions_version", "calculator", "app_version", "purpose",
-                         "created_at", "settings_version", "order", "work_lines", "material_lines", "flags"}
-    assert data["format_version"] == 1
-    assert data["conventions_version"] == "1.3"
+                         "created_at", "settings_version", "order", "work_lines", "material_lines", "capacity", "flags"}
+    assert data["format_version"] == 2
+    assert data["conventions_version"] == "1.4"
     assert data["calculator"] == "cutting-room"
     assert data["order"] == {"name": "Export check", "quantity": 4800, "unit": "pieces"}
     steps = [w["step"] for w in data["work_lines"]]
@@ -332,6 +333,63 @@ def test_the_hand_off_file_follows_the_conventions_note_and_carries_no_cost(serv
         assert set(line) == {"area", "step", "resource", "driver", "count", "minutes_per_unit", "minutes", "source"}
     for line in data["material_lines"]:
         assert set(line) == {"item", "unit", "quantity", "waste_percent", "source"}
+
+
+def _keys(value) -> list[str]:
+    if isinstance(value, dict):
+        return [k for k, v in value.items() for k in (k, *_keys(v))]
+    if isinstance(value, list):
+        return [k for v in value for k in _keys(v)]
+    return []
+
+
+def test_the_hand_off_file_carries_the_capacity_answer_the_result_shows(server, saved) -> None:
+    """The capacity block (format 2, conventions note v1.4, the owner's yes of Dec 31) is the saved result's own
+    capacity answer, copied, not worked out again: pieces and plies a week, pieces an hour, the hours a week used, the
+    resource that sets the pace and the efficiency setting the run used. No key anywhere names a rate or a cost."""
+    data = ok(server, "GET", f"/api/runs/{saved['id']}/export/json")
+    cap = saved["output"]["capacity"]
+    efficiency = next(s["value"] for s in saved["settings_used"] if s["scope"] == "site" and s["name"] == "efficiency_pct")
+    assert data["capacity"] == {"pieces_per_week": cap["pieces_per_week"], "plies_per_week": cap["plies_per_week"],
+                                "pieces_per_hour": cap["pieces_per_hour"], "hours_per_week": cap["hours_per_week"],
+                                "limited_by": cap["bottleneck"], "efficiency_percent": efficiency}
+    # The SPEC's worked example (AC1): 48,846 pieces and 1,062 pieces an hour on 46 hours, the cutting crew setting
+    # the pace, at the seed's 80 % efficiency.
+    assert (round(data["capacity"]["pieces_per_week"]), round(data["capacity"]["pieces_per_hour"])) == (48846, 1062)
+    assert (data["capacity"]["hours_per_week"], data["capacity"]["limited_by"]) == (46, "crew")
+    assert data["capacity"]["efficiency_percent"] == 80
+    for key in _keys(data):
+        assert "rate" not in key.lower() and "cost" not in key.lower(), key
+
+
+def test_the_hand_off_file_follows_a_changed_efficiency(server) -> None:
+    """The efficiency in the block is the one the run used: a PowerUser's one-run change shows there, and the capacity
+    figures beside it are the ones that efficiency gave."""
+    pid = worked_profile(server, profile_id(server))
+    run = ok(server, "POST", "/api/runs", {"profile_id": pid, "name": "Efficiency check", "lines": [WORKED_LINE],
+                                           "one_run": {"site": {"efficiency_pct": 60}}}, status=201)
+    data = ok(server, "GET", f"/api/runs/{run['id']}/export/json")
+    assert data["capacity"]["efficiency_percent"] == 60
+    assert data["capacity"]["pieces_per_week"] == run["output"]["capacity"]["pieces_per_week"]
+    assert round(data["capacity"]["pieces_per_week"]) < 48846
+
+
+def test_the_example_hand_off_file_has_the_exporters_shape(server, saved) -> None:
+    """`examples/handoff.json` (the README's example) has the same fields, at every level, as a file the app writes
+    today, and the same format and conventions versions."""
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples" / "handoff.json").read_text("utf-8"))
+    data = ok(server, "GET", f"/api/runs/{saved['id']}/export/json")
+    assert set(example) == set(data)
+    assert (example["format_version"], example["conventions_version"]) == (2, "1.4")
+    assert set(example["capacity"]) == set(data["capacity"])
+    assert set(example["order"]) == set(data["order"])
+    for kind in ("work_lines", "material_lines"):
+        assert {frozenset(line) for line in example[kind]} == {frozenset(line) for line in data[kind]}
+    assert example["capacity"]["limited_by"] in {"crew", "support", "plotters", "tables"}
+    # The README shows the example's own block, figure for figure.
+    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text("utf-8")
+    shown = re.search(r'```json\n"capacity": (\{.*?\})\n```', readme, re.S)
+    assert shown and json.loads(shown.group(1)) == example["capacity"]
 
 
 def test_an_unknown_export_kind_is_not_found(server, saved) -> None:

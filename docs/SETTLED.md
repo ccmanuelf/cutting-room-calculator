@@ -3,7 +3,7 @@
 Read this before changing or ranking anything. One line per decision: what was decided, why where it matters, and
 when. A review finding that conflicts with a line here goes under "Settled", not in the faults. Judge every rule and
 spec line by its purpose, not its exact words; when unsure whether something is a rule or a thought, ask the owner.
-No private values are kept here. Follows Calculator conventions note v1.3 (`docs/CONVENTIONS.md`). Public copy of the
+No private values are kept here. Follows Calculator conventions note v1.4 (`docs/CONVENTIONS.md`). Public copy of the
 owner's settled list, updated Dec 19, 2026.
 
 ## Shared by the portfolio's calculators
@@ -220,3 +220,12 @@ owner's settled list, updated Dec 19, 2026.
     no figure moves otherwise. It runs HiGHS (MIT licence) on the machine, bounded by node counts, so on the same machine
     the same order gives the same plan whenever it finishes inside the order's one 30 s cap. The public demo shows the quick plan only, with a line that the search can give a
     better plan on your own computer (the owner, Dec 25: "Quick plan on demo").
+
+## Settled Dec 31 (the capacity answer in the hand-off file)
+
+63. The hand-off file carries the capacity answer the page shows, in one optional `capacity` block copied from the
+    saved result: pieces and plies a week, pieces an hour, the hours a week used, the resource that limits the order
+    and the efficiency setting used; no rate or cost (the owner: "Yes, that is fine."). It makes the file format
+    version 2 and the conventions note v1.4. Once a core app reads it, the core app takes precedence and may answer
+    differently with variables of its own; that does not make the calculator wrong (the owner: "That doesn't make the
+    calculator as incorrect or defective, and must be clear on that."). The calculators stay optional add-ons.

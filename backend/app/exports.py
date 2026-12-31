@@ -1,4 +1,4 @@
-"""Exports of a result: CSV, XLSX and PDF for people, and the JSON hand-off file (conventions note v1.3, section 6).
+"""Exports of a result: CSV, XLSX and PDF for people, and the JSON hand-off file (conventions note v1.4, section 6).
 
 All four are built from what result_view returns for the person exporting, so an everyday user's export carries no
 rate or cost, in any format. The hand-off file carries none, whoever exports it.
@@ -27,8 +27,8 @@ from . import APP_VERSION, live, mathview, report_kit, words
 from .auth import DEMO_NAME
 from .engine.rounding import plain, significant
 
-FORMAT_VERSION = 1
-CONVENTIONS_VERSION = "1.3"
+FORMAT_VERSION = 2
+CONVENTIONS_VERSION = "1.4"
 YD_TO_M = 0.9144
 
 
@@ -1220,8 +1220,8 @@ def to_xlsx(view: dict, lang: str = "en", units: str = "us", tz: str | None = No
 
 # ----------------------------------------------------------------------------------------------- the hand-off file
 def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None = None) -> bytes:
-    """The JSON hand-off file: minutes and quantities only, never rates or cost, whoever exports it. Always in
-    English and US units: it is read by another app, not a person."""
+    """The JSON hand-off file: minutes, quantities and the capacity answer only, never rates or cost, whoever exports
+    it. Always in English and US units: it is read by another app, not a person."""
     out = view["output"]
     m, counts, bom = out["minutes"], out["counts"], out["bom"]
     estimated = {row["name"] for row in view["settings_used"] if row.get("estimate") and row["scope"] == "site"}
@@ -1256,6 +1256,15 @@ def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None =
                   "source": "derived"} for g in bom["groups"]]
     material.append({"item": "Marker paper", "unit": "yd", "quantity": bom["marker_yd"], "waste_percent": 0,
                      "source": "derived"})
+    # The capacity answer the page shows, copied from the saved result: no new arithmetic, no rate and no cost (format
+    # 2, conventions note v1.4, the owner's yes of Dec 31). A core app that reads it may answer differently with its
+    # own variables; that does not make this calculator wrong.
+    cap = out["capacity"]
+    efficiency = next(row["value"] for row in view["settings_used"]
+                      if row["scope"] == "site" and row["name"] == "efficiency_pct")
+    capacity = {"pieces_per_week": cap["pieces_per_week"], "plies_per_week": cap["plies_per_week"],
+                "pieces_per_hour": cap["pieces_per_hour"], "hours_per_week": cap["hours_per_week"],
+                "limited_by": cap["bottleneck"], "efficiency_percent": efficiency}
     data = {
         "format_version": FORMAT_VERSION,
         "conventions_version": CONVENTIONS_VERSION,
@@ -1267,6 +1276,7 @@ def to_handoff(view: dict, lang: str = "en", units: str = "us", tz: str | None =
         "order": {"name": view["name"], "quantity": out["order"]["quantity"], "unit": "pieces"},
         "work_lines": work,
         "material_lines": material,
+        "capacity": capacity,
         "flags": [words.note_text(f, "en") for f in list(out.get("flags", [])) + list(out["warnings"])],
     }
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
