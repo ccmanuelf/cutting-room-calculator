@@ -5,7 +5,7 @@ import esGuide from '@/guide/es.md?raw'
 import { parseGuide } from '@/guide/parse'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
-import { simpleBody } from '@/lib/simple'
+import { sampleDetails, simpleBody } from '@/lib/simple'
 
 // The guide's quick-answer example, read from the guide's own text, becomes the request the quick answer sends
 // (lib/simple.ts). backend/tests/test_guide_quick.py sends this same request and checks the guide's figures against
@@ -36,7 +36,7 @@ describe.each([['en', enGuide, en], ['es', esGuide, es]] as const)('the guide\'s
     expect(length).toMatch(/ yd$/)
     const marker = { length: length.replace(/ yd$/, ''), perMarker: input(s.perMarker)! }
     const horizon = Object.values(s.due).indexOf(input(s.dueHead)!) + 1
-    const body = simpleBody({ base: BASE, about: ABOUT, marker, fabric: input(s.fabricName)!, rows: [{ id: 1, color: input(s.color)!, total: input(s.pieces)!, split: false, sizes: {} }], horizon, sample: false }, 1, lang, 'imperial')
+    const body = simpleBody({ base: BASE, about: ABOUT, marker, fabric: input(s.fabricName)!, details: sampleDetails(BASE, 'imperial'), rows: [{ id: 1, color: input(s.color)!, total: input(s.pieces)!, split: false, sizes: {} }], horizon, sample: false }, 1, lang, 'imperial')
     expect(body).toEqual({
       profile_id: 1,
       name: '',

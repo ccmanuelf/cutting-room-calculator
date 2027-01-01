@@ -9,6 +9,7 @@ const OWN = {
   system: 'metric',
   marker: { length: '6.5', perMarker: '6' },
   fabric: 'Denim',
+  details: { perimeter: '304.8', panels: '2', drill: '' },
   rows: [
     { color: 'Navy', total: '600', split: false, sizes: {} },
     { color: 'Red', total: '', split: true, sizes: { s: '100', l: '250' } },
@@ -31,6 +32,13 @@ describe('the last order kept in this browser', () => {
     delete older.fabric
     expect(keptOrder(older)).toEqual(older)
     expect(keptOrder(older)).not.toHaveProperty('fabric')
+  })
+
+  it('reads an order kept before the card showed the cut details, with none (the screen gives it the sample\'s)', () => {
+    const older: Partial<typeof OWN> = { ...OWN }
+    delete older.details
+    expect(keptOrder(older)).toEqual(older)
+    expect(keptOrder(older)).not.toHaveProperty('details')
   })
 
   it('reads anything else as no order, so the visit opens on the sample', () => {
@@ -56,6 +64,11 @@ describe('the last order kept in this browser', () => {
       { ...OWN, fabric: 7 },
       { ...OWN, fabric: null },
       { ...OWN, fabric: 'x'.repeat(201) },
+      { ...OWN, details: null },
+      { ...OWN, details: [] },
+      { ...OWN, details: { perimeter: 120, panels: '1', drill: '0' } },
+      { ...OWN, details: { perimeter: '120', panels: '1' } },
+      { ...OWN, details: { ...OWN.details, drill: 'x'.repeat(201) } },
     ]
     for (const raw of bad)
       expect(keptOrder(raw), JSON.stringify(raw)).toBeNull()

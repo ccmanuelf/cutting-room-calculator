@@ -53,12 +53,79 @@ export function sampleMarker(base: BaseLine, system: System): CutMarker {
   return { length: String(Number((toShown(base.marker_length_yd, 'yd', system) as number).toFixed(6))), perMarker: String(base.pieces_per_marker) }
 }
 
-/** A typed length, from one system to the other, the way the planner converts its fields when the switch moves. */
-export function convertLength(text: string, from: System, to: System): string {
+/** A typed length, from one system to the other, the way the planner converts its fields when the switch moves: yd
+ * (the marker) by default, or in (the cut perimeter). */
+export function convertLength(text: string, from: System, to: System, unit: 'yd' | 'in' = 'yd'): string {
   const v = readNumber(text)
   if (v === null || Number.isNaN(v))
     return text
-  return String(Number((toShown(fromShown(v, 'yd', from) as number, 'yd', to) as number).toFixed(6)))
+  return String(Number((toShown(fromShown(v, unit, from) as number, unit, to) as number).toFixed(6)))
+}
+
+/** The cut details of one garment: its cut perimeter as typed, in the page's units (in, or cm under the metric
+ * switch), its panels and its drill holes. They start as the sample line's and are shown, and can be changed, on the
+ * answer card (the owner's pick, Jan 1 2027: "Show and edit"); they go on every color's line, as the planner's
+ * perimeter per piece, panels and drill holes. */
+export interface CutDetails { perimeter: string, panels: string, drill: string }
+export type DetailKey = keyof CutDetails
+/** Each detail's field on the planner's order line. */
+export const DETAIL_FIELD = { perimeter: 'perimeter_in', panels: 'panels', drill: 'drill_holes' } as const
+
+/** The sample's cut details as the fields show them in `system`, the way the planner's fields show a stored value. */
+export function sampleDetails(base: BaseLine, system: System): CutDetails {
+  return { perimeter: String(Number((toShown(base.perimeter_in, 'in', system) as number).toFixed(6))), panels: String(base.panels), drill: String(base.drill_holes) }
+}
+
+/** The cut details as the planner's fields hold them once "Open the full planner" fills them: a readable number is
+ * rounded to 6 decimals in the page's units, as plannerMarker does for the marker; anything else stays as typed. */
+export function plannerDetails(details: CutDetails, system: System): CutDetails {
+  const shown = (text: string, roundTrip: (v: number) => number) => {
+    const v = readNumber(text)
+    return v === null || Number.isNaN(v) ? text : String(Number(roundTrip(v).toFixed(6)))
+  }
+  return {
+    perimeter: shown(details.perimeter, v => toShown(fromShown(v, 'in', system) as number, 'in', system) as number),
+    panels: shown(details.panels, v => v),
+    drill: shown(details.drill, v => v),
+  }
+}
+
+/** What is wrong with the cut details, if anything: the plan screen's own checks for its perimeter, panels and drill
+ * holes fields (lib/order.ts checkLine), on the details as the planner would hold them, so a blank perimeter, a value
+ * that is not a number, a negative one, panels or holes that are not whole, a perimeter of 0 or panels under 1 leave
+ * the answer out exactly where the planner's would. Blank panels or drill holes are fine there (1 and 0). */
+export function detailProblems(details: CutDetails, system: System): Partial<Record<DetailKey, Problem>> {
+  const held = plannerDetails(details, system)
+  const line = blankLine({ perimeter_in: held.perimeter, panels: held.panels, drill_holes: held.drill })
+  const bad = checkLine(line, 'known', [line])
+  const out: Partial<Record<DetailKey, Problem>> = {}
+  for (const key of ['perimeter', 'panels', 'drill'] as const) {
+    const problem = bad[DETAIL_FIELD[key]]
+    if (problem)
+      out[key] = problem
+  }
+  return out
+}
+
+/** The cut details for an order line, in stored units (in). A blank panels or drill holes field is left out, as the
+ * planner leaves it out, so the backend's defaults apply (1 and 0). A value the checks turn down goes as typed, so the
+ * planner, opened on it, shows it and turns it down too. */
+export function detailsLine(details: CutDetails, system: System): Partial<OrderLine> {
+  const held = plannerDetails(details, system)
+  const bad = detailProblems(details, system)
+  const out: Record<string, unknown> = {}
+  for (const key of ['perimeter', 'panels', 'drill'] as const) {
+    const text = held[key].trim()
+    if (text === '')
+      continue
+    if (bad[key]) {
+      out[DETAIL_FIELD[key]] = text
+      continue
+    }
+    const v = readNumber(text) as number
+    out[DETAIL_FIELD[key]] = key === 'perimeter' ? fromShown(v, 'in', system) as number : v
+  }
+  return out as Partial<OrderLine>
 }
 
 export type MarkerKey = 'length' | 'perMarker'
@@ -128,6 +195,8 @@ export interface SimpleOrder {
   marker: CutMarker
   /** The fabric's name as typed, on every color's line; while the order is the sample, the sample's own. */
   fabric: string
+  /** The cut details as typed, on every color's line; they start as the sample's. */
+  details: CutDetails
   rows: SimpleRow[]
   /** When the order is due, in cutting shifts: 1 (today) to 5 (in 5 days), one cutting shift a day. */
   horizon: number
@@ -202,8 +271,8 @@ export function readOrder(rows: SimpleRow[]): Reading {
   return out
 }
 
-/** A row as an order line of the plan screen: the sample's marker line with this order's marker, fabric and item, the
- * row's color and its pieces. A row with nothing in it is a blank line there too, and a row that is not complete is a line
+/** A row as an order line of the plan screen: this order's marker, fabric, item and cut details, the row's color and
+ * its pieces. A row with nothing in it is a blank line there too, and a row that is not complete is a line
  * the planner also leaves out. */
 export function orderLine(order: SimpleOrder, row: SimpleRow, lang: string, system: System): Partial<OrderLine> {
   const q = rowCount(row)
@@ -215,9 +284,7 @@ export function orderLine(order: SimpleOrder, row: SimpleRow, lang: string, syst
   return {
     item: order.sample ? b.item : ownItem(lang),
     ...(fabric ? { fabric_type: fabric } : {}),
-    perimeter_in: b.perimeter_in,
-    drill_holes: b.drill_holes,
-    panels: b.panels,
+    ...detailsLine(order.details, system),
     ...(markerStored(order.marker, system) ?? {}),
     ...(color ? { color } : {}),
     ...('n' in q ? { quantity: q.n } : {}),
@@ -241,7 +308,8 @@ export function simpleFill(order: SimpleOrder, profileId: number, lang: string, 
  * the marker or the fabric's name has a problem or no row is complete. */
 export function simpleBody(order: SimpleOrder, profileId: number, lang: string, system: System): RunBody | null {
   const { counted } = readOrder(order.rows)
-  if (!counted.length || Object.keys(markerProblems(order.marker, system)).length || (!order.sample && fabricProblem(order.fabric)))
+  if (!counted.length || Object.keys(markerProblems(order.marker, system)).length || Object.keys(detailProblems(order.details, system)).length
+    || (!order.sample && fabricProblem(order.fabric)))
     return null
   const form = formFromFill(simpleFill(order, profileId, lang, system), (v, u) => toShown(v, u, system) as number, lang)
   return planBody({ ...form, profileId, configurator: false }, counted.map(i => form.lines[i]!), (v, u) => fromShown(v, u, system) as number)
@@ -280,6 +348,9 @@ export interface KeptOrder {
   marker: CutMarker
   /** The fabric's name as typed. An order kept before the screen asked it carries none: it sent the sample's. */
   fabric?: string
+  /** The cut details as typed, in `system`. An order kept before the card showed them carries none: it sent the
+   * sample's. */
+  details?: CutDetails
   rows: Omit<SimpleRow, 'id'>[]
   horizon: number
   sample: boolean
@@ -287,6 +358,13 @@ export interface KeptOrder {
 
 const KEPT_TEXT = 200
 const KEPT_ROWS = 50
+
+function keptDetails(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return false
+  const d = raw as Record<string, unknown>
+  return (['perimeter', 'panels', 'drill'] as const).every(k => typeof d[k] === 'string' && (d[k] as string).length <= KEPT_TEXT)
+}
 
 /** A kept order read back, or null when what the browser holds is not one (another version's shape, a value edited by
  * hand): the visit then opens on the sample. */
@@ -300,6 +378,7 @@ export function keptOrder(raw: unknown): KeptOrder | null {
     || typeof o.horizon !== 'number' || !Number.isInteger(o.horizon) || o.horizon < 1 || o.horizon > 5
     || !marker || typeof marker !== 'object' || !text(marker.length) || !text(marker.perMarker)
     || (o.fabric !== undefined && !text(o.fabric))
+    || (o.details !== undefined && !keptDetails(o.details))
     || !Array.isArray(o.rows) || o.rows.length < 1 || o.rows.length > KEPT_ROWS)
     return null
   const rows: Omit<SimpleRow, 'id'>[] = []
@@ -313,5 +392,7 @@ export function keptOrder(raw: unknown): KeptOrder | null {
       return null
     rows.push({ color: row.color, total: row.total, split: row.split, sizes: { ...sizes } as Partial<Record<SizeKey, string>> })
   }
-  return { system: o.system, marker: { length: marker.length, perMarker: marker.perMarker }, ...(o.fabric !== undefined ? { fabric: o.fabric as string } : {}), rows, horizon: o.horizon, sample: o.sample }
+  const details = o.details as CutDetails | undefined
+  return { system: o.system, marker: { length: marker.length, perMarker: marker.perMarker }, ...(o.fabric !== undefined ? { fabric: o.fabric as string } : {}),
+    ...(details ? { details: { perimeter: details.perimeter, panels: details.panels, drill: details.drill } } : {}), rows, horizon: o.horizon, sample: o.sample }
 }
