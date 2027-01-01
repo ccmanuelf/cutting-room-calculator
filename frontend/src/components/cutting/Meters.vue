@@ -63,7 +63,7 @@ const fill = (m: Meter) => Math.min(100, (m.shifts / horizon.value) * 100)
       <div
         class="track"
         :role="m.off ? undefined : 'img'"
-        :aria-label="m.off ? undefined : t('cut.meters.aria', { name: m.name, pct: Math.round((m.shifts / horizon) * 100), horizon })"
+        :aria-label="m.off ? undefined : t('cut.meters.aria', { name: m.name, pct: Math.round((m.shifts / horizon) * 100), horizon }, horizon)"
       >
         <div v-if="!m.off" class="fill" :style="{ transform: `scaleX(${(fill(m) / 100).toFixed(4)})` }" />
       </div>

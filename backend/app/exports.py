@@ -74,9 +74,8 @@ W = {
         "people": "People and crew hours",
         "q_people": "Who does the work, and how many hours of work does each crew put into this order?",
         "people_label": "Crew work hours for this order",
-        "people_cutting": "Cutting crew: {h} h of work for {n} {people}, who spread, load rolls and cut.",
-        "people_support": "Support crew: {h} h of work for {n} {people}, who handle the stacks, the plotter and new "
-                          "markers.",
+        "people_cutting": "Cutting crew: {h} h of work for {n} {people}: spreading, roll loading and cutting.",
+        "people_support": "Support crew: {h} h of work for {n} {people}: the stacks, the plotter and new markers.",
         "people_none": "No support crew: the cutting crew also handles the stacks, the plotter and new markers.",
         "hours_label": "Cutting hours for this order", "h": "h",
         "hours_line": "{shifts} {shift_word} of {shift} h, set by the {by}.",
@@ -176,10 +175,8 @@ W = {
         "people": "Personas y horas de cuadrilla",
         "q_people": "¿Quién hace el trabajo, y cuántas horas de trabajo pone cada cuadrilla en esta orden?",
         "people_label": "Horas de trabajo de las cuadrillas en esta orden",
-        "people_cutting": "Cuadrilla de corte: {h} h de trabajo para {n} {people}, que tienden, cargan rollos y "
-                          "cortan.",
-        "people_support": "Cuadrilla de apoyo: {h} h de trabajo para {n} {people}, que manejan los bultos, el plotter "
-                          "y los trazos nuevos.",
+        "people_cutting": "Cuadrilla de corte: {h} h de trabajo para {n} {people}: tendido, carga de rollos y corte.",
+        "people_support": "Cuadrilla de apoyo: {h} h de trabajo para {n} {people}: bultos, plotter y trazos nuevos.",
         "people_none": "Sin cuadrilla de apoyo: la cuadrilla de corte también maneja los bultos, el plotter y los "
                        "trazos nuevos.",
         "hours_label": "Horas de corte de esta orden", "h": "h",

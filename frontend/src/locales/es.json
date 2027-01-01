@@ -227,7 +227,7 @@
       "pace": "Marca el ritmo",
       "valueOne": "{used} de {avail} h en un turno · {hours} h",
       "valueMany": "{used} de {avail} h en {n} turnos · {hours} h",
-      "aria": "{name}: {pct}% de {horizon} turnos",
+      "aria": "{name}: {pct}% de {horizon} turno | {name}: {pct}% de {horizon} turnos",
       "more": "{hours} h más, cerca de {n} turno más con las mismas cuadrillas | {hours} h más, cerca de {n} turnos más con las mismas cuadrillas",
       "moreAtLeast": "Al menos {hours} h más con las mismas cuadrillas"
     },
@@ -251,7 +251,7 @@
     },
     "flow": {
       "title": "Cómo se obtuvo la respuesta",
-      "lead": "Cada paso alimenta al siguiente. Cambie un dato y vea encenderse el camino.",
+      "lead": "Cada paso alimenta al siguiente.",
       "toMath": "Ver el cálculo de cada paso",
       "aria": "De la orden a las horas de corte",
       "step": "Paso {n}",
