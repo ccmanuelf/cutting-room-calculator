@@ -410,3 +410,12 @@ What reviews changed (CLAUDE.md, *Judgment log*).
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: the sentence now says the file carries minutes, quantities and the capacity
     answer, never rates or costs; nothing else in the guide changed.
+
+- **2027-01-01 — The quick answer says which cut details it used, and takes them on the card** (this pull request)
+  - Produced: the quick answer put the sample's cut perimeter (120 in), panels and drill holes on every order, and said
+    so only inside the folded "See how it's figured".
+  - Wrong: cutting time follows the perimeter, so an order of anything but the sample's garment got the sample's cutting
+    time with no sign on the answer card (the guide's Denim order reads 2.1 h at 120 in and 3.3 h at 240 in).
+  - Caught by: the app audit of Jan 1, 2027.
+  - Decision: the owner picked "Show and edit": one line on the card names the three values, and Change opens them
+    there.

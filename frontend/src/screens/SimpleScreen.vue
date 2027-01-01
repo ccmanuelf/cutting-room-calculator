@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { BaseLine, CutMarker, SampleAbout, SimpleRow } from '@/lib/simple'
+import type { BaseLine, CutDetails, CutMarker, SampleAbout, SimpleRow } from '@/lib/simple'
 import { reactive } from 'vue'
 
 // The order lives here, outside the component, so it stays while the person looks at another tab and comes back,
@@ -19,6 +19,8 @@ const state = reactive({
   marker: { length: '', perMarker: '' } as CutMarker,
   /** The fabric's name as typed (a label on the order; the owner, Dec 23: "Fabric type, yes but never as a list"). */
   fabric: '',
+  /** The cut details as typed (the owner's pick, Jan 1 2027: "Show and edit"): the sample's until changed. */
+  details: { perimeter: '', panels: '', drill: '' } as CutDetails,
   rows: [] as SimpleRow[],
   horizon: 1,
   sample: false,
@@ -28,11 +30,12 @@ const state = reactive({
 <script setup lang="ts">
 import type { Lang, Result, RunBody } from '@/api'
 import type { Fill } from '@/screens/PlanScreen.vue'
-import type { RowProblem, SizeKey } from '@/lib/simple'
+import type { DetailKey, RowProblem, SizeKey } from '@/lib/simple'
 import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconClockExclamation, IconEraser, IconInfoCircle, IconMathFunction, IconPlus, IconScissors, IconShirt, IconStack2, IconX } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
+import CutDetailsLine from '@/components/cutting/CutDetailsLine.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
@@ -43,7 +46,7 @@ import { cuttingSetting, longSpreads, setting, tableLength } from '@/lib/result'
 import { sampleWord } from '@/lib/sample'
 import { session } from '@/lib/session'
 import { settingShown } from '@/lib/settingWords'
-import { answerFigures, convertLength, fabricProblem, keptOrder, markerProblems, parseCount, readOrder, rowCount, sampleBase, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
+import { answerFigures, convertLength, detailProblems, fabricProblem, keptOrder, markerProblems, parseCount, readOrder, rowCount, sampleBase, sampleDetails, sampleMarker, simpleBody, simpleFill, SIZE_KEYS, sizesTyped } from '@/lib/simple'
 import { shownUnit, toShown, units } from '@/lib/units'
 
 // The simple first screen (the owner, Dec 23: "Looks perfect!!!" on the mock, and "Yes, for every role"): one floor
@@ -72,6 +75,7 @@ const loadFailed = ref(false)
 function loadSample() {
   state.marker = sampleMarker(state.base!, units.value)
   state.fabric = state.base!.fabric_type
+  state.details = sampleDetails(state.base!, units.value)
   state.rows = [newRow({ ...state.sampleRow! })]
   state.horizon = state.sampleHorizon
   state.sample = true
@@ -98,6 +102,9 @@ function restore() {
   state.marker = { length: convertLength(kept.marker.length, kept.system, units.value), perMarker: kept.marker.perMarker }
   // An order kept before the screen asked the fabric sent the sample's: it reads as the sample's word in this language.
   state.fabric = kept.fabric ?? sampleWord(state.base!.fabric_type, 'fabric_type', locale.value)
+  // An order kept before the card showed the cut details sent the sample's.
+  const details = kept.details ?? sampleDetails(state.base!, kept.system)
+  state.details = { ...details, perimeter: convertLength(details.perimeter, kept.system, units.value, 'in') }
   state.rows = kept.rows.map(r => newRow(r))
   state.horizon = kept.horizon
   state.sample = false
@@ -127,7 +134,7 @@ onMounted(async () => {
 })
 
 // Every change is kept for this person's next visit, with the units its length was typed in.
-watch(() => [state.marker, state.fabric, state.rows, state.horizon, state.sample], () => {
+watch(() => [state.marker, state.fabric, state.details, state.rows, state.horizon, state.sample], () => {
   if (!state.ready)
     return
   try {
@@ -135,6 +142,7 @@ watch(() => [state.marker, state.fabric, state.rows, state.horizon, state.sample
       system: units.value,
       marker: state.marker,
       fabric: state.fabric,
+      details: state.details,
       rows: state.rows.map(r => ({ color: r.color, total: r.total, split: r.split, sizes: r.sizes })),
       horizon: state.horizon,
       sample: state.sample,
@@ -148,10 +156,11 @@ watch(() => [state.marker, state.fabric, state.rows, state.horizon, state.sample
 // ------------------------------------------------------------------ the order
 const reading = computed(() => readOrder(state.rows))
 const order = computed(() => state.base && state.about
-  ? { base: state.base, about: state.about, marker: state.marker, fabric: state.fabric, rows: state.rows, horizon: state.horizon, sample: state.sample }
+  ? { base: state.base, about: state.about, marker: state.marker, fabric: state.fabric, details: state.details, rows: state.rows, horizon: state.horizon, sample: state.sample }
   : null)
 const markerBad = computed(() => markerProblems(state.marker, units.value))
 const fabricBad = computed(() => (state.sample ? undefined : fabricProblem(state.fabric)))
+const detailsBad = computed(() => detailProblems(state.details, units.value))
 
 /** The sample's own color word, shown in the page's language while the order is still the sample. */
 const shownColor = (row: SimpleRow) => (state.sample ? sampleWord(row.color, 'color', locale.value) : row.color)
@@ -232,9 +241,39 @@ function setFabric(value: string) {
   state.fabric = value
   undoNote.edited()
 }
-// Lengths are typed in the chosen system: the switch converts the marker's length, as the planner converts its fields.
+/** A cut detail: a change makes the order the person's own, as any other edit does. */
+function setDetail(key: DetailKey, value: string) {
+  if (state.sample && value.trim() !== state.details[key].trim())
+    ownOrder()
+  state.details[key] = value
+  undoNote.edited()
+}
+// The cut details open from their line on the answer card; they start closed, and stay open while one has a problem,
+// so a value the checks turn down is never hidden with the answer.
+const detailsOpen = ref(false)
+const detailsShown = computed(() => detailsOpen.value || Object.keys(detailsBad.value).length > 0)
+// A problem keeps the fields open until Done, even once it is fixed (a value kept with a problem, or one typed before
+// coming back to the tab): otherwise the fields would fold under the caret as the first good key lands.
+// Only once the order has loaded: before that the fields are blank, which is no problem of the person's.
+watch(detailsBad, (bad) => {
+  if (state.ready && Object.keys(bad).length)
+    detailsOpen.value = true
+}, { immediate: true })
+async function toggleDetails() {
+  const opening = !detailsShown.value
+  detailsOpen.value = opening
+  await nextTick()
+  if (opening)
+    document.getElementById('s-per')?.focus()
+  else if (!fig.value)
+    // With no answer the line leaves with the fields: the focus goes to the answer card, not to the page's top.
+    answerBox.value?.querySelector<HTMLElement>('[data-testid="answer-card"]')?.focus({ preventScroll: true })
+}
+// Lengths are typed in the chosen system: the switch converts the marker's length and the cut perimeter, as the
+// planner converts its fields.
 watch(units, (now, before) => {
   state.marker.length = convertLength(state.marker.length, before, now)
+  state.details.perimeter = convertLength(state.details.perimeter, before, now, 'in')
 })
 function setHorizon(n: number) {
   state.horizon = n
@@ -293,6 +332,7 @@ const partial = computed(() => reading.value.skipped.length > 0)
 const long = computed(() => (view.value ? longSpreads(view.value) : []))
 const due = computed(() => t(`simple.dueBy.d${state.horizon}`))
 const lu = computed(() => shownUnit('yd', units.value))
+const perUnit = computed(() => shownUnit('in', units.value))
 const yd = (v: number) => toShown(v, 'yd', units.value) as number
 
 /** "an 8-hour shift", "a 10-hour shift": the article follows how the number is said. */
@@ -372,6 +412,24 @@ const uses = computed(() => {
     { key: 'eff', label: t('simple.uEff'), value: settingShown(setting(v, 'site', 'efficiency_pct') ?? { value: null, unit: '', kind: '' }) },
   ]
   return list.filter(u => u.value)
+})
+/** The cut details line on the answer card: the perimeter, panels and drill holes the answer used, read from the request
+ * behind it, and whether they are still the sample's. */
+const detailsText = computed(() => {
+  const line = lastBody.value?.lines[0]
+  const base = state.base
+  if (!line || !base)
+    return ''
+  const per = Number(line.perimeter_in)
+  const panels = Number(line.panels ?? 1)
+  const drill = Number(line.drill_holes ?? 0)
+  const text = t('simple.details.line', {
+    p: `${exactNumber(Number((toShown(per, 'in', units.value) as number).toFixed(6)))} ${perUnit.value}`,
+    panels: t('simple.details.panelsN', { n: exactNumber(panels) }, panels),
+    drill: t('simple.details.drillN', { n: exactNumber(drill) }, drill),
+  })
+  const sampleOwn = Math.abs(per - base.perimeter_in) < 1e-9 && panels === base.panels && drill === base.drill_holes
+  return sampleOwn ? `${text} ${t('simple.details.fromSample')}` : text
 })
 const STEPS = ['order', 'layplan', 'minutes', 'hours']
 const steps = computed(() => (view.value?.math ?? []).filter(s => STEPS.includes(s.key)))
@@ -574,34 +632,49 @@ function toAnswer() {
               <ul class="facts">
                 <li><span>{{ t('simple.cut') }}</span><b class="num" data-testid="simple-pieces">{{ piecesText }}</b></li>
               </ul>
-              <div class="sample">
-                <template v-if="state.sample">
-                  <SampleNote :sample="true" :source="t('cut.sample.source')" />
-                  <button type="button" class="link" data-testid="start-own" @click="startOwn"><IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}</button>
+            </template>
+            <template #actions>
+              <div v-if="state.ready && (fig || detailsShown)" class="tail">
+                <CutDetailsLine
+                  :text="fig ? detailsText : ''"
+                  :details="state.details"
+                  :problems="detailsBad"
+                  :open="detailsShown"
+                  :per-unit="perUnit"
+                  @toggle="toggleDetails"
+                  @set="setDetail"
+                />
+                <template v-if="fig">
+                  <div class="sample">
+                    <template v-if="state.sample">
+                      <SampleNote :sample="true" :source="t('cut.sample.source')" />
+                      <button type="button" class="link" data-testid="start-own" @click="startOwn"><IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}</button>
+                    </template>
+                    <button v-else type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
+                  </div>
+                  <button type="button" class="obtn howbtn" :aria-expanded="howOpen" aria-controls="simple-how" data-testid="simple-how-toggle" @click="howOpen = !howOpen">
+                    <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
+                    <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
+                  </button>
+                  <div v-show="howOpen" id="simple-how" class="qhow" data-testid="simple-how">
+                    <h3>{{ t('simple.uses') }}</h3>
+                    <dl class="uses">
+                      <template v-for="u in uses" :key="u.key">
+                        <dt>{{ u.label }}</dt><dd class="num" :data-testid="`uses-${u.key}`">{{ u.value }}</dd>
+                      </template>
+                    </dl>
+                    <p class="note">{{ t('simple.usesNote') }}</p>
+                    <h3>{{ t('simple.steps') }}</h3>
+                    <p class="note">{{ t('calc.mathRead') }}</p>
+                    <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+                      <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="f" />
+                    </MathStep>
+                    <p class="note">{{ t(`simple.pace.${fig.bottleneck}`) }}</p>
+                    <button type="button" class="obtn planner" data-testid="open-planner" @click="openPlanner">
+                      <IconStack2 class="ic" aria-hidden="true" /><span>{{ configurator ? t('simple.plannerCost') : t('simple.planner') }}</span>
+                    </button>
+                  </div>
                 </template>
-                <button v-else type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
-              </div>
-              <button type="button" class="obtn howbtn" :aria-expanded="howOpen" aria-controls="simple-how" data-testid="simple-how-toggle" @click="howOpen = !howOpen">
-                <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
-                <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
-              </button>
-              <div v-show="howOpen" id="simple-how" class="qhow" data-testid="simple-how">
-                <h3>{{ t('simple.uses') }}</h3>
-                <dl class="uses">
-                  <template v-for="u in uses" :key="u.key">
-                    <dt>{{ u.label }}</dt><dd class="num" :data-testid="`uses-${u.key}`">{{ u.value }}</dd>
-                  </template>
-                </dl>
-                <p class="note">{{ t('simple.usesNote') }}</p>
-                <h3>{{ t('simple.steps') }}</h3>
-                <p class="note">{{ t('calc.mathRead') }}</p>
-                <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
-                  <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="f" />
-                </MathStep>
-                <p class="note">{{ t(`simple.pace.${fig.bottleneck}`) }}</p>
-                <button type="button" class="obtn planner" data-testid="open-planner" @click="openPlanner">
-                  <IconStack2 class="ic" aria-hidden="true" /><span>{{ configurator ? t('simple.plannerCost') : t('simple.planner') }}</span>
-                </button>
               </div>
             </template>
           </AnswerCard>
@@ -671,6 +744,7 @@ function toAnswer() {
 .facts li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--border-strong); padding-top: 8px; font-size: 16px; }
 .facts li span { color: var(--muted-foreground); }
 .facts li b { font-weight: 700; text-align: right; }
+.tail { width: 100%; }
 .sample { margin: 14px 0 0; font-size: 14px; color: var(--subtle-foreground); border-top: 1px dashed var(--border-strong); padding-top: 10px; }
 .sample :deep(.snote) { margin: 0; }
 .howbtn { margin-top: 14px; width: 100%; justify-content: space-between; border-color: var(--primary); color: var(--primary); font-size: 15px; }

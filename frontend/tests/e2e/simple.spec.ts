@@ -275,6 +275,82 @@ test('the typed fabric name goes to the full planner and changes no figure', asy
   await expect(simple(page).getByTestId('fabric-name')).toHaveValue('Mezclilla ñ')
 })
 
+test('the card says which cut details the answer used, and they can be changed there', async ({ page }) => {
+  await firstVisit(page)
+  // The sample's own, said on the card itself, not only inside See how it's figured
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 120 in of cut perimeter, 1 panel and no drill holes per garment. These are the sample\'s.')
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeHidden()
+  const toggle = simple(page).getByTestId('cut-details-toggle')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  // The guide's quick example (Denim, 600 pieces, tomorrow): 2.1 h at the sample's 120 in
+  await startOwn(page)
+  await simple(page).getByTestId('fabric-name').fill('Denim')
+  await typeRow(page, 1, 'Navy', '600')
+  await simple(page).getByTestId('due-2').click()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('2.1')
+
+  // Opened on the card, filled with the sample's; a longer perimeter, more panels and drill holes change the hours
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(simple(page).getByTestId('detail-perimeter')).toBeFocused()
+  await expect(simple(page).getByLabel('Cut perimeter (in)')).toHaveValue('120')
+  await expect(simple(page).getByLabel('Panels')).toHaveValue('1')
+  await expect(simple(page).getByLabel('Drill holes')).toHaveValue('0')
+  await simple(page).getByTestId('detail-perimeter').fill('240')
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('3.3')
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 240 in of cut perimeter, 1 panel and no drill holes per garment.')
+  await simple(page).getByTestId('detail-panels').fill('3')
+  await simple(page).getByTestId('detail-drill').fill('4')
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 240 in of cut perimeter, 3 panels and 4 drill holes per garment.')
+  const { hours } = await samePlannerAnswer(page)
+  expect(hours).toBe('3.3')
+  const planner = page.getByRole('tabpanel')
+  await expect(planner.getByLabel('Perimeter per piece').first()).toHaveValue('240')
+  await expect(planner.getByLabel('Panels').first()).toHaveValue('3')
+  await expect(planner.getByLabel('Drill holes').first()).toHaveValue('4')
+
+  // A value the planner would turn down says why beside its field, keeps the fields open and leaves the answer out
+  // (Back on the tab, the fields start folded, as See how it's figured does; the line still names the details.)
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 240 in of cut perimeter, 3 panels and 4 drill holes per garment.')
+  await simple(page).getByTestId('cut-details-toggle').click()
+  const per = simple(page).getByTestId('detail-perimeter')
+  await per.fill('0')
+  await expect(simple(page).getByTestId('detail-perimeter-msg')).toHaveText('Must be more than 0')
+  await expect(per).toHaveAttribute('aria-invalid', 'true')
+  await expect(per).toHaveAccessibleDescription('Must be more than 0')
+  await expect(simple(page).getByTestId('answer-empty')).toBeVisible()
+  await expect(per).toBeFocused()
+  // Back on the tab with the value still turned down, the fields are open, and typing the fix keeps them open, with
+  // the focus and every key (the separate review: they used to fold at the first good key)
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeVisible()
+  await per.click()
+  await per.press('ControlOrMeta+a')
+  await per.pressSequentially('240')
+  await expect(per).toHaveValue('240')
+  await expect(per).toBeFocused()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('3.3')
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeVisible()
+
+  // The metric switch converts the perimeter; Done folds the fields; a returning visit keeps the details
+  await page.getByRole('button', { name: 'Meters and centimeters' }).click()
+  await expect(simple(page).getByLabel('Cut perimeter (cm)')).toHaveValue('609.6')
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('3.3')
+  await page.getByRole('button', { name: 'Yards and inches' }).click()
+  await simple(page).getByTestId('cut-details-toggle').click()
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeHidden()
+  await page.reload()
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 240 in of cut perimeter, 3 panels and 4 drill holes per garment.')
+
+  // Bring the sample back restores the sample's details and its answer
+  await simple(page).getByTestId('sample-back').click()
+  await expect(simple(page).getByTestId('answer-value')).toHaveText('4.1')
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 120 in of cut perimeter, 1 panel and no drill holes per garment. These are the sample\'s.')
+})
+
 test('a returning visit shows the last order, in the units now chosen; a first visit opens on the sample', async ({ page }) => {
   await firstVisit(page)
   await startOwn(page)
@@ -357,6 +433,10 @@ test.describe('at 360 px', () => {
       await simple(page).getByTestId('add-color').click()
       await simple(page).getByTestId(`split-2`).click()
       await simple(page).getByTestId('simple-how-toggle').click()
+      // The cut details open on the card, one with its message showing
+      await simple(page).getByTestId('cut-details-toggle').click()
+      await simple(page).getByTestId('detail-drill').fill('2.5')
+      await expect(simple(page).getByTestId('detail-drill-msg')).toBeVisible()
       await page.waitForTimeout(400)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), lang).toBeLessThanOrEqual(0)
       const small = await page.evaluate(() => {
