@@ -227,7 +227,7 @@
       "pace": "Sets the pace",
       "valueOne": "{used} of {avail} h in a shift · {hours} h",
       "valueMany": "{used} of {avail} h in {n} shifts · {hours} h",
-      "aria": "{name}: {pct}% of {horizon} shifts",
+      "aria": "{name}: {pct}% of {horizon} shift | {name}: {pct}% of {horizon} shifts",
       "more": "{hours} h more, about {n} more shift with the same crews | {hours} h more, about {n} more shifts with the same crews",
       "moreAtLeast": "At least {hours} h more with the same crews"
     },
@@ -251,7 +251,7 @@
     },
     "flow": {
       "title": "How the answer was made",
-      "lead": "Each step feeds the next. Change an input and watch the path light up.",
+      "lead": "Each step feeds the next.",
       "toMath": "See the math for every step",
       "aria": "From the order to the cutting hours",
       "step": "Step {n}",

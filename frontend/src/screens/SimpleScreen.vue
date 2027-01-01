@@ -641,7 +641,7 @@ function toAnswer() {
 .fl { display: block; font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
 .qin { width: 100%; min-height: 46px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); padding: 0 12px; font-size: 17px; }
 .qin.num { text-align: right; font-variant-numeric: tabular-nums; }
-.qin[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
+.qin[aria-invalid="true"] { border-color: var(--warning); background: var(--warning-soft); }
 .qin[readonly] { background: var(--secondary); border-color: var(--border-strong); }
 .srow .sdel { width: 44px; height: 46px; }
 .keep { grid-column: 1 / -1; margin: 2px 0 0; font-size: 14px; color: var(--muted-foreground); }

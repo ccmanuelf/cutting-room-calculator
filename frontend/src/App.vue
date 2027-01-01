@@ -49,10 +49,10 @@ function openPlan(inputs: Fill) {
   <AppShell :subtitle="t('app.subtitle')">
     <template #controls>
       <div class="seg" role="group" :aria-label="t('shell.units')">
-        <button type="button" :aria-pressed="!metric" :aria-label="t('shell.imperial')" @click="units = 'imperial'">
+        <button type="button" :aria-pressed="!metric" :aria-label="`yd · in, ${t('shell.imperial')}`" @click="units = 'imperial'">
           <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">yd · in</span><span class="@min-[701px]:hidden">yd</span>
         </button>
-        <button type="button" :aria-pressed="metric" :aria-label="t('shell.metric')" @click="units = 'metric'">
+        <button type="button" :aria-pressed="metric" :aria-label="`m · cm, ${t('shell.metric')}`" @click="units = 'metric'">
           <span class="@max-[700px]:hidden">m · cm</span><span class="@min-[701px]:hidden">m</span>
         </button>
       </div>

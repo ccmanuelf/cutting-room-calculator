@@ -170,7 +170,7 @@
 .crc .f input:focus,.crc .f select:focus{outline:2px solid var(--primary);outline-offset:2px;border-color:var(--primary);box-shadow:none}
 .crc .f input[type=number]{text-align:right}
 .crc .f .u{font-size:13px;color:var(--subtle-foreground)}
-.crc .f.miss input,.crc .f.miss select{border-color:var(--warning-line);background:var(--warning-soft)}
+.crc .f.miss input,.crc .f.miss select{border-color:var(--warning);background:var(--warning-soft)}
 .crc .f .msg{font-size:13px;color:var(--warning);margin-top:3px}
 .crc .legend{font-size:14px;color:var(--subtle-foreground);margin:2px 0 12px}
 .crc .legend i{color:var(--warning);font-style:normal}
