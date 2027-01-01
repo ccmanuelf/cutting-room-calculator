@@ -254,8 +254,9 @@ const detailsOpen = ref(false)
 const detailsShown = computed(() => detailsOpen.value || Object.keys(detailsBad.value).length > 0)
 // A problem keeps the fields open until Done, even once it is fixed (a value kept with a problem, or one typed before
 // coming back to the tab): otherwise the fields would fold under the caret as the first good key lands.
+// Only once the order has loaded: before that the fields are blank, which is no problem of the person's.
 watch(detailsBad, (bad) => {
-  if (Object.keys(bad).length)
+  if (state.ready && Object.keys(bad).length)
     detailsOpen.value = true
 }, { immediate: true })
 async function toggleDetails() {
