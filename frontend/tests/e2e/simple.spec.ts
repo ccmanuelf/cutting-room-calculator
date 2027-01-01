@@ -311,7 +311,10 @@ test('the card says which cut details the answer used, and they can be changed t
   await expect(planner.getByLabel('Drill holes').first()).toHaveValue('4')
 
   // A value the planner would turn down says why beside its field, keeps the fields open and leaves the answer out
+  // (Back on the tab, the fields start folded, as See how it's figured does; the line still names the details.)
   await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await expect(simple(page).getByTestId('cut-details-line')).toHaveText('Figured for 240 in of cut perimeter, 3 panels and 4 drill holes per garment.')
+  await simple(page).getByTestId('cut-details-toggle').click()
   const per = simple(page).getByTestId('detail-perimeter')
   await per.fill('0')
   await expect(simple(page).getByTestId('detail-perimeter-msg')).toHaveText('Must be more than 0')
