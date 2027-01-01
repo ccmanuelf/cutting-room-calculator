@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconClockExclamati
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
-import CutDetails from '@/components/cutting/CutDetails.vue'
+import CutDetailsLine from '@/components/cutting/CutDetailsLine.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
@@ -626,7 +626,7 @@ function toAnswer() {
             </template>
             <template #actions>
               <div v-if="state.ready && (fig || detailsShown)" class="tail">
-                <CutDetails
+                <CutDetailsLine
                   :text="fig ? detailsText : ''"
                   :details="state.details"
                   :problems="detailsBad"
