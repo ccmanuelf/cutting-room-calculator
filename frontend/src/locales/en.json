@@ -773,7 +773,8 @@
       "change": "Change",
       "done": "Done",
       "legend": "Cut details per garment",
-      "help": "Cutting time follows the perimeter the knife cuts around one garment's pieces.",
+      "help": "Cutting time follows the perimeter the knife cuts around one garment's pieces (the planner's Perimeter per piece).",
+      "toggleName": "Cut details per garment",
       "perimeter": "Cut perimeter",
       "panels": "Panels",
       "drill": "Drill holes"

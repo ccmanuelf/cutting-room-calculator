@@ -773,7 +773,8 @@
       "change": "Cambiar",
       "done": "Listo",
       "legend": "Datos de corte por prenda",
-      "help": "El tiempo de corte depende del perímetro que corta la cuchilla alrededor de las piezas de una prenda.",
+      "help": "El tiempo de corte depende del perímetro que corta la cuchilla alrededor de las piezas de una prenda (el Perímetro por pieza del planeador).",
+      "toggleName": "Datos de corte por prenda",
       "perimeter": "Perímetro de corte",
       "panels": "Paneles",
       "drill": "Perforaciones"

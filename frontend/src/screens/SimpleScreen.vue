@@ -252,13 +252,21 @@ function setDetail(key: DetailKey, value: string) {
 // so a value the checks turn down is never hidden with the answer.
 const detailsOpen = ref(false)
 const detailsShown = computed(() => detailsOpen.value || Object.keys(detailsBad.value).length > 0)
+// A problem keeps the fields open until Done, even once it is fixed (a value kept with a problem, or one typed before
+// coming back to the tab): otherwise the fields would fold under the caret as the first good key lands.
+watch(detailsBad, (bad) => {
+  if (Object.keys(bad).length)
+    detailsOpen.value = true
+}, { immediate: true })
 async function toggleDetails() {
   const opening = !detailsShown.value
   detailsOpen.value = opening
-  if (opening) {
-    await nextTick()
+  await nextTick()
+  if (opening)
     document.getElementById('s-per')?.focus()
-  }
+  else if (!fig.value)
+    // With no answer the line leaves with the fields: the focus goes to the answer card, not to the page's top.
+    answerBox.value?.querySelector<HTMLElement>('[data-testid="answer-card"]')?.focus({ preventScroll: true })
 }
 // Lengths are typed in the chosen system: the switch converts the marker's length and the cut perimeter, as the
 // planner converts its fields.
@@ -636,35 +644,35 @@ function toAnswer() {
                   @set="setDetail"
                 />
                 <template v-if="fig">
-                <div class="sample">
-                  <template v-if="state.sample">
-                    <SampleNote :sample="true" :source="t('cut.sample.source')" />
-                    <button type="button" class="link" data-testid="start-own" @click="startOwn"><IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}</button>
-                  </template>
-                  <button v-else type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
-                </div>
-                <button type="button" class="obtn howbtn" :aria-expanded="howOpen" aria-controls="simple-how" data-testid="simple-how-toggle" @click="howOpen = !howOpen">
-                  <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
-                  <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
-                </button>
-                <div v-show="howOpen" id="simple-how" class="qhow" data-testid="simple-how">
-                  <h3>{{ t('simple.uses') }}</h3>
-                  <dl class="uses">
-                    <template v-for="u in uses" :key="u.key">
-                      <dt>{{ u.label }}</dt><dd class="num" :data-testid="`uses-${u.key}`">{{ u.value }}</dd>
+                  <div class="sample">
+                    <template v-if="state.sample">
+                      <SampleNote :sample="true" :source="t('cut.sample.source')" />
+                      <button type="button" class="link" data-testid="start-own" @click="startOwn"><IconEraser class="ic" aria-hidden="true" />{{ t('cut.order.startOwn') }}</button>
                     </template>
-                  </dl>
-                  <p class="note">{{ t('simple.usesNote') }}</p>
-                  <h3>{{ t('simple.steps') }}</h3>
-                  <p class="note">{{ t('calc.mathRead') }}</p>
-                  <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
-                    <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="f" />
-                  </MathStep>
-                  <p class="note">{{ t(`simple.pace.${fig.bottleneck}`) }}</p>
-                  <button type="button" class="obtn planner" data-testid="open-planner" @click="openPlanner">
-                    <IconStack2 class="ic" aria-hidden="true" /><span>{{ configurator ? t('simple.plannerCost') : t('simple.planner') }}</span>
+                    <button v-else type="button" class="link" data-testid="sample-back" @click="sampleBack">{{ t('simple.sampleBack') }}</button>
+                  </div>
+                  <button type="button" class="obtn howbtn" :aria-expanded="howOpen" aria-controls="simple-how" data-testid="simple-how-toggle" @click="howOpen = !howOpen">
+                    <span class="hic"><IconMathFunction class="ic" aria-hidden="true" />{{ howOpen ? t('simple.hide') : t('simple.how') }}</span>
+                    <IconChevronDown class="ic chev" :class="{ up: howOpen }" aria-hidden="true" />
                   </button>
-                </div>
+                  <div v-show="howOpen" id="simple-how" class="qhow" data-testid="simple-how">
+                    <h3>{{ t('simple.uses') }}</h3>
+                    <dl class="uses">
+                      <template v-for="u in uses" :key="u.key">
+                        <dt>{{ u.label }}</dt><dd class="num" :data-testid="`uses-${u.key}`">{{ u.value }}</dd>
+                      </template>
+                    </dl>
+                    <p class="note">{{ t('simple.usesNote') }}</p>
+                    <h3>{{ t('simple.steps') }}</h3>
+                    <p class="note">{{ t('calc.mathRead') }}</p>
+                    <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+                      <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="f" />
+                    </MathStep>
+                    <p class="note">{{ t(`simple.pace.${fig.bottleneck}`) }}</p>
+                    <button type="button" class="obtn planner" data-testid="open-planner" @click="openPlanner">
+                      <IconStack2 class="ic" aria-hidden="true" /><span>{{ configurator ? t('simple.plannerCost') : t('simple.planner') }}</span>
+                    </button>
+                  </div>
                 </template>
               </div>
             </template>

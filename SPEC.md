@@ -176,7 +176,7 @@ same crew, and how many more hours, it needs, or to ask for a later date. A line
 planner's words. A line on the answer card names the cut perimeter, panels and drill holes per garment the answer used, read from its
 request, and says while they are the sample's (Jan 1 2027, the owner's pick "Show and edit" after the Jan 1 audit found
 every order costed with the sample's 120 in unannounced); Change opens the three fields on the card, filled with the
-sample's (the perimeter in in, or cm under the metric switch), they go on every color's line as the planner's perimeter
+sample's (the perimeter in inches, or centimeters under the metric switch), they go on every color's line as the planner's perimeter
 per piece, panels and drill holes, a value the planner's own field checks would turn down says why beside its field,
 keeps the fields open and leaves the answer out, editing one makes the order one's own, and Bring the sample back restores
 them. See how it's figured lists the marker line and the settings the run used and the backend's own steps with this order's numbers,
@@ -633,3 +633,10 @@ whose second step was this search; he started the build on 2026-12-25 and that d
 public demo ("Quick plan on demo"). It adds scenario S6d and criterion AC37; the figures of an estimate move only
 where the search finds a better plan, and with the shipped values no known answer, golden case or guide example that
 already passed moved (the backend test suite on this branch, Dec 25).
+
+The cut details on the quick answer's card (see S8) carry out the owner's pick of 2027-01-01, "Show and edit", from
+three options put after the Jan 1 app audit found every quick answer cut with the sample's 120 in of perimeter,
+unannounced. The perimeter, panels and drill holes stay off the first screen's inputs, as the Dec 23 word above asks:
+they show as one line on the answer card, the sample's until changed, and open on the card only when Change is
+pressed. They add to scenario S8, criterion AC31 and *Where data goes*; untouched, no calculation, figure or known
+answer changed.

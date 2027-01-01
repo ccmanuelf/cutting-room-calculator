@@ -322,8 +322,18 @@ test('the card says which cut details the answer used, and they can be changed t
   await expect(per).toHaveAccessibleDescription('Must be more than 0')
   await expect(simple(page).getByTestId('answer-empty')).toBeVisible()
   await expect(per).toBeFocused()
-  await per.fill('240')
+  // Back on the tab with the value still turned down, the fields are open, and typing the fix keeps them open, with
+  // the focus and every key (the separate review: they used to fold at the first good key)
+  await page.getByRole('tab', { name: 'Plan an order' }).click()
+  await page.getByRole('tab', { name: 'Quick answer' }).click()
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeVisible()
+  await per.click()
+  await per.press('ControlOrMeta+a')
+  await per.pressSequentially('240')
+  await expect(per).toHaveValue('240')
+  await expect(per).toBeFocused()
   await expect(simple(page).getByTestId('answer-value')).toHaveText('3.3')
+  await expect(simple(page).getByTestId('cut-details-fields')).toBeVisible()
 
   // The metric switch converts the perimeter; Done folds the fields; a returning visit keeps the details
   await page.getByRole('button', { name: 'Meters and centimeters' }).click()
@@ -423,6 +433,10 @@ test.describe('at 360 px', () => {
       await simple(page).getByTestId('add-color').click()
       await simple(page).getByTestId(`split-2`).click()
       await simple(page).getByTestId('simple-how-toggle').click()
+      // The cut details open on the card, one with its message showing
+      await simple(page).getByTestId('cut-details-toggle').click()
+      await simple(page).getByTestId('detail-drill').fill('2.5')
+      await expect(simple(page).getByTestId('detail-drill-msg')).toBeVisible()
       await page.waitForTimeout(400)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), lang).toBeLessThanOrEqual(0)
       const small = await page.evaluate(() => {

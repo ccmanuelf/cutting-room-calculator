@@ -31,17 +31,18 @@ const blocked = () => Object.keys(props.problems).length > 0
 <template>
   <div class="cdet" data-testid="cut-details">
     <p class="cline">
-      <span v-if="text" data-testid="cut-details-line">{{ text }}</span>
+      <span v-if="text" id="s-details-line" data-testid="cut-details-line">{{ text }}</span>
       <button
         v-if="!blocked()"
         type="button"
         class="link"
         :aria-expanded="open"
         aria-controls="s-details"
+        :aria-describedby="text ? 's-details-line' : undefined"
         data-testid="cut-details-toggle"
         @click="emit('toggle')"
       >
-        {{ open ? t('simple.details.done') : t('simple.details.change') }}
+        {{ open ? t('simple.details.done') : t('simple.details.change') }}<span class="sr-only">: {{ t('simple.details.toggleName') }}</span>
       </button>
     </p>
     <fieldset v-show="open" id="s-details" class="cfields" data-testid="cut-details-fields">
@@ -68,7 +69,7 @@ const blocked = () => Object.keys(props.problems).length > 0
 
 <style scoped>
 .cdet { width: 100%; margin: 14px 0 0; border-top: 1px solid var(--border-strong); padding-top: 8px; }
-.cline { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 15px; color: var(--muted-foreground); text-wrap: pretty; }
+.cline { margin: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 15px; color: var(--muted-foreground); text-wrap: pretty; }
 .link { display: inline-flex; align-items: center; border: 0; background: none; padding: 0 4px; min-height: 44px; min-width: 44px; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
 .cfields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
 .chelp { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--subtle-foreground); }
